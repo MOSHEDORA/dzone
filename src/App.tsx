@@ -236,9 +236,9 @@ function DivineFashionsApp() {
     return unsubscribe;
   }, []);
 
-  // Buyer catalog listener (only when viewing as Buyer and not in role chooser)
+  // Buyer catalog listener (only when auth is ready, viewing as Buyer, and not in role chooser)
   useEffect(() => {
-    if (showRoleChooser || userRole !== 'buyer') return;
+    if (!authReady || showRoleChooser || userRole !== 'buyer') return;
     setLoadingProducts(true);
     const productsQuery = query(
       collection(db, 'products'),
@@ -260,7 +260,7 @@ function DivineFashionsApp() {
       }
     );
     return unsubscribe;
-  }, [userRole, showRoleChooser]);
+  }, [authReady, userRole, showRoleChooser]);
 
   const uid = firebaseUser?.uid ?? null;
 
