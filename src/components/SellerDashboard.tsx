@@ -1,0 +1,2250 @@
+import type { User } from 'firebase/auth';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  BarChart3,
+  Check,
+  Download,
+  Edit3,
+  ImagePlus,
+  Images,
+  Landmark,
+  LogOut,
+  Minus,
+  Package,
+  Plus,
+  RefreshCw,
+  Settings,
+  Star,
+  Store,
+  Trash2,
+  Truck,
+  Upload,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { formatAuthError, signInWithGoogle, signOutAccount } from '../lib/firebase';
+import { downloadCsv, formatINR, formatShortDate, formatTimestamp } from '../lib/format';
+import { uploadAttachedProductImage } from '../lib/imageUpload';
+import {
+  advanceOrderStatusBySeller,
+  createProductListing,
+  deleteProductListing,
+  ensureUserProfileExists,
+  markPayoutSettled,
+  requestSellerPayout,
+  saveSellerPayoutAccount,
+  saveSellerStore,
+  updateProductListing,
+  type ProductFormInput,
+} from '../lib/storeService';
+import {
+  createEmptySizeStock,
+  getProductImages,
+  getProductSizeStock,
+  SCHEMA_LIMITS,
+  VALID_CATEGORIES,
+  VALID_CATEGORY_FOCUSES,
+  VALID_SIZES,
+  type GarmentSize,
+  type Order,
+  type OrderStatus,
+  type Payout,
+  type PayoutMethod,
+  type Product,
+  type ProductCategory,
+  type SellerCategoryFocus,
+  type SellerPayoutAccount,
+  type SellerStore,
+  type SettlementCycle,
+} from '../types';
+import { GlossySurface, GlossyViewTransition } from './GlossySurface';
+import { SmartImage } from './SmartImage';
+
+type SellerTab = 'overview' | 'orders' | 'catalog' | 'accounts' | 'settings';
+
+interface SellerDashboardProps {
+  firebaseUser: User | null;
+  sellerStore: SellerStore | null;
+  payoutAccount: SellerPayoutAccount | null;
+  sellerProducts: Product[];
+  sellerOrders: Order[];
+  sellerPayouts: Payout[];
+  onOpenSellerOnboarding: () => void;
+  onNotify: (msg: string) => void;
+}
+
+function createInitialProductForm(brand = ''): ProductFormInput {
+  return {
+    title: '',
+    brand,
+    category: 'Women Ethnic',
+    subCategory: '',
+    description: '',
+    price: 0,
+    mrp: 0,
+    sizes: ['M'],
+    sizeStock: { ...createEmptySizeStock(), M: 1 },
+    color: '',
+    fabric: '',
+    imageUrls: [],
+    status: 'active',
+  };
+}
+
+const NEXT_ORDER_TRANSITION: Partial<Record<OrderStatus, { next: OrderStatus; label: string }>> = {
+  placed: { next: 'confirmed', label: 'Confirm Order' },
+  confirmed: { next: 'packed', label: 'Mark Packed' },
+  packed: { next: 'shipped', label: 'Dispatch Shipment' },
+  shipped: { next: 'delivered', label: 'Mark Delivered' },
+};
+
+export function SellerDashboard({
+  firebaseUser,
+  sellerStore,
+  payoutAccount,
+  sellerProducts,
+  sellerOrders,
+  sellerPayouts,
+  onOpenSellerOnboarding,
+  onNotify,
+}: SellerDashboardProps) {
+  const [activeTab, setActiveTab] = useState<SellerTab>('overview');
+  const [switchingAccount, setSwitchingAccount] = useState(false);
+
+  // Orders filter & tracking state
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | OrderStatus>('all');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>({});
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+
+  // Catalog form state
+  const [showProductForm, setShowProductForm] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [productForm, setProductForm] = useState<ProductFormInput>(() => createInitialProductForm());
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingProgress, setUploadingProgress] = useState('');
+  const [imageUploadError, setImageUploadError] = useState('');
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Payout account & withdrawal state (real user data only)
+  const [beneficiaryName, setBeneficiaryName] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [accountLast4, setAccountLast4] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+  const [upiId, setUpiId] = useState('');
+  const [gstNumber, setGstNumber] = useState('');
+  const [settlementCycle, setSettlementCycle] = useState<SettlementCycle>('T+2 Days');
+  const [savingBank, setSavingBank] = useState(false);
+
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawMethod, setWithdrawMethod] = useState<PayoutMethod>('Bank Transfer');
+  const [withdrawNote, setWithdrawNote] = useState('');
+  const [requestingPayout, setRequestingPayout] = useState(false);
+
+  // Store settings state
+  const [storeName, setStoreName] = useState('');
+  const [tagline, setTagline] = useState('');
+  const [categoryFocus, setCategoryFocus] = useState<SellerCategoryFocus>('All Apparel');
+  const [storeCity, setStoreCity] = useState('');
+  const [savingStore, setSavingStore] = useState(false);
+
+  useEffect(() => {
+    if (payoutAccount) {
+      setBeneficiaryName(payoutAccount.beneficiaryName);
+      setBankName(payoutAccount.bankName);
+      setAccountLast4(payoutAccount.accountLast4);
+      setIfscCode(payoutAccount.ifscCode);
+      setUpiId(payoutAccount.upiId);
+      setGstNumber(payoutAccount.gstNumber);
+      setSettlementCycle(payoutAccount.settlementCycle);
+    } else if (firebaseUser?.displayName) {
+      setBeneficiaryName(firebaseUser.displayName);
+    }
+  }, [payoutAccount, firebaseUser]);
+
+  useEffect(() => {
+    if (sellerStore) {
+      setStoreName(sellerStore.storeName);
+      setTagline(sellerStore.tagline);
+      setCategoryFocus(sellerStore.categoryFocus);
+      setStoreCity(sellerStore.city);
+    }
+  }, [sellerStore]);
+
+  // Financial & Sales Analytics derived live from Firestore orders + payouts
+  const analytics = useMemo(() => {
+    const validOrders = sellerOrders.filter((o) => o.status !== 'cancelled');
+    const deliveredOrders = sellerOrders.filter((o) => o.status === 'delivered');
+    const activeOrders = sellerOrders.filter(
+      (o) => o.status !== 'delivered' && o.status !== 'cancelled'
+    );
+
+    const grossSales = validOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+    const totalCommission = validOrders.reduce((sum, o) => sum + o.platformFee, 0);
+    const totalNetEarnings = validOrders.reduce((sum, o) => sum + o.sellerNetAmount, 0);
+    const deliveredNetEarnings = deliveredOrders.reduce((sum, o) => sum + o.sellerNetAmount, 0);
+    const pendingEscrow = totalNetEarnings - deliveredNetEarnings;
+    const unitsSold = validOrders.reduce((sum, o) => sum + o.quantity, 0);
+
+    const withdrawnTotal = sellerPayouts.reduce((sum, p) => sum + p.amount, 0);
+    const settledPayouts = sellerPayouts
+      .filter((p) => p.status === 'settled')
+      .reduce((sum, p) => sum + p.amount, 0);
+    const availableBalance = Math.max(0, totalNetEarnings - withdrawnTotal);
+
+    const byDateMap = new Map<string, { day: string; gross: number; net: number; orders: number }>();
+    for (const ord of [...validOrders].reverse()) {
+      const label = formatShortDate(ord.createdAt);
+      const curr = byDateMap.get(label) || { day: label, gross: 0, net: 0, orders: 0 };
+      curr.gross += ord.totalAmount;
+      curr.net += ord.sellerNetAmount;
+      curr.orders += 1;
+      byDateMap.set(label, curr);
+    }
+    const dailySeries = Array.from(byDateMap.values());
+
+    const productRevenueMap = new Map<string, { name: string; revenue: number; units: number }>();
+    for (const ord of validOrders) {
+      const key = ord.productTitle.slice(0, 22);
+      const curr = productRevenueMap.get(key) || { name: key, revenue: 0, units: 0 };
+      curr.revenue += ord.totalAmount;
+      curr.units += ord.quantity;
+      productRevenueMap.set(key, curr);
+    }
+    const topProductsChart = Array.from(productRevenueMap.values())
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 6);
+
+    return {
+      grossSales,
+      totalCommission,
+      totalNetEarnings,
+      deliveredNetEarnings,
+      pendingEscrow,
+      unitsSold,
+      activeOrdersCount: activeOrders.length,
+      deliveredOrdersCount: deliveredOrders.length,
+      withdrawnTotal,
+      settledPayouts,
+      availableBalance,
+      dailySeries,
+      topProductsChart,
+    };
+  }, [sellerOrders, sellerPayouts]);
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearch.trim().toLowerCase();
+    return sellerOrders.filter((o) => {
+      if (orderStatusFilter !== 'all' && o.status !== orderStatusFilter) return false;
+      if (!q) return true;
+      return (
+        o.orderNumber.toLowerCase().includes(q) ||
+        o.buyerName.toLowerCase().includes(q) ||
+        o.productTitle.toLowerCase().includes(q) ||
+        o.shippingCity.toLowerCase().includes(q)
+      );
+    });
+  }, [sellerOrders, orderStatusFilter, orderSearch]);
+
+  if (!firebaseUser || !sellerStore) {
+    return (
+      <main className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-24">
+        <GlossySurface className="max-w-xl mx-auto bg-white border border-[#E7E3DC] p-6 sm:p-10">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9E1B32] mb-2">
+            Divine Fashions Partner Portal
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-semibold text-[#171514] leading-tight mb-4">
+            Open your Seller Studio
+          </h1>
+          <p className="text-sm text-[#57524C] leading-relaxed mb-6">
+            List your ethnic and contemporary clothing collections, manage real-time inventory,
+            dispatch buyer orders with tracking codes, monitor sales analytics, and settle earnings
+            directly to your bank or UPI account.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-5 mb-6 border-y border-[#EFECE6] text-xs">
+            <div>
+              <p className="font-semibold text-[#171514] mb-1">8% Flat Fee</p>
+              <p className="text-[#6A625A]">Transparent partner commission with zero listing cost.</p>
+            </div>
+            <div>
+              <p className="font-semibold text-[#171514] mb-1">Live Sync</p>
+              <p className="text-[#6A625A]">
+                Orders and stock sync across phone, tablet &amp; desktop via Firebase.
+              </p>
+            </div>
+            <div>
+              <p className="font-semibold text-[#171514] mb-1">Direct Payouts</p>
+              <p className="text-[#6A625A]">Instant UPI or T+2 bank settlement ledger.</p>
+            </div>
+          </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.98 }}
+            onClick={onOpenSellerOnboarding}
+            className="gloss-btn w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-7 py-3 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium cursor-pointer"
+          >
+            <Store className="w-4 h-4" />
+            <span>{firebaseUser ? 'Register Seller Store' : 'Sign In & Register as Seller'}</span>
+          </motion.button>
+        </GlossySurface>
+      </main>
+    );
+  }
+
+  const handleOpenCreateProduct = () => {
+    setEditingProductId(null);
+    setUploadingProgress('');
+    setImageUploadError('');
+    setProductForm(createInitialProductForm(sellerStore.storeName));
+    setShowProductForm(true);
+  };
+
+  const handleOpenEditProduct = (prod: Product) => {
+    setEditingProductId(prod.productId);
+    setUploadingProgress('');
+    setImageUploadError('');
+    const existingSizeStock = getProductSizeStock(prod);
+    const existingImages = getProductImages(prod);
+    setProductForm({
+      title: prod.title,
+      brand: prod.brand,
+      category: prod.category,
+      subCategory: prod.subCategory,
+      description: prod.description,
+      price: prod.price,
+      mrp: prod.mrp,
+      sizes: prod.sizes,
+      sizeStock: existingSizeStock,
+      color: prod.color,
+      fabric: prod.fabric,
+      imageUrls: existingImages,
+      status: prod.status,
+    });
+    setShowProductForm(true);
+  };
+
+  const handleAttachImageFiles = async (fileList: FileList | File[] | null | undefined) => {
+    if (!fileList || !firebaseUser) return;
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
+    const remainingSlots = SCHEMA_LIMITS.MAX_PRODUCT_IMAGES - productForm.imageUrls.length;
+    if (remainingSlots <= 0) {
+      setImageUploadError(
+        `Maximum ${SCHEMA_LIMITS.MAX_PRODUCT_IMAGES} garment photos allowed per listing. Remove one to add another.`
+      );
+      return;
+    }
+
+    const batch = files.slice(0, remainingSlots);
+    const skippedCount = files.length - batch.length;
+    setImageUploadError('');
+    setUploadingImage(true);
+
+    const newRefs: string[] = [];
+    const errors: string[] = [];
+
+    try {
+      for (let i = 0; i < batch.length; i++) {
+        setUploadingProgress(`Uploading photo ${i + 1} of ${batch.length}...`);
+        try {
+          const uploaded = await uploadAttachedProductImage(firebaseUser.uid, batch[i]);
+          newRefs.push(uploaded.imageRef);
+        } catch (err) {
+          errors.push(
+            `${batch[i].name}: ${err instanceof Error ? err.message : 'Unable to attach file.'}`
+          );
+        }
+      }
+
+      if (newRefs.length > 0) {
+        setProductForm((prev) => ({
+          ...prev,
+          imageUrls: [...prev.imageUrls, ...newRefs].slice(0, SCHEMA_LIMITS.MAX_PRODUCT_IMAGES),
+        }));
+        onNotify(
+          `${newRefs.length} garment ${newRefs.length === 1 ? 'photo' : 'photos'} attached and synced to Firebase.`
+        );
+      }
+
+      if (errors.length > 0) {
+        setImageUploadError(errors[0]);
+      } else if (skippedCount > 0) {
+        setImageUploadError(
+          `Attached ${batch.length} photos (max ${SCHEMA_LIMITS.MAX_PRODUCT_IMAGES} per garment; ${skippedCount} skipped).`
+        );
+      }
+    } finally {
+      setUploadingImage(false);
+      setUploadingProgress('');
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleSetCoverImage = (idx: number) => {
+    if (idx <= 0) return;
+    setProductForm((prev) => {
+      if (idx >= prev.imageUrls.length) return prev;
+      const next = [...prev.imageUrls];
+      const [chosen] = next.splice(idx, 1);
+      next.unshift(chosen);
+      return { ...prev, imageUrls: next };
+    });
+  };
+
+  const handleRemoveImage = (idx: number) => {
+    setProductForm((prev) => ({
+      ...prev,
+      imageUrls: prev.imageUrls.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const formTotalStock = VALID_SIZES.reduce(
+    (sum, sz) => sum + (productForm.sizes.includes(sz) ? Math.max(0, Math.floor(Number(productForm.sizeStock[sz]) || 0)) : 0),
+    0
+  );
+
+  const handleSaveProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (productForm.imageUrls.length === 0) {
+      setImageUploadError('Please attach at least one real garment photo before publishing.');
+      return;
+    }
+    setSavingProduct(true);
+    try {
+      if (editingProductId) {
+        await updateProductListing(editingProductId, sellerStore.storeName, productForm);
+        onNotify(`Updated "${productForm.title}" across all devices.`);
+      } else {
+        await createProductListing(firebaseUser.uid, sellerStore.storeName, productForm);
+        onNotify(`Published "${productForm.title}" to Divine Fashions.`);
+      }
+      setShowProductForm(false);
+      setEditingProductId(null);
+      setUploadingProgress('');
+      setImageUploadError('');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to save garment.');
+    } finally {
+      setSavingProduct(false);
+    }
+  };
+
+  const toggleFormSize = (sz: GarmentSize) => {
+    setProductForm((prev) => {
+      const exists = prev.sizes.includes(sz);
+      if (exists && prev.sizes.length === 1) return prev;
+      const nextSizes = exists ? prev.sizes.filter((s) => s !== sz) : [...prev.sizes, sz];
+      const nextSizeStock = { ...prev.sizeStock };
+      if (exists) {
+        nextSizeStock[sz] = 0;
+      } else if ((nextSizeStock[sz] || 0) <= 0) {
+        nextSizeStock[sz] = 1;
+      }
+      return {
+        ...prev,
+        sizes: nextSizes,
+        sizeStock: nextSizeStock,
+      };
+    });
+  };
+
+  const updateFormSizeStock = (sz: GarmentSize, rawQty: number) => {
+    const cleanQty = Math.min(100000, Math.max(0, Math.floor(Number.isFinite(rawQty) ? rawQty : 0)));
+    setProductForm((prev) => ({
+      ...prev,
+      sizeStock: {
+        ...prev.sizeStock,
+        [sz]: cleanQty,
+      },
+    }));
+  };
+
+  const handleAdvanceOrder = async (order: Order, nextStatus: OrderStatus) => {
+    setUpdatingOrderId(order.orderId);
+    try {
+      const defaultTracking =
+        nextStatus === 'shipped'
+          ? trackingDrafts[order.orderId] || `DFX${order.orderNumber.replace('DF-', '')}`
+          : trackingDrafts[order.orderId];
+      await advanceOrderStatusBySeller(order, nextStatus, defaultTracking);
+      onNotify(`Order ${order.orderNumber} updated to ${nextStatus}.`);
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  };
+
+  const handleSaveBankDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBank(true);
+    try {
+      await saveSellerPayoutAccount({
+        sellerId: firebaseUser.uid,
+        beneficiaryName,
+        bankName,
+        accountLast4,
+        ifscCode,
+        upiId,
+        gstNumber,
+        settlementCycle,
+        isNew: !payoutAccount,
+      });
+      onNotify('Settlement bank & GST profile saved securely.');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to save settlement profile.');
+    } finally {
+      setSavingBank(false);
+    }
+  };
+
+  const handleRequestPayout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numericAmount = Number(withdrawAmount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      onNotify('Enter a valid withdrawal amount.');
+      return;
+    }
+    if (numericAmount > analytics.availableBalance) {
+      onNotify(`Withdrawal cannot exceed available balance (${formatINR(analytics.availableBalance)}).`);
+      return;
+    }
+    setRequestingPayout(true);
+    try {
+      const ref = await requestSellerPayout(
+        firebaseUser.uid,
+        numericAmount,
+        withdrawMethod,
+        payoutAccount,
+        withdrawNote
+      );
+      setWithdrawAmount('');
+      setWithdrawNote('');
+      onNotify(`Payout ${ref} requested for ${formatINR(numericAmount)}.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to request payout.');
+    } finally {
+      setRequestingPayout(false);
+    }
+  };
+
+  const handleExportSalesCsv = () => {
+    if (sellerOrders.length === 0) return;
+    downloadCsv(
+      `divine-fashions-sales-${sellerStore.storeName.toLowerCase().replace(/\s+/g, '-')}.csv`,
+      sellerOrders.map((o) => ({
+        OrderNumber: o.orderNumber,
+        Date: formatTimestamp(o.createdAt),
+        Product: o.productTitle,
+        Size: o.size,
+        Quantity: o.quantity,
+        Buyer: o.buyerName,
+        City: o.shippingCity,
+        PaymentMethod: o.paymentMethod,
+        Status: o.status,
+        GrossINR: o.totalAmount,
+        CommissionINR: o.platformFee,
+        NetSellerINR: o.sellerNetAmount,
+      }))
+    );
+  };
+
+  const handleSaveStoreSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingStore(true);
+    try {
+      await saveSellerStore({
+        sellerId: firebaseUser.uid,
+        storeName,
+        tagline,
+        categoryFocus,
+        city: storeCity,
+        gstVerified: gstNumber.trim().length >= 10 || sellerStore.gstVerified,
+        isNew: false,
+      });
+      onNotify('Storefront profile updated.');
+    } finally {
+      setSavingStore(false);
+    }
+  };
+
+  const navTabs: { id: SellerTab; label: string; icon: typeof BarChart3; count?: number }[] = [
+    { id: 'overview', label: 'Sales Overview', icon: BarChart3 },
+    { id: 'orders', label: 'Orders & Dispatch', icon: Truck, count: analytics.activeOrdersCount },
+    { id: 'catalog', label: 'Catalog & Stock', icon: Package, count: sellerProducts.length },
+    { id: 'accounts', label: 'Accounts & Payouts', icon: Wallet },
+    { id: 'settings', label: 'Store Profile', icon: Settings },
+  ];
+
+  const tabTitles: Record<SellerTab, string> = {
+    overview: 'Sales Overview',
+    orders: 'Orders & Dispatch',
+    catalog: 'Catalog & Stock',
+    accounts: 'Accounts & Payouts',
+    settings: 'Store Profile',
+  };
+
+  return (
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8">
+      <div className="grid grid-cols-1 lg:grid-cols-[248px_1fr] gap-5 sm:gap-6 lg:gap-8 items-start">
+        {/* Left Sidebar Navigation (Desktop) / Horizontal Glossy Strip (Mobile & Tablet) */}
+        <aside className="bg-white border border-[#E7E3DC] p-3.5 sm:p-4 lg:sticky lg:top-22">
+          <div className="pb-3 sm:pb-4 mb-3 sm:mb-4 border-b border-[#EFECE6] flex items-center justify-between lg:block gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#9E1B32]">
+                Seller Studio
+              </p>
+              <h2 className="font-editorial text-xl sm:text-2xl font-semibold text-[#171514] truncate mt-0.5">
+                {sellerStore.storeName}
+              </h2>
+              <p className="text-xs text-[#6A625A] truncate">
+                {sellerStore.city} · {sellerStore.categoryFocus}
+              </p>
+            </div>
+          </div>
+
+          <nav className="flex lg:flex-col gap-1.5 lg:gap-1 overflow-x-auto no-scrollbar lg:overflow-visible">
+            {navTabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <motion.button
+                  key={tab.id}
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative min-h-[44px] flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'text-white'
+                      : 'text-[#4A453F] hover:bg-[#F3EFEA] hover:text-[#171514]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="seller-tab-gloss"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 bg-[#171514]"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-2.5">
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{tab.label}</span>
+                  </span>
+                  {typeof tab.count === 'number' && tab.count > 0 && (
+                    <span
+                      className={`relative z-10 text-xs font-mono tabular-nums ${
+                        active ? 'text-[#E8D5B0]' : 'text-[#8A8178]'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </motion.button>
+              );
+            })}
+          </nav>
+
+          {/* Account Switching & Sign Out */}
+          <div className="pt-3 mt-3 border-t border-[#EFECE6] flex flex-wrap lg:flex-col gap-1.5">
+            <button
+              type="button"
+              disabled={switchingAccount}
+              onClick={async () => {
+                setSwitchingAccount(true);
+                try {
+                  const cred = await signInWithGoogle();
+                  await ensureUserProfileExists(cred.user, 'buyer');
+                  onNotify(`Switched to ${cred.user.email || cred.user.displayName || 'account'}.`);
+                } catch (err) {
+                  onNotify(formatAuthError(err));
+                } finally {
+                  setSwitchingAccount(false);
+                }
+              }}
+              className="min-h-[40px] flex-1 lg:flex-initial inline-flex items-center justify-center lg:justify-start gap-2 px-3 text-xs font-medium text-[#4A453F] hover:text-[#171514] hover:bg-[#F3EFEA] border border-[#E7E3DC] transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+              <span>{switchingAccount ? 'Switching...' : 'Switch Account'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOutAccount()}
+              className="min-h-[40px] inline-flex items-center justify-center lg:justify-start gap-2 px-3 text-xs font-medium text-[#6A625A] hover:text-[#9E1B32] hover:bg-[#FAF9F7] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* Main Workspace Canvas */}
+        <section className="min-w-0 space-y-5 sm:space-y-6">
+          {/* Breadcrumb & Primary Action Header */}
+          <div className="bg-white border border-[#E7E3DC] px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
+            <div>
+              <p className="text-xs text-[#6A625A]">
+                Seller Studio /{' '}
+                <span className="text-[#171514] font-medium">{tabTitles[activeTab]}</span>
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-semibold text-[#171514] mt-0.5">
+                {tabTitles[activeTab]}
+              </h1>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {activeTab === 'overview' && sellerOrders.length > 0 && (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.97 }}
+                  onClick={handleExportSalesCsv}
+                  className="gloss-btn min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium border border-[#DCD5CA] text-[#171514] hover:bg-[#F3EFEA] whitespace-nowrap cursor-pointer"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>Sales CSV</span>
+                </motion.button>
+              )}
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => {
+                  setActiveTab('catalog');
+                  handleOpenCreateProduct();
+                }}
+                className="gloss-btn min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium bg-[#9E1B32] hover:bg-[#7D1427] text-white whitespace-nowrap cursor-pointer"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>Add Product</span>
+              </motion.button>
+            </div>
+          </div>
+
+          <AnimatePresence mode="wait">
+            {/* ================= TAB 1: OVERVIEW & ANALYTICS ================= */}
+            {activeTab === 'overview' && (
+              <GlossyViewTransition key="seller-overview" className="space-y-5 sm:space-y-6">
+                {/* 4-Column KPI Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+                  <GlossySurface lift className="bg-white border border-[#E7E3DC] p-5">
+                    <p className="text-xs text-[#6A625A] mb-1">Gross Merchandise Sales</p>
+                    <p className="text-2xl font-semibold font-mono tabular-nums text-[#171514]">
+                      {formatINR(analytics.grossSales)}
+                    </p>
+                    <p className="text-xs text-[#6A625A] mt-1.5 tabular-nums">
+                      {analytics.unitsSold} units sold
+                    </p>
+                  </GlossySurface>
+
+                  <GlossySurface lift className="bg-white border border-[#E7E3DC] p-5">
+                    <p className="text-xs text-[#6A625A] mb-1">Net Seller Earnings</p>
+                    <p className="text-2xl font-semibold font-mono tabular-nums text-[#16A34A]">
+                      {formatINR(analytics.totalNetEarnings)}
+                    </p>
+                    <p className="text-xs text-[#6A625A] mt-1.5 tabular-nums">
+                      After 8% fee ({formatINR(analytics.totalCommission)})
+                    </p>
+                  </GlossySurface>
+
+                  <GlossySurface lift className="bg-white border border-[#E7E3DC] p-5">
+                    <p className="text-xs text-[#6A625A] mb-1">Available for Payout</p>
+                    <p className="text-2xl font-semibold font-mono tabular-nums text-[#171514]">
+                      {formatINR(analytics.availableBalance)}
+                    </p>
+                    <p className="text-xs text-[#6A625A] mt-1.5 tabular-nums">
+                      Withdrawn: {formatINR(analytics.withdrawnTotal)}
+                    </p>
+                  </GlossySurface>
+
+                  <GlossySurface lift className="bg-white border border-[#E7E3DC] p-5">
+                    <p className="text-xs text-[#6A625A] mb-1">Fulfillment Queue</p>
+                    <p className="text-2xl font-semibold font-mono tabular-nums text-[#9E1B32]">
+                      {analytics.activeOrdersCount}
+                    </p>
+                    <p className="text-xs text-[#6A625A] mt-1.5 tabular-nums">
+                      {analytics.deliveredOrdersCount} delivered · {sellerProducts.length} SKUs
+                    </p>
+                  </GlossySurface>
+                </div>
+
+                {/* Charts Row */}
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6">
+                  <div className="bg-white border border-[#E7E3DC] p-4 sm:p-6">
+                    <div className="mb-4 sm:mb-5">
+                      <h3 className="text-base font-semibold text-[#171514]">
+                        Daily Revenue &amp; Net Settlement
+                      </h3>
+                      <p className="text-xs text-[#6A625A]">
+                        Live gross sales vs net payout by order date
+                      </p>
+                    </div>
+                    {analytics.dailySeries.length === 0 ? (
+                      <div className="h-56 sm:h-60 flex flex-col items-center justify-center text-center border border-dashed border-[#E2DCD2] px-5">
+                        <p className="text-sm font-medium text-[#171514] mb-1">
+                          Waiting for your first live order
+                        </p>
+                        <p className="text-xs text-[#6A625A]">
+                          Place an order from the storefront to watch your revenue curve update in
+                          real time.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="h-60 sm:h-64 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={analytics.dailySeries}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#EFECE6" />
+                            <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#6A625A' }} />
+                            <YAxis tick={{ fontSize: 11, fill: '#6A625A' }} width={52} />
+                            <Tooltip
+                              formatter={(val: unknown) => formatINR(Number(val) || 0)}
+                              contentStyle={{
+                                backgroundColor: '#FFFFFF',
+                                border: '1px solid #E7E3DC',
+                                fontSize: '12px',
+                              }}
+                            />
+                            <Area
+                              type="monotone"
+                              dataKey="gross"
+                              name="Gross Sales"
+                              stroke="#9E1B32"
+                              fill="#9E1B32"
+                              fillOpacity={0.14}
+                              strokeWidth={2}
+                            />
+                            <Area
+                              type="monotone"
+                              dataKey="net"
+                              name="Net Earnings"
+                              stroke="#171514"
+                              fill="#171514"
+                              fillOpacity={0.08}
+                              strokeWidth={2}
+                            />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-white border border-[#E7E3DC] p-4 sm:p-6">
+                    <div className="mb-4 sm:mb-5">
+                      <h3 className="text-base font-semibold text-[#171514]">
+                        Top Performing Garments
+                      </h3>
+                      <p className="text-xs text-[#6A625A]">Gross revenue contribution by SKU</p>
+                    </div>
+                    {analytics.topProductsChart.length === 0 ? (
+                      <div className="h-56 sm:h-60 flex flex-col items-center justify-center text-center border border-dashed border-[#E2DCD2] px-5">
+                        <p className="text-sm font-medium text-[#171514] mb-1">No SKU sales yet</p>
+                        <p className="text-xs text-[#6A625A]">
+                          Best-selling silhouettes will appear here automatically once purchased.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="h-60 sm:h-64 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={analytics.topProductsChart} layout="vertical">
+                            <CartesianGrid strokeDasharray="3 3" stroke="#EFECE6" />
+                            <XAxis type="number" tick={{ fontSize: 11, fill: '#6A625A' }} />
+                            <YAxis
+                              type="category"
+                              dataKey="name"
+                              width={110}
+                              tick={{ fontSize: 11, fill: '#4A453F' }}
+                            />
+                            <Tooltip
+                              formatter={(val: unknown) => formatINR(Number(val) || 0)}
+                              contentStyle={{
+                                backgroundColor: '#FFFFFF',
+                                border: '1px solid #E7E3DC',
+                                fontSize: '12px',
+                              }}
+                            />
+                            <Bar
+                              dataKey="revenue"
+                              name="Gross Sales"
+                              fill="#9E1B32"
+                              radius={[0, 2, 2, 0]}
+                            />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Recent Live Orders — Responsive Mobile Cards + Tablet/Desktop Table */}
+                <div className="bg-white border border-[#E7E3DC]">
+                  <div className="px-4 sm:px-6 py-4 border-b border-[#EFECE6] flex items-center justify-between gap-2">
+                    <h3 className="text-base font-semibold text-[#171514]">Recent Live Orders</h3>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('orders')}
+                      className="min-h-[36px] text-xs font-semibold text-[#9E1B32] hover:underline cursor-pointer"
+                    >
+                      Manage All Orders
+                    </button>
+                  </div>
+                  {sellerOrders.length === 0 ? (
+                    <div className="p-8 text-center text-sm text-[#6A625A]">
+                      No incoming orders yet. Ensure your garments are active in Catalog &amp; Stock.
+                    </div>
+                  ) : (
+                    <>
+                      {/* Mobile Card List */}
+                      <div className="md:hidden divide-y divide-[#F4F0EA]">
+                        {sellerOrders.slice(0, 6).map((ord) => (
+                          <div key={ord.orderId} className="p-4 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-xs font-semibold text-[#171514]">
+                                {ord.orderNumber}
+                              </span>
+                              <span className="text-xs capitalize font-medium text-[#9E1B32]">
+                                {ord.status}
+                              </span>
+                            </div>
+                            <p className="text-sm font-medium text-[#171514] truncate">
+                              {ord.productTitle} ({ord.size} × {ord.quantity})
+                            </p>
+                            <div className="flex items-center justify-between text-xs text-[#6A625A]">
+                              <span className="truncate">
+                                {ord.buyerName} · {ord.shippingCity}
+                              </span>
+                              <span className="font-mono tabular-nums font-semibold text-[#16A34A] shrink-0">
+                                {formatINR(ord.sellerNetAmount)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Tablet & Desktop Table */}
+                      <div className="hidden md:block overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                          <thead>
+                            <tr className="border-b border-[#EFECE6] text-xs text-[#6A625A]">
+                              <th className="py-3 px-5 font-medium">Order</th>
+                              <th className="py-3 px-4 font-medium">Garment</th>
+                              <th className="py-3 px-4 font-medium">Buyer</th>
+                              <th className="py-3 px-4 font-medium">Status</th>
+                              <th className="py-3 px-5 font-medium text-right">Net Payout</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {sellerOrders.slice(0, 6).map((ord) => (
+                              <tr
+                                key={ord.orderId}
+                                className="border-b border-[#F4F0EA] last:border-b-0 hover:bg-[#FAF9F7] transition-colors"
+                              >
+                                <td className="py-3 px-5 font-mono text-xs font-medium text-[#171514]">
+                                  {ord.orderNumber}
+                                </td>
+                                <td className="py-3 px-4 text-[#171514] max-w-[220px] truncate">
+                                  {ord.productTitle} ({ord.size} × {ord.quantity})
+                                </td>
+                                <td className="py-3 px-4 text-[#57524C]">
+                                  {ord.buyerName} · {ord.shippingCity}
+                                </td>
+                                <td className="py-3 px-4 capitalize font-medium text-[#171514]">
+                                  {ord.status}
+                                </td>
+                                <td className="py-3 px-5 text-right font-mono tabular-nums font-semibold text-[#16A34A]">
+                                  {formatINR(ord.sellerNetAmount)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </GlossyViewTransition>
+            )}
+
+            {/* ================= TAB 2: ORDERS & DISPATCH ================= */}
+            {activeTab === 'orders' && (
+              <GlossyViewTransition key="seller-orders" className="space-y-5">
+                <div className="bg-white border border-[#E7E3DC] p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    {(
+                      ['all', 'placed', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'] as const
+                    ).map((st) => {
+                      const active = orderStatusFilter === st;
+                      return (
+                        <motion.button
+                          key={st}
+                          type="button"
+                          whileTap={{ scale: 0.96 }}
+                          onClick={() => setOrderStatusFilter(st)}
+                          className={`relative min-h-[40px] px-3.5 py-1.5 text-xs font-medium capitalize transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            active
+                              ? 'text-white'
+                              : 'bg-[#F2EFE9] text-[#57524C] hover:text-[#171514]'
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="seller-order-filter-gloss"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              className="absolute inset-0 bg-[#171514]"
+                            />
+                          )}
+                          <span className="relative z-10">{st}</span>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="search"
+                    value={orderSearch}
+                    onChange={(e) => setOrderSearch(e.target.value)}
+                    placeholder="Search order #, buyer, city..."
+                    className="w-full md:w-64 min-h-[44px] px-3.5 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                  />
+                </div>
+
+                {filteredOrders.length === 0 ? (
+                  <div className="bg-white border border-[#E7E3DC] py-14 px-6 text-center text-sm text-[#6A625A]">
+                    No orders found for this filter.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {filteredOrders.map((ord) => {
+                      const transition = NEXT_ORDER_TRANSITION[ord.status];
+                      return (
+                        <GlossySurface
+                          key={ord.orderId}
+                          className="bg-white border border-[#E7E3DC] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5"
+                        >
+                          <div className="flex gap-3.5 sm:gap-4 min-w-0">
+                            <div className="w-16 h-22 bg-[#F4F0EA] shrink-0 overflow-hidden">
+                              <SmartImage
+                                src={ord.productImage}
+                                alt={ord.productTitle}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#6A625A]">
+                                <span className="font-mono font-semibold text-[#171514]">
+                                  {ord.orderNumber}
+                                </span>
+                                <span>·</span>
+                                <span>{formatTimestamp(ord.createdAt)}</span>
+                                <span>·</span>
+                                <span className="uppercase font-medium text-[#171514]">
+                                  {ord.paymentMethod}
+                                </span>
+                              </div>
+                              <h4 className="text-sm sm:text-base font-semibold text-[#171514] mt-1">
+                                {ord.productTitle}
+                              </h4>
+                              <p className="text-xs text-[#57524C] mt-0.5">
+                                Size {ord.size} · Qty {ord.quantity} · Gross{' '}
+                                <span className="font-mono tabular-nums">
+                                  {formatINR(ord.totalAmount)}
+                                </span>{' '}
+                                · Your Net{' '}
+                                <span className="font-mono tabular-nums font-semibold text-[#16A34A]">
+                                  {formatINR(ord.sellerNetAmount)}
+                                </span>
+                              </p>
+                              <p className="text-xs text-[#6A625A] mt-1 leading-relaxed">
+                                Ship to: {ord.buyerName} ({ord.buyerPhone}) — {ord.shippingAddress},{' '}
+                                {ord.shippingCity} {ord.shippingPostalCode}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2.5 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#F4F0EA]">
+                            <span
+                              className={`text-xs font-semibold capitalize px-2.5 py-1.5 border ${
+                                ord.status === 'delivered'
+                                  ? 'border-[#16A34A]/30 bg-[#16A34A]/10 text-[#16A34A]'
+                                  : ord.status === 'cancelled'
+                                    ? 'border-[#DC2626]/30 bg-[#DC2626]/10 text-[#DC2626]'
+                                    : 'border-[#E2DCD2] bg-[#FAF9F7] text-[#171514]'
+                              }`}
+                            >
+                              {ord.status}
+                            </span>
+
+                            {ord.status === 'packed' && (
+                              <input
+                                type="text"
+                                maxLength={40}
+                                value={trackingDrafts[ord.orderId] ?? ord.trackingCode}
+                                onChange={(e) =>
+                                  setTrackingDrafts((prev) => ({
+                                    ...prev,
+                                    [ord.orderId]: e.target.value,
+                                  }))
+                                }
+                                placeholder="AWB Tracking ID"
+                                className="min-h-[44px] px-3 py-1.5 text-xs font-mono border border-[#DCD5CA] focus:border-[#171514] focus:outline-none w-full sm:w-40"
+                              />
+                            )}
+
+                            {transition && (
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.97 }}
+                                disabled={updatingOrderId === ord.orderId}
+                                onClick={() => void handleAdvanceOrder(ord, transition.next)}
+                                className="gloss-btn min-h-[44px] flex-1 sm:flex-initial px-4 py-2 text-xs font-medium bg-[#171514] hover:bg-[#9E1B32] text-white whitespace-nowrap disabled:opacity-60 cursor-pointer"
+                              >
+                                {updatingOrderId === ord.orderId ? 'Updating...' : transition.label}
+                              </motion.button>
+                            )}
+
+                            {(ord.status === 'placed' || ord.status === 'confirmed') && (
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.97 }}
+                                disabled={updatingOrderId === ord.orderId}
+                                onClick={() => void handleAdvanceOrder(ord, 'cancelled')}
+                                className="min-h-[44px] px-3.5 py-2 text-xs font-medium border border-[#DCD5CA] text-[#DC2626] hover:bg-[#DC2626]/5 transition-colors cursor-pointer"
+                              >
+                                Cancel
+                              </motion.button>
+                            )}
+                          </div>
+                        </GlossySurface>
+                      );
+                    })}
+                  </div>
+                )}
+              </GlossyViewTransition>
+            )}
+
+            {/* ================= TAB 3: CATALOG & INVENTORY ================= */}
+            {activeTab === 'catalog' && (
+              <GlossyViewTransition key="seller-catalog" className="space-y-6">
+                {/* Create / Edit Product Form */}
+                <AnimatePresence>
+                  {showProductForm && (
+                    <motion.form
+                      initial={{ opacity: 0, y: -12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                      onSubmit={handleSaveProduct}
+                      className="bg-white border border-[#171514] p-4 sm:p-6 space-y-5 shadow-md"
+                    >
+                      <div className="flex items-center justify-between pb-3 border-b border-[#EFECE6]">
+                        <h3 className="font-editorial text-2xl font-semibold text-[#171514]">
+                          {editingProductId ? 'Edit Garment Listing' : 'Publish New Garment'}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setShowProductForm(false)}
+                          className="min-h-[40px] px-3 text-xs font-medium text-[#6A625A] hover:text-[#171514] cursor-pointer"
+                        >
+                          Close
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className="sm:col-span-2">
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                            Garment Title
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            minLength={2}
+                            maxLength={120}
+                            value={productForm.title}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, title: e.target.value })
+                            }
+                            placeholder="Enter garment title"
+                            className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                            Brand / Label
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            minLength={2}
+                            maxLength={60}
+                            value={productForm.brand}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, brand: e.target.value })
+                            }
+                            className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                            Category
+                          </label>
+                          <select
+                            value={productForm.category}
+                            onChange={(e) =>
+                              setProductForm({
+                                ...productForm,
+                                category: e.target.value as ProductCategory,
+                              })
+                            }
+                            className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none bg-white"
+                          >
+                            {VALID_CATEGORIES.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                            Sub-Category
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            minLength={2}
+                            maxLength={60}
+                            value={productForm.subCategory}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, subCategory: e.target.value })
+                            }
+                            placeholder="e.g. Kurta Set, Dress"
+                            className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                            Color
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            maxLength={40}
+                            value={productForm.color}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, color: e.target.value })
+                            }
+                            placeholder="e.g. Ivory, Crimson"
+                            className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                            Fabric
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            minLength={2}
+                            maxLength={60}
+                            value={productForm.fabric}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, fabric: e.target.value })
+                            }
+                            placeholder="e.g. Pure Silk, Cotton"
+                            className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                            Selling Price (INR)
+                          </label>
+                          <input
+                            type="number"
+                            required
+                            min={1}
+                            max={1000000}
+                            value={productForm.price}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, price: Number(e.target.value) })
+                            }
+                            className="w-full min-h-[44px] px-3 py-2 text-sm font-mono border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                            MRP (INR)
+                          </label>
+                          <input
+                            type="number"
+                            required
+                            min={1}
+                            max={1000000}
+                            value={productForm.mrp}
+                            onChange={(e) =>
+                              setProductForm({ ...productForm, mrp: Number(e.target.value) })
+                            }
+                            className="w-full min-h-[44px] px-3 py-2 text-sm font-mono border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                            Listing Status
+                          </label>
+                          <select
+                            value={productForm.status}
+                            onChange={(e) =>
+                              setProductForm({
+                                ...productForm,
+                                status: e.target.value as 'active' | 'paused',
+                              })
+                            }
+                            className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none bg-white"
+                          >
+                            <option value="active">Active (Live)</option>
+                            <option value="paused">Paused (Hidden)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Per-Size Availability & Stock Quantity Matrix */}
+                      <div className="border border-[#E7E3DC] bg-[#FAF9F7] p-4 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <label className="block text-xs font-semibold text-[#171514]">
+                              Available Sizes &amp; Quantity per Size *
+                            </label>
+                            <p className="text-xs text-[#6A625A] mt-0.5">
+                              Select the sizes you offer, then set exact stock pieces available for
+                              each size.
+                            </p>
+                          </div>
+                          <span className="text-xs font-mono tabular-nums font-semibold text-[#171514]">
+                            Total Stock: {formTotalStock} {formTotalStock === 1 ? 'pc' : 'pcs'}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          {VALID_SIZES.map((sz) => {
+                            const selected = productForm.sizes.includes(sz);
+                            return (
+                              <motion.button
+                                key={sz}
+                                type="button"
+                                whileTap={{ scale: 0.94 }}
+                                onClick={() => toggleFormSize(sz)}
+                                className={`min-w-[48px] min-h-[44px] px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                                  selected
+                                    ? 'bg-[#171514] text-white border-[#171514]'
+                                    : 'bg-white text-[#4A453F] border-[#DCD5CA] hover:border-[#171514]'
+                                }`}
+                              >
+                                {sz}
+                              </motion.button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+                          {VALID_SIZES.filter((sz) => productForm.sizes.includes(sz)).map((sz) => {
+                            const qty = productForm.sizeStock[sz] ?? 0;
+                            return (
+                              <div
+                                key={`qty-${sz}`}
+                                className="bg-white border border-[#DCD5CA] p-3 flex items-center justify-between gap-3"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-[#171514]">Size {sz}</p>
+                                  <p
+                                    className={`text-[11px] tabular-nums ${
+                                      qty === 0 ? 'text-[#DC2626]' : 'text-[#6A625A]'
+                                    }`}
+                                  >
+                                    {qty === 0 ? 'Out of stock' : `${qty} available`}
+                                  </p>
+                                </div>
+                                <div className="inline-flex items-center border border-[#DCD5CA] shrink-0">
+                                  <button
+                                    type="button"
+                                    aria-label={`Decrease stock for size ${sz}`}
+                                    onClick={() => updateFormSizeStock(sz, qty - 1)}
+                                    disabled={qty <= 0}
+                                    className="min-w-[36px] min-h-[38px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] disabled:opacity-35 cursor-pointer"
+                                  >
+                                    <Minus className="w-3.5 h-3.5" />
+                                  </button>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={100000}
+                                    aria-label={`Quantity available for size ${sz}`}
+                                    value={qty}
+                                    onChange={(e) =>
+                                      updateFormSizeStock(sz, Number(e.target.value))
+                                    }
+                                    className="w-16 min-h-[38px] text-center text-xs font-mono tabular-nums text-[#171514] focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label={`Increase stock for size ${sz}`}
+                                    onClick={() => updateFormSizeStock(sz, qty + 1)}
+                                    className="min-w-[36px] min-h-[38px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] cursor-pointer"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Attach Multiple Garment Photographs (Real device uploads only — up to 6 photos) */}
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="block text-xs font-semibold text-[#171514]">
+                            Garment Photographs * (Front, Back, Fabric &amp; Detail Angles)
+                          </label>
+                          <span className="text-xs font-mono tabular-nums text-[#6A625A]">
+                            {productForm.imageUrls.length} / {SCHEMA_LIMITS.MAX_PRODUCT_IMAGES}{' '}
+                            attached
+                          </span>
+                        </div>
+
+                        <div
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            setDragActive(true);
+                          }}
+                          onDragLeave={() => setDragActive(false)}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            setDragActive(false);
+                            void handleAttachImageFiles(e.dataTransfer.files);
+                          }}
+                          className={`border border-dashed p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                            dragActive
+                              ? 'border-[#9E1B32] bg-[#9E1B32]/5'
+                              : 'border-[#CFC7BC] bg-[#FAF9F7]'
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#171514]">
+                              <ImagePlus className="w-4 h-4 text-[#9E1B32]" />
+                              <span>Attach one or multiple photos from your device</span>
+                            </div>
+                            <p className="text-xs text-[#6A625A] leading-relaxed">
+                              Select up to {SCHEMA_LIMITS.MAX_PRODUCT_IMAGES} JPG, PNG, or WebP
+                              images from your phone gallery, camera, tablet, or computer. Each
+                              photo is automatically optimized and synced in Firebase.
+                            </p>
+                            {uploadingProgress && (
+                              <p className="text-xs font-medium text-[#9E1B32] font-mono">
+                                {uploadingProgress}
+                              </p>
+                            )}
+                            {imageUploadError && (
+                              <p className="text-xs text-[#DC2626]">{imageUploadError}</p>
+                            )}
+                          </div>
+
+                          <div className="shrink-0">
+                            <input
+                              ref={fileInputRef}
+                              type="file"
+                              multiple
+                              accept="image/jpeg,image/png,image/webp"
+                              onChange={(e) => void handleAttachImageFiles(e.target.files)}
+                              className="sr-only"
+                              id="seller-garment-photo-input"
+                            />
+                            <label
+                              htmlFor="seller-garment-photo-input"
+                              className={`gloss-btn min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium bg-[#171514] hover:bg-[#9E1B32] text-white cursor-pointer whitespace-nowrap ${
+                                uploadingImage ||
+                                productForm.imageUrls.length >= SCHEMA_LIMITS.MAX_PRODUCT_IMAGES
+                                  ? 'opacity-55 pointer-events-none'
+                                  : ''
+                              }`}
+                            >
+                              <Upload className="w-4 h-4 shrink-0" />
+                              <span>
+                                {uploadingImage
+                                  ? 'Uploading...'
+                                  : productForm.imageUrls.length === 0
+                                    ? 'Attach Photos'
+                                    : 'Add More Photos'}
+                              </span>
+                            </label>
+                          </div>
+                        </div>
+
+                        {productForm.imageUrls.length > 0 && (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                            {productForm.imageUrls.map((imgRef, idx) => (
+                              <div
+                                key={`${imgRef}-${idx}`}
+                                className={`group relative bg-[#F4F0EA] border overflow-hidden ${
+                                  idx === 0 ? 'border-[#171514]' : 'border-[#E7E3DC]'
+                                }`}
+                              >
+                                <div className="aspect-[3/4] overflow-hidden">
+                                  <SmartImage
+                                    src={imgRef}
+                                    alt={`${productForm.title || 'Garment'} photo ${idx + 1}`}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+
+                                <button
+                                  type="button"
+                                  aria-label={`Remove photo ${idx + 1}`}
+                                  onClick={() => handleRemoveImage(idx)}
+                                  className="absolute top-1.5 right-1.5 min-w-[30px] min-h-[30px] flex items-center justify-center bg-[#171514]/85 hover:bg-[#DC2626] text-white transition-colors cursor-pointer"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+
+                                {idx === 0 ? (
+                                  <div className="px-2 py-1.5 bg-[#171514] text-white text-[11px] font-medium flex items-center justify-center gap-1">
+                                    <Star className="w-3 h-3 fill-current text-[#E8D5B0]" />
+                                    <span>Cover Photo</span>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSetCoverImage(idx)}
+                                    className="w-full px-2 py-1.5 bg-white hover:bg-[#F3EFEA] text-[11px] font-medium text-[#171514] border-t border-[#E7E3DC] transition-colors cursor-pointer"
+                                  >
+                                    Set as Cover
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          Description &amp; Craftsmanship Notes
+                        </label>
+                        <textarea
+                          required
+                          minLength={10}
+                          maxLength={1000}
+                          rows={3}
+                          value={productForm.description}
+                          onChange={(e) =>
+                            setProductForm({ ...productForm, description: e.target.value })
+                          }
+                          placeholder="Describe weave, silhouette, embroidery, and care instructions..."
+                          className="w-full px-3.5 py-2.5 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 pt-2 border-t border-[#EFECE6]">
+                        <button
+                          type="button"
+                          onClick={() => setShowProductForm(false)}
+                          className="min-h-[44px] px-4 py-2 text-sm text-[#57524C] hover:text-[#171514] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <motion.button
+                          type="submit"
+                          whileTap={{ scale: 0.98 }}
+                          disabled={savingProduct || uploadingImage}
+                          className="gloss-btn min-h-[46px] px-6 py-2.5 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium disabled:opacity-60 cursor-pointer"
+                        >
+                          {uploadingImage
+                            ? 'Uploading Photo...'
+                            : savingProduct
+                              ? 'Saving to Firebase...'
+                              : editingProductId
+                                ? 'Save Listing'
+                                : 'Publish Garment'}
+                        </motion.button>
+                      </div>
+                    </motion.form>
+                  )}
+                </AnimatePresence>
+
+                {/* Inventory List — Mobile Cards + Tablet/Desktop Table */}
+                <div className="bg-white border border-[#E7E3DC]">
+                  <div className="px-4 sm:px-6 py-4 border-b border-[#EFECE6] flex items-center justify-between gap-2">
+                    <h3 className="text-base font-semibold text-[#171514]">
+                      Your Listed Garments ({sellerProducts.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handleOpenCreateProduct}
+                      className="min-h-[36px] text-xs font-semibold text-[#9E1B32] hover:underline cursor-pointer"
+                    >
+                      + New SKU
+                    </button>
+                  </div>
+
+                  {sellerProducts.length === 0 ? (
+                    <div className="p-8 sm:p-10 text-center text-sm text-[#6A625A]">
+                      No products listed in your boutique yet. Tap &ldquo;Add Product&rdquo; above
+                      to attach a garment photo and publish live.
+                    </div>
+                  ) : (
+                    <>
+                      {/* Mobile Card View */}
+                      <div className="md:hidden divide-y divide-[#F4F0EA]">
+                        {sellerProducts.map((prod) => {
+                          const prodSizeStock = getProductSizeStock(prod);
+                          const prodImages = getProductImages(prod);
+                          const sizeSummary = prod.sizes
+                            .map((sz) => `${sz}: ${prodSizeStock[sz] ?? 0}`)
+                            .join(' · ');
+                          return (
+                            <div key={prod.productId} className="p-4 flex gap-3.5">
+                              <div className="relative w-16 h-22 bg-[#F4F0EA] shrink-0 overflow-hidden">
+                                <SmartImage
+                                  src={prod.imageUrl}
+                                  alt={prod.title}
+                                  className="w-full h-full object-cover"
+                                />
+                                {prodImages.length > 1 && (
+                                  <span className="absolute bottom-1 right-1 bg-[#171514]/80 text-white text-[10px] font-mono px-1 py-0.5 inline-flex items-center gap-0.5">
+                                    <Images className="w-2.5 h-2.5" />
+                                    {prodImages.length}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-start justify-between gap-2">
+                                  <p className="font-medium text-sm text-[#171514] truncate">
+                                    {prod.title}
+                                  </p>
+                                  <span
+                                    className={`text-xs font-medium capitalize shrink-0 ${
+                                      prod.status === 'active' ? 'text-[#16A34A]' : 'text-[#6A625A]'
+                                    }`}
+                                  >
+                                    {prod.status}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-[#6A625A] mt-0.5 truncate">
+                                  {prod.category} · {prodImages.length}{' '}
+                                  {prodImages.length === 1 ? 'photo' : 'photos'}
+                                </p>
+                                <p className="text-[11px] font-mono text-[#57524C] mt-1 tabular-nums truncate">
+                                  {sizeSummary}
+                                </p>
+                                <div className="flex items-center justify-between mt-2">
+                                  <div className="text-xs text-[#57524C] font-mono tabular-nums">
+                                    <span className="font-semibold text-[#171514] text-sm">
+                                      {formatINR(prod.price)}
+                                    </span>{' '}
+                                    · Total{' '}
+                                    <span className={prod.stock <= 3 ? 'text-[#D97706]' : ''}>
+                                      {prod.stock}
+                                    </span>{' '}
+                                    · Sold {prod.soldCount}
+                                  </div>
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      aria-label={`Edit ${prod.title}`}
+                                      onClick={() => handleOpenEditProduct(prod)}
+                                      className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#4A453F] hover:text-[#171514] cursor-pointer"
+                                    >
+                                      <Edit3 className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label={`Delete ${prod.title}`}
+                                      onClick={async () => {
+                                        await deleteProductListing(prod.productId);
+                                        onNotify(`Removed "${prod.title}" from store.`);
+                                      }}
+                                      className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#8A8178] hover:text-[#DC2626] cursor-pointer"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Tablet & Desktop Table */}
+                      <div className="hidden md:block overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                          <thead>
+                            <tr className="border-b border-[#EFECE6] text-xs text-[#6A625A]">
+                              <th className="py-3 px-5 font-medium">Garment</th>
+                              <th className="py-3 px-4 font-medium">Size Stock Breakdown</th>
+                              <th className="py-3 px-4 font-medium text-right">Price</th>
+                              <th className="py-3 px-4 font-medium text-right">Total Stock</th>
+                              <th className="py-3 px-4 font-medium text-right">Sold</th>
+                              <th className="py-3 px-4 font-medium">Status</th>
+                              <th className="py-3 px-5 font-medium text-right">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {sellerProducts.map((prod) => {
+                              const prodSizeStock = getProductSizeStock(prod);
+                              const prodImages = getProductImages(prod);
+                              return (
+                                <tr
+                                  key={prod.productId}
+                                  className="border-b border-[#F4F0EA] last:border-b-0 hover:bg-[#FAF9F7] transition-colors"
+                                >
+                                  <td className="py-3 px-5">
+                                    <div className="flex items-center gap-3">
+                                      <div className="relative w-10 h-13 bg-[#F4F0EA] shrink-0 overflow-hidden">
+                                        <SmartImage
+                                          src={prod.imageUrl}
+                                          alt={prod.title}
+                                          className="w-full h-full object-cover"
+                                        />
+                                        {prodImages.length > 1 && (
+                                          <span className="absolute bottom-0 right-0 bg-[#171514]/85 text-white text-[9px] font-mono px-1">
+                                            {prodImages.length}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="min-w-0">
+                                        <p className="font-medium text-[#171514] truncate max-w-[200px]">
+                                          {prod.title}
+                                        </p>
+                                        <p className="text-xs text-[#6A625A]">
+                                          {prod.brand} · {prod.category}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-4">
+                                    <p className="text-xs font-mono tabular-nums text-[#4A453F]">
+                                      {prod.sizes
+                                        .map((sz) => `${sz}: ${prodSizeStock[sz] ?? 0}`)
+                                        .join(' · ')}
+                                    </p>
+                                    <p className="text-[11px] text-[#787067] mt-0.5">
+                                      {prodImages.length}{' '}
+                                      {prodImages.length === 1 ? 'photo' : 'photos'} attached
+                                    </p>
+                                  </td>
+                                  <td className="py-3 px-4 text-right font-mono tabular-nums font-medium text-[#171514]">
+                                    {formatINR(prod.price)}
+                                  </td>
+                                  <td
+                                    className={`py-3 px-4 text-right font-mono tabular-nums font-medium ${
+                                      prod.stock <= 3 ? 'text-[#D97706]' : 'text-[#171514]'
+                                    }`}
+                                  >
+                                    {prod.stock}
+                                  </td>
+                                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[#57524C]">
+                                    {prod.soldCount}
+                                  </td>
+                                  <td className="py-3 px-4">
+                                    <span
+                                      className={`text-xs font-medium capitalize ${
+                                        prod.status === 'active' ? 'text-[#16A34A]' : 'text-[#6A625A]'
+                                      }`}
+                                    >
+                                      {prod.status}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-5 text-right whitespace-nowrap">
+                                    <div className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        aria-label={`Edit ${prod.title}`}
+                                        onClick={() => handleOpenEditProduct(prod)}
+                                        className="p-2 text-[#4A453F] hover:text-[#171514] cursor-pointer"
+                                      >
+                                        <Edit3 className="w-4 h-4" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        aria-label={`Delete ${prod.title}`}
+                                        onClick={async () => {
+                                          await deleteProductListing(prod.productId);
+                                          onNotify(`Removed "${prod.title}" from store.`);
+                                        }}
+                                        className="p-2 text-[#8A8178] hover:text-[#DC2626] cursor-pointer"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </GlossyViewTransition>
+            )}
+
+            {/* ================= TAB 4: ACCOUNTS & PAYOUTS ================= */}
+            {activeTab === 'accounts' && (
+              <GlossyViewTransition key="seller-accounts" className="space-y-5 sm:space-y-6">
+                {/* Accounting Summary Strip */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+                  <GlossySurface lift className="bg-white border border-[#E7E3DC] p-5">
+                    <p className="text-xs text-[#6A625A] mb-1">Total Gross Revenue</p>
+                    <p className="text-2xl font-semibold font-mono tabular-nums text-[#171514]">
+                      {formatINR(analytics.grossSales)}
+                    </p>
+                  </GlossySurface>
+                  <GlossySurface lift className="bg-white border border-[#E7E3DC] p-5">
+                    <p className="text-xs text-[#6A625A] mb-1">Marketplace Fee (8%)</p>
+                    <p className="text-2xl font-semibold font-mono tabular-nums text-[#D97706]">
+                      -{formatINR(analytics.totalCommission)}
+                    </p>
+                  </GlossySurface>
+                  <GlossySurface lift className="bg-white border border-[#E7E3DC] p-5">
+                    <p className="text-xs text-[#6A625A] mb-1">Settled Payouts</p>
+                    <p className="text-2xl font-semibold font-mono tabular-nums text-[#171514]">
+                      {formatINR(analytics.settledPayouts)}
+                    </p>
+                  </GlossySurface>
+                  <GlossySurface lift className="bg-white border border-[#171514] p-5">
+                    <p className="text-xs text-[#9E1B32] font-medium mb-1">Available to Withdraw</p>
+                    <p className="text-2xl font-semibold font-mono tabular-nums text-[#16A34A]">
+                      {formatINR(analytics.availableBalance)}
+                    </p>
+                  </GlossySurface>
+                </div>
+
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6">
+                  {/* Withdraw Earnings Form */}
+                  <form
+                    onSubmit={handleRequestPayout}
+                    className="bg-white border border-[#E7E3DC] p-5 sm:p-6 space-y-4"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Wallet className="w-4 h-4 text-[#9E1B32]" />
+                      <h3 className="text-base font-semibold text-[#171514]">
+                        Request Earnings Settlement
+                      </h3>
+                    </div>
+                    <p className="text-xs text-[#6A625A]">
+                      Withdraw available balance to your verified bank account or UPI handle.
+                    </p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          Amount (INR)
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min={1}
+                          max={Math.max(1, analytics.availableBalance)}
+                          value={withdrawAmount}
+                          onChange={(e) => setWithdrawAmount(e.target.value)}
+                          placeholder={String(analytics.availableBalance || 0)}
+                          className="w-full min-h-[44px] px-3.5 py-2 text-sm font-mono border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          Transfer Rail
+                        </label>
+                        <select
+                          value={withdrawMethod}
+                          onChange={(e) => setWithdrawMethod(e.target.value as PayoutMethod)}
+                          className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] bg-white focus:border-[#171514] focus:outline-none"
+                        >
+                          <option value="Bank Transfer">Bank Transfer (NEFT/IMPS)</option>
+                          <option value="UPI Instant">UPI Instant</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                        Ledger Note (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={160}
+                        value={withdrawNote}
+                        onChange={(e) => setWithdrawNote(e.target.value)}
+                        placeholder="Settlement note"
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                      />
+                    </div>
+
+                    <motion.button
+                      type="submit"
+                      whileTap={{ scale: 0.98 }}
+                      disabled={requestingPayout || analytics.availableBalance <= 0}
+                      className="gloss-btn w-full min-h-[46px] bg-[#171514] hover:bg-[#9E1B32] text-white text-sm font-medium disabled:opacity-50 cursor-pointer"
+                    >
+                      {requestingPayout
+                        ? 'Initiating Payout...'
+                        : analytics.availableBalance <= 0
+                          ? 'No Balance Available Yet'
+                          : 'Initiate Payout Transfer'}
+                    </motion.button>
+                  </form>
+
+                  {/* Private Bank / GST Settings */}
+                  <form
+                    onSubmit={handleSaveBankDetails}
+                    className="bg-white border border-[#E7E3DC] p-5 sm:p-6 space-y-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Landmark className="w-4 h-4 text-[#9E1B32]" />
+                        <h3 className="text-base font-semibold text-[#171514]">
+                          Bank, UPI &amp; GST Tax Profile
+                        </h3>
+                      </div>
+                      <span className="text-xs text-[#6A625A]">Private · Owner-Only</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          Account Holder Name
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={80}
+                          value={beneficiaryName}
+                          onChange={(e) => setBeneficiaryName(e.target.value)}
+                          className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          Bank Name
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={80}
+                          value={bankName}
+                          onChange={(e) => setBankName(e.target.value)}
+                          className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          Acct Last 4
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={4}
+                          value={accountLast4}
+                          onChange={(e) => setAccountLast4(e.target.value.replace(/\D/g, ''))}
+                          className="w-full min-h-[44px] px-3 py-2 text-sm font-mono border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          IFSC
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={16}
+                          value={ifscCode}
+                          onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                          className="w-full min-h-[44px] px-3 py-2 text-sm font-mono border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          Cycle
+                        </label>
+                        <select
+                          value={settlementCycle}
+                          onChange={(e) => setSettlementCycle(e.target.value as SettlementCycle)}
+                          className="w-full min-h-[44px] px-2 py-2 text-xs sm:text-sm border border-[#DCD5CA] bg-white focus:border-[#171514] focus:outline-none"
+                        >
+                          <option value="Instant">Instant</option>
+                          <option value="T+2 Days">T+2 Days</option>
+                          <option value="Weekly">Weekly</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          UPI Handle
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={upiId}
+                          onChange={(e) => setUpiId(e.target.value)}
+                          placeholder="name@bank"
+                          className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          GSTIN Number
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={20}
+                          value={gstNumber}
+                          onChange={(e) => setGstNumber(e.target.value.toUpperCase())}
+                          placeholder="Optional GSTIN"
+                          className="w-full min-h-[44px] px-3 py-2 text-sm font-mono border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <motion.button
+                      type="submit"
+                      whileTap={{ scale: 0.98 }}
+                      disabled={savingBank}
+                      className="gloss-btn w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#171514] hover:bg-[#2F2A27] text-white text-sm font-medium cursor-pointer"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>{savingBank ? 'Saving...' : 'Update Settlement Profile'}</span>
+                    </motion.button>
+                  </form>
+                </div>
+
+                {/* Payout Settlement Ledger — Mobile Cards + Tablet/Desktop Table */}
+                <div className="bg-white border border-[#E7E3DC]">
+                  <div className="px-4 sm:px-6 py-4 border-b border-[#EFECE6]">
+                    <h3 className="text-base font-semibold text-[#171514]">
+                      Payout Settlement Ledger ({sellerPayouts.length})
+                    </h3>
+                  </div>
+                  {sellerPayouts.length === 0 ? (
+                    <div className="p-8 text-center text-sm text-[#6A625A]">
+                      No payout withdrawals initiated yet.
+                    </div>
+                  ) : (
+                    <>
+                      {/* Mobile Card View */}
+                      <div className="md:hidden divide-y divide-[#F4F0EA]">
+                        {sellerPayouts.map((pay) => (
+                          <div key={pay.payoutId} className="p-4 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-xs font-semibold text-[#171514]">
+                                {pay.referenceNo}
+                              </span>
+                              <span className="text-xs capitalize font-medium text-[#16A34A]">
+                                {pay.status}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#57524C]">
+                              {pay.method} · {pay.destinationMasked}
+                            </p>
+                            <div className="flex items-center justify-between pt-1">
+                              <span className="text-xs text-[#6A625A]">
+                                {formatTimestamp(pay.createdAt)}
+                              </span>
+                              <div className="flex items-center gap-3">
+                                <span className="font-mono tabular-nums font-semibold text-sm text-[#171514]">
+                                  {formatINR(pay.amount)}
+                                </span>
+                                {pay.status !== 'settled' && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await markPayoutSettled(pay.payoutId);
+                                      onNotify(`Payout ${pay.referenceNo} marked settled.`);
+                                    }}
+                                    className="min-h-[36px] text-xs font-semibold text-[#9E1B32] hover:underline cursor-pointer"
+                                  >
+                                    Confirm Settled
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Tablet & Desktop Table */}
+                      <div className="hidden md:block overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                          <thead>
+                            <tr className="border-b border-[#EFECE6] text-xs text-[#6A625A]">
+                              <th className="py-3 px-5 font-medium">Reference</th>
+                              <th className="py-3 px-4 font-medium">Date</th>
+                              <th className="py-3 px-4 font-medium">Destination</th>
+                              <th className="py-3 px-4 font-medium text-right">Amount</th>
+                              <th className="py-3 px-4 font-medium">Status</th>
+                              <th className="py-3 px-5 font-medium text-right">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {sellerPayouts.map((pay) => (
+                              <tr
+                                key={pay.payoutId}
+                                className="border-b border-[#F4F0EA] last:border-b-0"
+                              >
+                                <td className="py-3 px-5 font-mono text-xs font-medium text-[#171514]">
+                                  {pay.referenceNo}
+                                </td>
+                                <td className="py-3 px-4 text-[#57524C]">
+                                  {formatTimestamp(pay.createdAt)}
+                                </td>
+                                <td className="py-3 px-4 text-[#171514]">
+                                  {pay.method} · {pay.destinationMasked}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#171514]">
+                                  {formatINR(pay.amount)}
+                                </td>
+                                <td className="py-3 px-4 capitalize font-medium text-[#16A34A]">
+                                  {pay.status}
+                                </td>
+                                <td className="py-3 px-5 text-right">
+                                  {pay.status !== 'settled' ? (
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        await markPayoutSettled(pay.payoutId);
+                                        onNotify(`Payout ${pay.referenceNo} marked settled.`);
+                                      }}
+                                      className="text-xs font-semibold text-[#9E1B32] hover:underline cursor-pointer"
+                                    >
+                                      Confirm Settled
+                                    </button>
+                                  ) : (
+                                    <span className="text-xs text-[#6A625A]">Completed</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </GlossyViewTransition>
+            )}
+
+            {/* ================= TAB 5: STORE SETTINGS ================= */}
+            {activeTab === 'settings' && (
+              <GlossyViewTransition key="seller-settings">
+                <form
+                  onSubmit={handleSaveStoreSettings}
+                  className="max-w-2xl bg-white border border-[#E7E3DC] p-5 sm:p-8 space-y-5"
+                >
+                  <div>
+                    <h3 className="text-xl font-semibold text-[#171514]">
+                      Public Storefront Profile
+                    </h3>
+                    <p className="text-xs text-[#6A625A] mt-1">
+                      Displayed alongside your garments on the Divine Fashions marketplace.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                        Store Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={80}
+                        value={storeName}
+                        onChange={(e) => setStoreName(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                        City / Atelier Location
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={80}
+                        value={storeCity}
+                        onChange={(e) => setStoreCity(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                      Specialty Focus
+                    </label>
+                    <select
+                      value={categoryFocus}
+                      onChange={(e) => setCategoryFocus(e.target.value as SellerCategoryFocus)}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm border border-[#DCD5CA] bg-white focus:border-[#171514] focus:outline-none"
+                    >
+                      {VALID_CATEGORY_FOCUSES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                      Store Tagline
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={160}
+                      value={tagline}
+                      onChange={(e) => setTagline(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                    />
+                  </div>
+
+                  <motion.button
+                    type="submit"
+                    whileTap={{ scale: 0.98 }}
+                    disabled={savingStore}
+                    className="gloss-btn w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#171514] hover:bg-[#9E1B32] text-white text-sm font-medium cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{savingStore ? 'Saving...' : 'Save Store Profile'}</span>
+                  </motion.button>
+                </form>
+              </GlossyViewTransition>
+            )}
+          </AnimatePresence>
+        </section>
+      </div>
+    </div>
+  );
+}

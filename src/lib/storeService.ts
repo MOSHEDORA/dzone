@@ -1,0 +1,939 @@
+import {
+  deleteDoc,
+  doc,
+  getDoc,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  createEmptySizeStock,
+  getProductSizeStock,
+  getSizeAvailableStock,
+  PLATFORM_FEE_RATE,
+  SCHEMA_LIMITS,
+  VALID_CATEGORIES,
+  VALID_EMPLOYEE_DEPARTMENTS,
+  VALID_EMPLOYEE_STATUSES,
+  VALID_FINANCE_ACCOUNTS,
+  VALID_FINANCE_CATEGORIES,
+  VALID_FINANCE_TYPES,
+  VALID_SIZES,
+  type AccountMode,
+  type CartItem,
+  type EmployeeDepartment,
+  type EmployeeStatus,
+  type FinanceAccount,
+  type FinanceCategory,
+  type FinanceEntryType,
+  type GarmentSize,
+  type Order,
+  type OrderStatus,
+  type PaymentMethod,
+  type PayoutMethod,
+  type Product,
+  type ProductCategory,
+  type SellerCategoryFocus,
+  type SellerPayoutAccount,
+  type SettlementCycle,
+  type SizeStockMap,
+} from '../types';
+import { db, handleFirestoreError, isTransientOfflineError, OperationType } from './firebase';
+import { generateOrderNumber, generatePayoutRef, generateSafeId } from './format';
+import { isFirestoreImageRef } from './imageUpload';
+
+function clampText(value: string, maxLen: number): string {
+  return value.trim().slice(0, maxLen);
+}
+
+function sanitizePositiveNumber(value: number, max: number): number {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) return 1;
+  return Math.min(Math.round(num), max);
+}
+
+function sanitizeNonNegativeInt(value: number, max: number): number {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.min(Math.floor(num), max);
+}
+
+export interface SaveUserProfileInput {
+  uid: string;
+  displayName: string;
+  email: string;
+  phone: string;
+  addressLine: string;
+  city: string;
+  postalCode: string;
+  accountMode: AccountMode;
+  isNew: boolean;
+}
+
+export async function saveUserProfile(input: SaveUserProfileInput): Promise<void> {
+  const path = `users/${input.uid}`;
+  const displayName = clampText(input.displayName, SCHEMA_LIMITS.MAX_DISPLAY_NAME);
+  const email = clampText(input.email, SCHEMA_LIMITS.MAX_EMAIL);
+  if (!displayName) {
+    throw new Error('Please enter your full name.');
+  }
+  if (email.length < 3) {
+    throw new Error('A valid account email is required.');
+  }
+
+  try {
+    const ref = doc(db, 'users', input.uid);
+    const snap = await getDoc(ref);
+    const shouldCreate = !snap.exists();
+    const payload = {
+      displayName,
+      email,
+      phone: clampText(input.phone, SCHEMA_LIMITS.MAX_PHONE),
+      addressLine: clampText(input.addressLine, SCHEMA_LIMITS.MAX_ADDRESS),
+      city: clampText(input.city, SCHEMA_LIMITS.MAX_CITY),
+      postalCode: clampText(input.postalCode, SCHEMA_LIMITS.MAX_POSTAL),
+      accountMode: input.accountMode,
+      updatedAt: serverTimestamp(),
+    };
+
+    if (shouldCreate) {
+      await setDoc(ref, {
+        uid: input.uid,
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, input.isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function ensureUserProfileExists(
+  user: {
+    uid: string;
+    displayName: string | null;
+    email: string | null;
+    providerData?: { email?: string | null; displayName?: string | null }[];
+  },
+  preferredMode: AccountMode = 'buyer'
+): Promise<boolean> {
+  const path = `users/${user.uid}`;
+  const ref = doc(db, 'users', user.uid);
+
+  const attempt = async (): Promise<boolean> => {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      return false;
+    }
+
+    const fallbackEmail =
+      user.email ||
+      user.providerData?.find((p) => p?.email)?.email ||
+      `member-${user.uid.slice(0, 8)}@divinefashions.in`;
+    const emailPrefix = fallbackEmail.split('@')[0] || 'Divine Member';
+    const fallbackName =
+      user.displayName ||
+      user.providerData?.find((p) => p?.displayName)?.displayName ||
+      emailPrefix;
+
+    await setDoc(ref, {
+      uid: user.uid,
+      displayName: clampText(fallbackName, SCHEMA_LIMITS.MAX_DISPLAY_NAME) || 'Divine Member',
+      email: clampText(fallbackEmail, SCHEMA_LIMITS.MAX_EMAIL),
+      phone: '',
+      addressLine: '',
+      city: '',
+      postalCode: '',
+      accountMode: preferredMode,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  };
+
+  try {
+    return await attempt();
+  } catch (error) {
+    if (isTransientOfflineError(error)) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      try {
+        return await attempt();
+      } catch (retryError) {
+        if (isTransientOfflineError(retryError)) {
+          return false;
+        }
+        handleFirestoreError(retryError, OperationType.CREATE, path);
+      }
+    }
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function checkSellerStoreExists(sellerId: string): Promise<boolean> {
+  const path = `sellers/${sellerId}`;
+  try {
+    const snap = await getDoc(doc(db, 'sellers', sellerId));
+    return snap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export interface SaveSellerStoreInput {
+  sellerId: string;
+  storeName: string;
+  tagline: string;
+  categoryFocus: SellerCategoryFocus;
+  city: string;
+  gstVerified: boolean;
+  isNew: boolean;
+}
+
+export async function saveSellerStore(input: SaveSellerStoreInput): Promise<void> {
+  const path = `sellers/${input.sellerId}`;
+  const storeName = clampText(input.storeName, SCHEMA_LIMITS.MAX_STORE_NAME);
+  const city = clampText(input.city, SCHEMA_LIMITS.MAX_CITY);
+  if (storeName.length < 2) {
+    throw new Error('Please enter a store name (at least 2 characters).');
+  }
+  if (city.length < 2) {
+    throw new Error('Please enter your store city (at least 2 characters).');
+  }
+
+  try {
+    const ref = doc(db, 'sellers', input.sellerId);
+    const snap = await getDoc(ref);
+    const shouldCreate = !snap.exists();
+
+    const payload = {
+      storeName,
+      tagline: clampText(input.tagline, SCHEMA_LIMITS.MAX_TAGLINE),
+      categoryFocus: input.categoryFocus,
+      city,
+      gstVerified: Boolean(input.gstVerified),
+      updatedAt: serverTimestamp(),
+    };
+
+    if (shouldCreate) {
+      await setDoc(ref, {
+        sellerId: input.sellerId,
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, input.isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export interface SavePayoutAccountInput {
+  sellerId: string;
+  beneficiaryName: string;
+  bankName: string;
+  accountLast4: string;
+  ifscCode: string;
+  upiId: string;
+  gstNumber: string;
+  settlementCycle: SettlementCycle;
+  isNew: boolean;
+}
+
+export async function saveSellerPayoutAccount(input: SavePayoutAccountInput): Promise<void> {
+  const path = `sellers/${input.sellerId}/payoutProfile/account`;
+  const beneficiaryName = clampText(input.beneficiaryName, SCHEMA_LIMITS.MAX_DISPLAY_NAME);
+  const bankName = clampText(input.bankName, SCHEMA_LIMITS.MAX_DISPLAY_NAME);
+  const digitsOnly = input.accountLast4.replace(/\D/g, '');
+  const cleanIfsc = input.ifscCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+
+  if (beneficiaryName.length < 2) {
+    throw new Error('Please enter the account holder name.');
+  }
+  if (bankName.length < 2) {
+    throw new Error('Please enter your bank name.');
+  }
+  if (digitsOnly.length !== 4) {
+    throw new Error('Please enter the last 4 digits of your bank account number.');
+  }
+  if (cleanIfsc.length < 4) {
+    throw new Error('Please enter a valid IFSC code (at least 4 characters).');
+  }
+
+  try {
+    const ref = doc(db, 'sellers', input.sellerId, 'payoutProfile', 'account');
+    const snap = await getDoc(ref);
+    const shouldCreate = !snap.exists();
+
+    const payload = {
+      beneficiaryName,
+      bankName,
+      accountLast4: digitsOnly,
+      ifscCode: cleanIfsc,
+      upiId: clampText(input.upiId, 80),
+      gstNumber: clampText(input.gstNumber.toUpperCase(), 20),
+      settlementCycle: input.settlementCycle,
+      updatedAt: serverTimestamp(),
+    };
+
+    if (shouldCreate) {
+      await setDoc(ref, {
+        sellerId: input.sellerId,
+        ...payload,
+      });
+    } else {
+      await updateDoc(ref, payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, input.isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export interface ProductFormInput {
+  title: string;
+  brand: string;
+  category: ProductCategory;
+  subCategory: string;
+  description: string;
+  price: number;
+  mrp: number;
+  sizes: GarmentSize[];
+  sizeStock: SizeStockMap;
+  color: string;
+  fabric: string;
+  imageUrls: string[];
+  status: 'active' | 'paused';
+}
+
+function validateProductFields(input: ProductFormInput) {
+  const title = clampText(input.title, SCHEMA_LIMITS.MAX_TITLE);
+  const brand = clampText(input.brand, SCHEMA_LIMITS.MAX_BRAND);
+  const subCategory = clampText(input.subCategory, SCHEMA_LIMITS.MAX_SUBCATEGORY);
+  const description = clampText(input.description, SCHEMA_LIMITS.MAX_DESCRIPTION);
+  const color = clampText(input.color, SCHEMA_LIMITS.MAX_COLOR);
+  const fabric = clampText(input.fabric, SCHEMA_LIMITS.MAX_FABRIC);
+
+  const cleanImageUrls = (input.imageUrls || [])
+    .map((u) => clampText(u, SCHEMA_LIMITS.MAX_IMAGE_URL))
+    .filter((u) => isFirestoreImageRef(u))
+    .slice(0, SCHEMA_LIMITS.MAX_PRODUCT_IMAGES);
+
+  if (title.length < 2) throw new Error('Garment title must be at least 2 characters.');
+  if (brand.length < 2) throw new Error('Brand or label must be at least 2 characters.');
+  if (subCategory.length < 2) throw new Error('Sub-category must be at least 2 characters.');
+  if (description.length < 10) throw new Error('Description must be at least 10 characters.');
+  if (color.length < 1) throw new Error('Please enter the garment color.');
+  if (fabric.length < 2) throw new Error('Please enter the fabric details.');
+  if (cleanImageUrls.length === 0) {
+    throw new Error('Please attach at least one real garment photo from your device.');
+  }
+
+  const price = sanitizePositiveNumber(input.price, SCHEMA_LIMITS.MAX_PRICE);
+  const mrp = Math.max(price, sanitizePositiveNumber(input.mrp, SCHEMA_LIMITS.MAX_PRICE));
+  const validSizes = Array.from(new Set(input.sizes.filter((s) => VALID_SIZES.includes(s))));
+  if (validSizes.length === 0) throw new Error('Please select at least one available size.');
+
+  const cleanSizeStock = createEmptySizeStock();
+  let totalStock = 0;
+  for (const sz of VALID_SIZES) {
+    if (validSizes.includes(sz)) {
+      const qty = sanitizeNonNegativeInt(input.sizeStock?.[sz] ?? 0, SCHEMA_LIMITS.MAX_STOCK);
+      cleanSizeStock[sz] = qty;
+      totalStock += qty;
+    } else {
+      cleanSizeStock[sz] = 0;
+    }
+  }
+
+  const category = VALID_CATEGORIES.includes(input.category) ? input.category : 'Women Ethnic';
+
+  return {
+    title,
+    brand,
+    category,
+    subCategory,
+    description,
+    price,
+    mrp,
+    stock: totalStock,
+    sizes: validSizes,
+    sizeStock: cleanSizeStock,
+    color,
+    fabric,
+    imageUrl: cleanImageUrls[0],
+    imageUrls: cleanImageUrls,
+    status: input.status,
+  };
+}
+
+export async function createProductListing(
+  sellerId: string,
+  storeName: string,
+  input: ProductFormInput
+): Promise<string> {
+  const productId = generateSafeId('prod');
+  const path = `products/${productId}`;
+  const clean = validateProductFields(input);
+
+  try {
+    await setDoc(doc(db, 'products', productId), {
+      productId,
+      sellerId,
+      storeName: clampText(storeName, SCHEMA_LIMITS.MAX_STORE_NAME),
+      ...clean,
+      soldCount: 0,
+      lastOrderId: '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return productId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateProductListing(
+  productId: string,
+  storeName: string,
+  input: ProductFormInput
+): Promise<void> {
+  const path = `products/${productId}`;
+  const clean = validateProductFields(input);
+
+  try {
+    await updateDoc(doc(db, 'products', productId), {
+      storeName: clampText(storeName, SCHEMA_LIMITS.MAX_STORE_NAME),
+      ...clean,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteProductListing(productId: string): Promise<void> {
+  const path = `products/${productId}`;
+  try {
+    await deleteDoc(doc(db, 'products', productId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function addOrIncrementCartItem(
+  userId: string,
+  product: Product,
+  size: GarmentSize,
+  existingCart: CartItem[]
+): Promise<void> {
+  const sizeAvailable = getSizeAvailableStock(product, size);
+  if (sizeAvailable <= 0) {
+    throw new Error(`Size ${size} is currently out of stock.`);
+  }
+  const safeSizeKey = size.replace(/\s+/g, '_');
+  const cartItemId = `${product.productId}_${safeSizeKey}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  const path = `users/${userId}/cart/${cartItemId}`;
+  try {
+    const existing = existingCart.find((c) => c.cartItemId === cartItemId);
+    const ref = doc(db, 'users', userId, 'cart', cartItemId);
+    if (existing) {
+      const nextQty = Math.min(existing.quantity + 1, SCHEMA_LIMITS.MAX_QUANTITY, sizeAvailable);
+      await updateDoc(ref, {
+        quantity: nextQty,
+        price: product.price,
+        mrp: product.mrp,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        userId,
+        productId: product.productId,
+        sellerId: product.sellerId,
+        storeName: clampText(product.storeName, SCHEMA_LIMITS.MAX_STORE_NAME),
+        title: clampText(product.title, SCHEMA_LIMITS.MAX_TITLE),
+        brand: clampText(product.brand, SCHEMA_LIMITS.MAX_BRAND),
+        imageUrl: clampText(product.imageUrl, SCHEMA_LIMITS.MAX_IMAGE_URL),
+        size,
+        color: clampText(product.color, SCHEMA_LIMITS.MAX_COLOR),
+        price: product.price,
+        mrp: product.mrp,
+        quantity: 1,
+        addedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function updateCartItemQuantity(
+  userId: string,
+  cartItemId: string,
+  quantity: number
+): Promise<void> {
+  const path = `users/${userId}/cart/${cartItemId}`;
+  try {
+    const ref = doc(db, 'users', userId, 'cart', cartItemId);
+    if (quantity <= 0) {
+      await deleteDoc(ref);
+      return;
+    }
+    const clamped = Math.min(Math.max(1, Math.floor(quantity)), SCHEMA_LIMITS.MAX_QUANTITY);
+    await updateDoc(ref, {
+      quantity: clamped,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function removeCartItem(userId: string, cartItemId: string): Promise<void> {
+  const path = `users/${userId}/cart/${cartItemId}`;
+  try {
+    await deleteDoc(doc(db, 'users', userId, 'cart', cartItemId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function toggleWishlistProduct(
+  userId: string,
+  product: Product,
+  isWishlisted: boolean
+): Promise<void> {
+  const wishlistId = product.productId;
+  const path = `users/${userId}/wishlist/${wishlistId}`;
+  try {
+    const ref = doc(db, 'users', userId, 'wishlist', wishlistId);
+    if (isWishlisted) {
+      await deleteDoc(ref);
+    } else {
+      await setDoc(ref, {
+        userId,
+        productId: product.productId,
+        title: clampText(product.title, SCHEMA_LIMITS.MAX_TITLE),
+        brand: clampText(product.brand, SCHEMA_LIMITS.MAX_BRAND),
+        category: product.category,
+        price: product.price,
+        mrp: product.mrp,
+        imageUrl: clampText(product.imageUrl, SCHEMA_LIMITS.MAX_IMAGE_URL),
+        addedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, isWishlisted ? OperationType.DELETE : OperationType.CREATE, path);
+  }
+}
+
+export interface CheckoutInput {
+  buyerId: string;
+  buyerName: string;
+  buyerPhone: string;
+  shippingAddress: string;
+  shippingCity: string;
+  shippingPostalCode: string;
+  paymentMethod: PaymentMethod;
+  cartItems: CartItem[];
+  productsById: Record<string, Product>;
+}
+
+export async function placeOrdersFromCart(input: CheckoutInput): Promise<string[]> {
+  try {
+    const createdOrderNumbers: string[] = [];
+    const stockRemaining: Record<string, number> = {};
+    const sizeStockTracker: Record<string, SizeStockMap> = {};
+    const soldTracker: Record<string, number> = {};
+
+    for (const item of input.cartItems) {
+      const product = input.productsById[item.productId];
+      if (!product) {
+        throw new Error(`Product "${item.title}" is no longer available.`);
+      }
+      const hasStoredSizeStock = Boolean(
+        product.sizeStock && typeof product.sizeStock === 'object'
+      );
+      const currentSizeStockMap = sizeStockTracker[item.productId]
+        ? { ...sizeStockTracker[item.productId] }
+        : getProductSizeStock(product);
+      const currentSizeQty = hasStoredSizeStock
+        ? currentSizeStockMap[item.size] ?? 0
+        : stockRemaining[item.productId] ?? product.stock;
+      const currentTotalStock = stockRemaining[item.productId] ?? product.stock;
+
+      if (currentSizeQty < item.quantity) {
+        throw new Error(
+          currentSizeQty <= 0
+            ? `Size ${item.size} is sold out for "${product.title}".`
+            : `Only ${currentSizeQty} left in size ${item.size} for "${product.title}".`
+        );
+      }
+      if (currentTotalStock < item.quantity) {
+        throw new Error(`Only ${currentTotalStock} left in stock for "${product.title}".`);
+      }
+
+      const batch = writeBatch(db);
+      const orderId = generateSafeId('ord');
+      const orderNumber = generateOrderNumber();
+
+      const totalAmount = item.price * item.quantity;
+      const platformFee = Math.round(totalAmount * PLATFORM_FEE_RATE);
+      const sellerNetAmount = totalAmount - platformFee;
+
+      batch.set(doc(db, 'orders', orderId), {
+        orderId,
+        orderNumber,
+        buyerId: input.buyerId,
+        buyerName: clampText(input.buyerName, SCHEMA_LIMITS.MAX_DISPLAY_NAME),
+        buyerPhone: clampText(input.buyerPhone, SCHEMA_LIMITS.MAX_PHONE),
+        shippingAddress: clampText(input.shippingAddress, SCHEMA_LIMITS.MAX_ADDRESS),
+        shippingCity: clampText(input.shippingCity, SCHEMA_LIMITS.MAX_CITY),
+        shippingPostalCode: clampText(input.shippingPostalCode, SCHEMA_LIMITS.MAX_POSTAL),
+        sellerId: item.sellerId,
+        storeName: clampText(item.storeName, SCHEMA_LIMITS.MAX_STORE_NAME),
+        productId: item.productId,
+        productTitle: clampText(item.title, SCHEMA_LIMITS.MAX_TITLE),
+        productImage: clampText(item.imageUrl, SCHEMA_LIMITS.MAX_IMAGE_URL),
+        size: item.size,
+        quantity: item.quantity,
+        unitPrice: item.price,
+        totalAmount,
+        platformFee,
+        sellerNetAmount,
+        paymentMethod: input.paymentMethod,
+        status: 'placed',
+        trackingCode: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      const nextSizeStockMap: SizeStockMap = {
+        ...currentSizeStockMap,
+        [item.size]: Math.max(0, currentSizeQty - item.quantity),
+      };
+      const nextStock = currentTotalStock - item.quantity;
+      const nextSold = (soldTracker[item.productId] ?? product.soldCount) + item.quantity;
+      stockRemaining[item.productId] = nextStock;
+      sizeStockTracker[item.productId] = nextSizeStockMap;
+      soldTracker[item.productId] = nextSold;
+
+      // Atomic stock (& per-size stock when present) decrement tied via lastOrderId to getAfter() in firestore.rules
+      const productUpdate: Record<string, unknown> = {
+        stock: nextStock,
+        soldCount: nextSold,
+        lastOrderId: orderId,
+        updatedAt: serverTimestamp(),
+      };
+      if (hasStoredSizeStock) {
+        productUpdate.sizeStock = nextSizeStockMap;
+      }
+      batch.update(doc(db, 'products', item.productId), productUpdate);
+
+      // Remove ordered item from cart
+      batch.delete(doc(db, 'users', input.buyerId, 'cart', item.cartItemId));
+
+      await batch.commit();
+      createdOrderNumbers.push(orderNumber);
+    }
+
+    return createdOrderNumbers;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('stock') ||
+        error.message.includes('sold out') ||
+        error.message.includes('Only ') ||
+        error.message.includes('no longer available'))
+    ) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.WRITE, 'orders');
+  }
+}
+
+export async function advanceOrderStatusBySeller(
+  order: Order,
+  nextStatus: OrderStatus,
+  trackingCode?: string
+): Promise<void> {
+  const path = `orders/${order.orderId}`;
+  try {
+    const resolvedTracking = clampText(
+      trackingCode !== undefined ? trackingCode : order.trackingCode,
+      SCHEMA_LIMITS.MAX_TRACKING
+    );
+    await updateDoc(doc(db, 'orders', order.orderId), {
+      status: nextStatus,
+      trackingCode: resolvedTracking,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function cancelOrderByBuyer(orderId: string): Promise<void> {
+  const path = `orders/${orderId}`;
+  try {
+    await updateDoc(doc(db, 'orders', orderId), {
+      status: 'cancelled',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function requestSellerPayout(
+  sellerId: string,
+  amount: number,
+  method: PayoutMethod,
+  payoutAccount: SellerPayoutAccount | null,
+  note: string
+): Promise<string> {
+  if (!payoutAccount) {
+    throw new Error('Please save your bank or UPI settlement profile before requesting a payout.');
+  }
+  if (method === 'UPI Instant' && !payoutAccount.upiId.trim()) {
+    throw new Error('Please add your UPI handle in your settlement profile first.');
+  }
+
+  const payoutId = generateSafeId('pay');
+  const path = `payouts/${payoutId}`;
+  try {
+    const destinationMasked =
+      method === 'UPI Instant'
+        ? clampText(payoutAccount.upiId, 80)
+        : clampText(`${payoutAccount.bankName} •••• ${payoutAccount.accountLast4}`, 80);
+
+    const referenceNo = generatePayoutRef();
+
+    await setDoc(doc(db, 'payouts', payoutId), {
+      payoutId,
+      sellerId,
+      amount: sanitizePositiveNumber(amount, 50000000),
+      method,
+      destinationMasked,
+      referenceNo,
+      status: 'requested',
+      note: clampText(note || 'Seller earnings withdrawal', SCHEMA_LIMITS.MAX_NOTE),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return referenceNo;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function markPayoutSettled(payoutId: string): Promise<void> {
+  const path = `payouts/${payoutId}`;
+  try {
+    await updateDoc(doc(db, 'payouts', payoutId), {
+      status: 'settled',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function advancePayoutStatusByAdmin(
+  payoutId: string,
+  status: 'processing' | 'settled'
+): Promise<void> {
+  const path = `payouts/${payoutId}`;
+  try {
+    await updateDoc(doc(db, 'payouts', payoutId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateUserAccountModeByAdmin(
+  uid: string,
+  accountMode: AccountMode
+): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      accountMode,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export interface EmployeeFormInput {
+  fullName: string;
+  email: string;
+  phone: string;
+  roleTitle: string;
+  department: EmployeeDepartment;
+  monthlySalary: number;
+  status: EmployeeStatus;
+  joinedDate: string;
+  notes: string;
+}
+
+function validateEmployeeFields(input: EmployeeFormInput) {
+  const fullName = clampText(input.fullName, 80);
+  const email = clampText(input.email, 160);
+  const phone = clampText(input.phone, 24);
+  const roleTitle = clampText(input.roleTitle, 80);
+  const joinedDate = clampText(
+    input.joinedDate || new Date().toISOString().slice(0, 10),
+    20
+  );
+  const notes = clampText(input.notes, 240);
+
+  if (fullName.length < 2) {
+    throw new Error('Employee full name must be at least 2 characters.');
+  }
+  if (email.length < 3 || !email.includes('@')) {
+    throw new Error('Please enter a valid employee email address.');
+  }
+  if (roleTitle.length < 2) {
+    throw new Error('Please enter a valid job title (at least 2 characters).');
+  }
+  if (joinedDate.length < 4) {
+    throw new Error('Please enter a valid joining date.');
+  }
+
+  const department = VALID_EMPLOYEE_DEPARTMENTS.includes(input.department)
+    ? input.department
+    : 'Operations';
+  const status = VALID_EMPLOYEE_STATUSES.includes(input.status) ? input.status : 'active';
+  const rawSalary = Number(input.monthlySalary);
+  const monthlySalary =
+    Number.isFinite(rawSalary) && rawSalary >= 0
+      ? Math.min(Math.round(rawSalary), 10000000)
+      : 0;
+
+  return {
+    fullName,
+    email,
+    phone,
+    roleTitle,
+    department,
+    monthlySalary,
+    status,
+    joinedDate,
+    notes,
+  };
+}
+
+export async function createEmployee(input: EmployeeFormInput): Promise<string> {
+  const employeeId = generateSafeId('emp');
+  const path = `employees/${employeeId}`;
+  const clean = validateEmployeeFields(input);
+
+  try {
+    await setDoc(doc(db, 'employees', employeeId), {
+      employeeId,
+      ...clean,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return employeeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateEmployee(
+  employeeId: string,
+  input: EmployeeFormInput
+): Promise<void> {
+  const path = `employees/${employeeId}`;
+  const clean = validateEmployeeFields(input);
+
+  try {
+    await updateDoc(doc(db, 'employees', employeeId), {
+      ...clean,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteEmployee(employeeId: string): Promise<void> {
+  const path = `employees/${employeeId}`;
+  try {
+    await deleteDoc(doc(db, 'employees', employeeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export interface FinanceEntryFormInput {
+  type: FinanceEntryType;
+  category: FinanceCategory;
+  amount: number;
+  accountName: FinanceAccount;
+  counterparty: string;
+  relatedUserId: string;
+  entryDate: string;
+  notes: string;
+}
+
+export async function createFinanceEntry(input: FinanceEntryFormInput): Promise<string> {
+  const entryId = generateSafeId('fin');
+  const path = `financeLedger/${entryId}`;
+
+  const type = VALID_FINANCE_TYPES.includes(input.type) ? input.type : 'expense';
+  const category = VALID_FINANCE_CATEGORIES.includes(input.category)
+    ? input.category
+    : 'Other';
+  const accountName = VALID_FINANCE_ACCOUNTS.includes(input.accountName)
+    ? input.accountName
+    : 'Bank';
+  const amount = Number(input.amount);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 50000000) {
+    throw new Error('Please enter a valid transaction amount greater than 0.');
+  }
+  const entryDate = clampText(
+    input.entryDate || new Date().toISOString().slice(0, 10),
+    20
+  );
+  if (entryDate.length < 4) {
+    throw new Error('Please enter a valid entry date.');
+  }
+
+  try {
+    await setDoc(doc(db, 'financeLedger', entryId), {
+      entryId,
+      type,
+      category,
+      amount: Math.round(amount),
+      accountName,
+      counterparty: clampText(input.counterparty, 100),
+      relatedUserId: clampText(input.relatedUserId, 128),
+      entryDate,
+      notes: clampText(input.notes, 240),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return entryId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteFinanceEntry(entryId: string): Promise<void> {
+  const path = `financeLedger/${entryId}`;
+  try {
+    await deleteDoc(doc(db, 'financeLedger', entryId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}

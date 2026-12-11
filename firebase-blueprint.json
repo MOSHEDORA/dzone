@@ -1,0 +1,948 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private buyer and account profile synced across devices.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "addressLine": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "postalCode": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "accountMode": {
+          "type": "string",
+          "enum": ["buyer", "seller"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "phone",
+        "addressLine",
+        "city",
+        "postalCode",
+        "accountMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "Buyer shopping bag item synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "size": {
+          "type": "string",
+          "enum": ["XS", "S", "M", "L", "XL", "XXL", "Free Size"]
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "price": {
+          "type": "number"
+        },
+        "mrp": {
+          "type": "number"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "productId",
+        "sellerId",
+        "storeName",
+        "title",
+        "brand",
+        "imageUrl",
+        "size",
+        "color",
+        "price",
+        "mrp",
+        "quantity",
+        "addedAt",
+        "updatedAt"
+      ]
+    },
+    "WishlistItem": {
+      "title": "WishlistItem",
+      "description": "Saved buyer wishlist item synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Women Ethnic", "Women Western", "Men Ethnic", "Men Western", "Streetwear"]
+        },
+        "price": {
+          "type": "number"
+        },
+        "mrp": {
+          "type": "number"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "productId",
+        "title",
+        "brand",
+        "category",
+        "price",
+        "mrp",
+        "imageUrl",
+        "addedAt"
+      ]
+    },
+    "SellerStore": {
+      "title": "SellerStore",
+      "description": "Public seller storefront metadata without PII.",
+      "type": "object",
+      "properties": {
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "categoryFocus": {
+          "type": "string",
+          "enum": [
+            "Ethnic Couture",
+            "Western & Contemporary",
+            "Menswear Tailoring",
+            "Streetwear & Denim",
+            "All Apparel"
+          ]
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "gstVerified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sellerId",
+        "storeName",
+        "tagline",
+        "categoryFocus",
+        "city",
+        "gstVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SellerPayoutAccount": {
+      "title": "SellerPayoutAccount",
+      "description": "Private seller settlement bank, UPI, and GST account details.",
+      "type": "object",
+      "properties": {
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "beneficiaryName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "bankName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "accountLast4": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[0-9]{4}$"
+        },
+        "ifscCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "upiId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "gstNumber": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "settlementCycle": {
+          "type": "string",
+          "enum": ["Instant", "T+2 Days", "Weekly"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sellerId",
+        "beneficiaryName",
+        "bankName",
+        "accountLast4",
+        "ifscCode",
+        "upiId",
+        "gstNumber",
+        "settlementCycle",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Clothing product listed by a registered seller on Divine Fashions.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Women Ethnic", "Women Western", "Men Ethnic", "Men Western", "Streetwear"]
+        },
+        "subCategory": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000
+        },
+        "price": {
+          "type": "number"
+        },
+        "mrp": {
+          "type": "number"
+        },
+        "stock": {
+          "type": "integer"
+        },
+        "sizes": {
+          "type": "array"
+        },
+        "sizeStock": {
+          "type": "object",
+          "description": "Available quantity per garment size (XS, S, M, L, XL, XXL, Free Size)."
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "fabric": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "imageUrls": {
+          "type": "array",
+          "description": "Up to 6 seller-attached garment image references; index 0 matches imageUrl."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused"]
+        },
+        "soldCount": {
+          "type": "integer"
+        },
+        "lastOrderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "productId",
+        "sellerId",
+        "storeName",
+        "title",
+        "brand",
+        "category",
+        "subCategory",
+        "description",
+        "price",
+        "mrp",
+        "stock",
+        "sizes",
+        "sizeStock",
+        "color",
+        "fabric",
+        "imageUrl",
+        "imageUrls",
+        "status",
+        "soldCount",
+        "lastOrderId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Line-item order synced in real time between buyer and seller.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderNumber": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^DF-[0-9A-Z]+$"
+        },
+        "buyerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "buyerPhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24
+        },
+        "shippingAddress": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 200
+        },
+        "shippingCity": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "shippingPostalCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "productImage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "size": {
+          "type": "string",
+          "enum": ["XS", "S", "M", "L", "XL", "XXL", "Free Size"]
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "platformFee": {
+          "type": "number"
+        },
+        "sellerNetAmount": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["UPI", "CARD", "COD"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["placed", "confirmed", "packed", "shipped", "delivered", "cancelled"]
+        },
+        "trackingCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderId",
+        "orderNumber",
+        "buyerId",
+        "buyerName",
+        "buyerPhone",
+        "shippingAddress",
+        "shippingCity",
+        "shippingPostalCode",
+        "sellerId",
+        "storeName",
+        "productId",
+        "productTitle",
+        "productImage",
+        "size",
+        "quantity",
+        "unitPrice",
+        "totalAmount",
+        "platformFee",
+        "sellerNetAmount",
+        "paymentMethod",
+        "status",
+        "trackingCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Payout": {
+      "title": "Payout",
+      "description": "Seller earnings withdrawal and settlement ledger entry.",
+      "type": "object",
+      "properties": {
+        "payoutId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["Bank Transfer", "UPI Instant"]
+        },
+        "destinationMasked": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80
+        },
+        "referenceNo": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32,
+          "pattern": "^PAY-[0-9A-Z]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["requested", "processing", "settled"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "payoutId",
+        "sellerId",
+        "amount",
+        "method",
+        "destinationMasked",
+        "referenceNo",
+        "status",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductImage": {
+      "title": "ProductImage",
+      "description": "Compressed garment photograph attached by a verified seller and synced across devices.",
+      "type": "object",
+      "properties": {
+        "imageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/webp", "image/png"]
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 160000
+        },
+        "sizeBytes": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "imageId",
+        "sellerId",
+        "fileName",
+        "mimeType",
+        "dataUrl",
+        "sizeBytes",
+        "createdAt"
+      ]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Internal staff and payroll record managed exclusively by platform admins.",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "roleTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "enum": [
+            "Operations",
+            "Finance",
+            "Logistics",
+            "Customer Support",
+            "Catalog & QA",
+            "Marketing"
+          ]
+        },
+        "monthlySalary": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "on_leave", "inactive"]
+        },
+        "joinedDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employeeId",
+        "fullName",
+        "email",
+        "phone",
+        "roleTitle",
+        "department",
+        "monthlySalary",
+        "status",
+        "joinedDate",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FinanceEntry": {
+      "title": "FinanceEntry",
+      "description": "Admin-managed accounting ledger record for income, losses, refunds, expenses, and salaries.",
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["income", "expense", "loss", "refund", "salary"]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Platform Adjustment",
+            "Refund / Return Loss",
+            "Damaged Goods Loss",
+            "Shipping Subsidy",
+            "Marketing & Ads",
+            "Employee Payroll",
+            "Office & Operations",
+            "Tax / GST",
+            "Other"
+          ]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "accountName": {
+          "type": "string",
+          "enum": ["Bank", "UPI", "Cash", "Escrow"]
+        },
+        "counterparty": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "relatedUserId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "entryDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "entryId",
+        "type",
+        "category",
+        "amount",
+        "accountName",
+        "counterparty",
+        "relatedUserId",
+        "entryDate",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized platform administrator registry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private buyer and user account profile (owner + admin access)."
+    },
+    "/users/{userId}/cart/{cartItemId}": {
+      "schema": { "$ref": "#/entities/CartItem" },
+      "description": "Real-time cross-device buyer shopping bag items."
+    },
+    "/users/{userId}/wishlist/{wishlistId}": {
+      "schema": { "$ref": "#/entities/WishlistItem" },
+      "description": "Real-time cross-device saved buyer wishlist items."
+    },
+    "/sellers/{sellerId}": {
+      "schema": { "$ref": "#/entities/SellerStore" },
+      "description": "Public seller store profile without PII."
+    },
+    "/sellers/{sellerId}/payoutProfile/{profileId}": {
+      "schema": { "$ref": "#/entities/SellerPayoutAccount" },
+      "description": "Private seller settlement bank, UPI, and GST account info."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Marketplace apparel catalog listed by verified sellers."
+    },
+    "/productImages/{imageId}": {
+      "schema": { "$ref": "#/entities/ProductImage" },
+      "description": "Immutable compressed garment images attached by verified sellers."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Order records shared strictly between buyer, seller, and platform admin."
+    },
+    "/payouts/{payoutId}": {
+      "schema": { "$ref": "#/entities/Payout" },
+      "description": "Seller earnings withdrawal and settlement ledger."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Admin-only employee directory and payroll records."
+    },
+    "/financeLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/FinanceEntry" },
+      "description": "Admin-only accounting ledger for income, losses, refunds, expenses, and payroll."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin authorization lookup collection."
+    }
+  }
+}

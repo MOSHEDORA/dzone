@@ -1,0 +1,697 @@
+import type { User } from 'firebase/auth';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  ArrowRight,
+  Check,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+  Store,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { formatAuthError, signInWithGoogle, signOutAccount } from '../lib/firebase';
+import {
+  checkSellerStoreExists,
+  ensureUserProfileExists,
+  saveSellerPayoutAccount,
+  saveSellerStore,
+  saveUserProfile,
+} from '../lib/storeService';
+import {
+  isAdminEmail,
+  VALID_CATEGORY_FOCUSES,
+  type AccountMode,
+  type SellerCategoryFocus,
+  type SellerStore,
+  type SettlementCycle,
+  type UserProfile,
+  type UserRole,
+} from '../types';
+
+interface AuthModalProps {
+  isOpen: boolean;
+  firebaseUser: User | null;
+  userProfile: UserProfile | null;
+  sellerStore: SellerStore | null;
+  defaultMode?: AccountMode;
+  onClose: () => void;
+  onSuccess: (role: UserRole) => void;
+}
+
+export function AuthModal({
+  isOpen,
+  firebaseUser,
+  userProfile,
+  sellerStore,
+  defaultMode = 'buyer',
+  onClose,
+  onSuccess,
+}: AuthModalProps) {
+  const [accountMode, setAccountMode] = useState<AccountMode>(defaultMode);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Buyer profile fields (real user data only)
+  const [displayName, setDisplayName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [addressLine, setAddressLine] = useState('');
+  const [city, setCity] = useState('');
+  const [postalCode, setPostalCode] = useState('');
+
+  // Seller store fields (real user data only)
+  const [storeName, setStoreName] = useState('');
+  const [tagline, setTagline] = useState('');
+  const [categoryFocus, setCategoryFocus] = useState<SellerCategoryFocus>('All Apparel');
+  const [bankName, setBankName] = useState('');
+  const [accountLast4, setAccountLast4] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+  const [upiId, setUpiId] = useState('');
+  const [gstNumber, setGstNumber] = useState('');
+  const [settlementCycle, setSettlementCycle] = useState<SettlementCycle>('T+2 Days');
+
+  useEffect(() => {
+    setAccountMode(defaultMode);
+  }, [defaultMode, isOpen]);
+
+  useEffect(() => {
+    if (firebaseUser) {
+      setDisplayName(userProfile?.displayName || firebaseUser.displayName || '');
+      setPhone(userProfile?.phone || '');
+      setAddressLine(userProfile?.addressLine || '');
+      setCity(userProfile?.city || '');
+      setPostalCode(userProfile?.postalCode || '');
+    }
+    if (sellerStore) {
+      setStoreName(sellerStore.storeName);
+      setTagline(sellerStore.tagline);
+      setCategoryFocus(sellerStore.categoryFocus);
+    } else {
+      setStoreName('');
+      setTagline('');
+    }
+  }, [firebaseUser, userProfile, sellerStore, isOpen]);
+
+  const handleGoogleSignIn = async (targetMode: AccountMode = accountMode) => {
+    setErrorMsg('');
+    setBusy(true);
+    try {
+      const credential = await signInWithGoogle();
+      if (isAdminEmail(credential.user.email)) {
+        await ensureUserProfileExists(credential.user, 'buyer');
+        onSuccess('admin');
+        onClose();
+        return;
+      }
+
+      await ensureUserProfileExists(credential.user, targetMode);
+
+      if (targetMode === 'buyer') {
+        onSuccess('buyer');
+        onClose();
+        return;
+      }
+
+      const alreadyHasStore = await checkSellerStoreExists(credential.user.uid);
+      if (alreadyHasStore) {
+        onSuccess('seller');
+        onClose();
+      }
+    } catch (err) {
+      setErrorMsg(formatAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setErrorMsg('');
+    setBusy(true);
+    try {
+      await signOutAccount();
+    } catch (err) {
+      setErrorMsg(formatAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCompleteRegistration = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firebaseUser) return;
+    setErrorMsg('');
+
+    if (!displayName.trim()) {
+      setErrorMsg('Please enter your full name.');
+      return;
+    }
+    if (accountMode === 'seller') {
+      if (storeName.trim().length < 2) {
+        setErrorMsg('Please enter your Seller Store Name (at least 2 characters).');
+        return;
+      }
+      if (city.trim().length < 2) {
+        setErrorMsg('Please enter your Store City (at least 2 characters).');
+        return;
+      }
+    }
+
+    const hasPartialBank = Boolean(bankName.trim() || accountLast4.trim() || ifscCode.trim());
+    if (accountMode === 'seller' && hasPartialBank) {
+      if (
+        bankName.trim().length < 2 ||
+        accountLast4.replace(/\D/g, '').length !== 4 ||
+        ifscCode.trim().length < 4
+      ) {
+        setErrorMsg(
+          'To add bank details now, please fill Bank Name, last 4 account digits, and IFSC code — or leave them blank and configure later in Accounts & Payouts.'
+        );
+        return;
+      }
+    }
+
+    const resolvedEmail =
+      firebaseUser.email ||
+      firebaseUser.providerData?.find((p) => p?.email)?.email ||
+      userProfile?.email ||
+      `member-${firebaseUser.uid.slice(0, 8)}@divinefashions.in`;
+
+    setBusy(true);
+    try {
+      await saveUserProfile({
+        uid: firebaseUser.uid,
+        displayName,
+        email: resolvedEmail,
+        phone,
+        addressLine,
+        city,
+        postalCode,
+        accountMode,
+        isNew: !userProfile,
+      });
+
+      if (accountMode === 'seller') {
+        const isNewStore = !sellerStore;
+        await saveSellerStore({
+          sellerId: firebaseUser.uid,
+          storeName,
+          tagline,
+          categoryFocus,
+          city,
+          gstVerified: gstNumber.trim().length >= 10,
+          isNew: isNewStore,
+        });
+
+        if (hasPartialBank) {
+          await saveSellerPayoutAccount({
+            sellerId: firebaseUser.uid,
+            beneficiaryName: displayName,
+            bankName,
+            accountLast4,
+            ifscCode,
+            upiId,
+            gstNumber,
+            settlementCycle,
+            isNew: isNewStore,
+          });
+        }
+      }
+
+      onSuccess(accountMode);
+      onClose();
+    } catch (err) {
+      setErrorMsg(formatAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-[#171514]/55 backdrop-blur-sm"
+          />
+
+          <motion.div
+            initial={{ opacity: 0, y: 34, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.98 }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 w-full max-w-xl max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto glass-panel border-t sm:border border-[#E2DCD2] rounded-t-2xl sm:rounded-none shadow-2xl p-5 sm:p-8 safe-bottom"
+          >
+            {/* Mobile grab indicator */}
+            <div className="sm:hidden flex justify-center mb-3">
+              <div className="w-10 h-1 bg-[#D6CFC4] rounded-full" />
+            </div>
+
+            <div className="flex items-start justify-between gap-4 mb-5 sm:mb-6">
+              <div>
+                <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#9E1B32] mb-1">
+                  Divine Fashions Account
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-semibold text-[#171514] leading-tight">
+                  {!firebaseUser
+                    ? 'Sign in or create your account'
+                    : userProfile
+                      ? 'Account & Store Registration'
+                      : 'Complete your registration'}
+                </h2>
+              </div>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                aria-label="Close modal"
+                onClick={onClose}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#57524C] hover:text-[#171514] hover:bg-[#EFECE6] transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </motion.button>
+            </div>
+
+            {errorMsg && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mb-5 p-3.5 bg-[#9E1B32]/8 border border-[#9E1B32]/25 text-xs text-[#881327] leading-relaxed"
+              >
+                {errorMsg}
+              </motion.div>
+            )}
+
+            <AnimatePresence mode="wait">
+              {!firebaseUser ? (
+                <motion.div
+                  key="auth-signin"
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 10 }}
+                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  className="space-y-5 sm:space-y-6"
+                >
+                  <p className="text-sm text-[#57524C] leading-relaxed">
+                    Sign in securely with Google to sync your shopping bag, wishlist, delivery
+                    addresses, orders, and Seller Studio data in real time across phone, tablet,
+                    and desktop.
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setAccountMode('buyer')}
+                      className={`p-4 text-left border transition-all cursor-pointer ${
+                        accountMode === 'buyer'
+                          ? 'border-[#171514] bg-white shadow-sm'
+                          : 'border-[#E7E3DC] bg-[#FAF9F7] hover:border-[#C9C1B6]'
+                      }`}
+                    >
+                      <UserIcon className="w-4 h-4 text-[#9E1B32] mb-2" />
+                      <div className="text-sm font-semibold text-[#171514]">Buyer Account</div>
+                      <p className="text-xs text-[#6A625A] mt-0.5">
+                        Shop garments, save wishlist, track live deliveries.
+                      </p>
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setAccountMode('seller')}
+                      className={`p-4 text-left border transition-all cursor-pointer ${
+                        accountMode === 'seller'
+                          ? 'border-[#171514] bg-white shadow-sm'
+                          : 'border-[#E7E3DC] bg-[#FAF9F7] hover:border-[#C9C1B6]'
+                      }`}
+                    >
+                      <Store className="w-4 h-4 text-[#9E1B32] mb-2" />
+                      <div className="text-sm font-semibold text-[#171514]">Seller Studio</div>
+                      <p className="text-xs text-[#6A625A] mt-0.5">
+                        Upload apparel, fulfill orders, manage payouts &amp; sales.
+                      </p>
+                    </motion.button>
+                  </div>
+
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.98 }}
+                    disabled={busy}
+                    onClick={() => void handleGoogleSignIn(accountMode)}
+                    className="gloss-btn w-full min-h-[48px] px-6 bg-[#171514] hover:bg-[#9E1B32] text-white text-sm font-medium flex items-center justify-center gap-3 disabled:opacity-60 cursor-pointer"
+                  >
+                    <span>
+                      {busy
+                        ? 'Signing in with Google...'
+                        : accountMode === 'buyer'
+                          ? 'Continue with Google as Buyer'
+                          : 'Continue with Google as Seller'}
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </motion.button>
+
+                  <div className="flex items-center gap-2 text-xs text-[#6A625A] pt-2 border-t border-[#EAE5DD]">
+                    <ShieldCheck className="w-4 h-4 text-[#9E1B32] shrink-0" />
+                    <span>
+                      Verified Google authentication · Private banking &amp; address data stored in
+                      Firebase.
+                    </span>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.form
+                  key="auth-register"
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  onSubmit={handleCompleteRegistration}
+                  className="space-y-5"
+                >
+                  {/* Current Signed-In Account Bar with Switch Account & Sign Out */}
+                  <div className="bg-[#FAF9F7] border border-[#E7E3DC] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <p className="text-[11px] uppercase tracking-[0.08em] text-[#6A625A]">
+                        Signed In Google Account
+                      </p>
+                      <p className="text-xs font-medium text-[#171514] truncate">
+                        {firebaseUser.email || firebaseUser.displayName || 'Authenticated Account'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleGoogleSignIn(accountMode)}
+                        className="min-h-[36px] inline-flex items-center gap-1.5 px-3 text-xs font-medium bg-white border border-[#DCD5CA] text-[#171514] hover:border-[#171514] transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Switch Account</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleSignOut()}
+                        className="min-h-[36px] inline-flex items-center gap-1.5 px-3 text-xs font-medium text-[#57524C] hover:text-[#9E1B32] border border-[#E7E3DC] bg-white transition-colors cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>Sign Out</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 p-1 bg-[#EFECE6] gap-1">
+                    {(['buyer', 'seller'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setAccountMode(mode)}
+                        className={`relative min-h-[42px] text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+                          accountMode === mode
+                            ? 'text-[#171514]'
+                            : 'text-[#6A625A] hover:text-[#171514]'
+                        }`}
+                      >
+                        {accountMode === mode && (
+                          <motion.span
+                            layoutId="auth-role-pill"
+                            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                            className="absolute inset-0 bg-white shadow-sm"
+                          />
+                        )}
+                        <span className="relative z-10">
+                          {mode === 'buyer' ? 'Buyer Profile' : 'Buyer + Seller Store'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={80}
+                        value={displayName}
+                        onChange={(e) => setDisplayName(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        placeholder="Enter your full name"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                        Mobile Number
+                      </label>
+                      <input
+                        type="tel"
+                        maxLength={24}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        placeholder="Enter mobile number"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                      Delivery / Pickup Address
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={200}
+                      value={addressLine}
+                      onChange={(e) => setAddressLine(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                      placeholder="House / Studio No., Street, Area"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                        City{accountMode === 'seller' ? ' *' : ''}
+                      </label>
+                      <input
+                        type="text"
+                        required={accountMode === 'seller'}
+                        minLength={accountMode === 'seller' ? 2 : undefined}
+                        maxLength={80}
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        placeholder="Enter city"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                        PIN / Postal Code
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={16}
+                        value={postalCode}
+                        onChange={(e) => setPostalCode(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        placeholder="Enter PIN code"
+                      />
+                    </div>
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {accountMode === 'seller' && (
+                      <motion.div
+                        key="seller-fields"
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                        className="pt-4 border-t border-[#E7E3DC] space-y-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-semibold text-[#171514]">
+                            Seller Storefront &amp; Settlement Account
+                          </h3>
+                          <span className="text-xs text-[#6A625A]">Bank fields optional now</span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                              Boutique / Store Name *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              minLength={2}
+                              maxLength={80}
+                              value={storeName}
+                              onChange={(e) => setStoreName(e.target.value)}
+                              className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                              placeholder="Enter your store name"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                              Specialty Category
+                            </label>
+                            <select
+                              value={categoryFocus}
+                              onChange={(e) =>
+                                setCategoryFocus(e.target.value as SellerCategoryFocus)
+                              }
+                              className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                            >
+                              {VALID_CATEGORY_FOCUSES.map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {cat}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                            Store Tagline
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={160}
+                            value={tagline}
+                            onChange={(e) => setTagline(e.target.value)}
+                            className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                            placeholder="Short description of your label"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                              Bank Name
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={80}
+                              value={bankName}
+                              onChange={(e) => setBankName(e.target.value)}
+                              placeholder="Bank name"
+                              className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                              Acct Last 4 Digits
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={4}
+                              value={accountLast4}
+                              onChange={(e) => setAccountLast4(e.target.value.replace(/\D/g, ''))}
+                              placeholder="0000"
+                              className="w-full min-h-[44px] px-3 py-2 text-sm font-mono bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                              IFSC Code
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={16}
+                              value={ifscCode}
+                              onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                              placeholder="IFSC code"
+                              className="w-full min-h-[44px] px-3 py-2 text-sm font-mono bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                              UPI ID
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={80}
+                              value={upiId}
+                              onChange={(e) => setUpiId(e.target.value)}
+                              placeholder="name@bank"
+                              className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                              GSTIN
+                            </label>
+                            <input
+                              type="text"
+                              maxLength={20}
+                              value={gstNumber}
+                              onChange={(e) => setGstNumber(e.target.value.toUpperCase())}
+                              placeholder="Optional GSTIN"
+                              className="w-full min-h-[44px] px-3 py-2 text-sm font-mono bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                              Payout Cycle
+                            </label>
+                            <select
+                              value={settlementCycle}
+                              onChange={(e) =>
+                                setSettlementCycle(e.target.value as SettlementCycle)
+                              }
+                              className="w-full min-h-[44px] px-3 py-2 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                            >
+                              <option value="Instant">Instant</option>
+                              <option value="T+2 Days">T+2 Days</option>
+                              <option value="Weekly">Weekly</option>
+                            </select>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 pt-3 border-t border-[#EAE5DD]">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="min-h-[44px] px-4 py-2.5 text-sm text-[#57524C] hover:text-[#171514] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <motion.button
+                      type="submit"
+                      whileTap={{ scale: 0.98 }}
+                      disabled={busy}
+                      className="gloss-btn min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium disabled:opacity-60 cursor-pointer"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>
+                        {busy
+                          ? 'Syncing to Firebase...'
+                          : accountMode === 'seller'
+                            ? 'Save & Open Seller Studio'
+                            : 'Save Buyer Profile'}
+                      </span>
+                    </motion.button>
+                  </div>
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+}

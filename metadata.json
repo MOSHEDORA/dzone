@@ -1,0 +1,6 @@
+{
+  "name": "Divine Fashions",
+  "description": "Contemporary ethnic and modern couture fashion marketplace with real-time buyer shopping and seller studio analytics synced via Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
