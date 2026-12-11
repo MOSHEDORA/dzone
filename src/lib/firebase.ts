@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 import {
   browserLocalPersistence,
   getAuth,
@@ -21,30 +22,45 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
+export let analytics: Analytics | null = null;
+if (typeof window !== 'undefined' && firebaseConfig.measurementId) {
+  void isSupported()
+    .then((supported) => {
+      if (supported) {
+        analytics = getAnalytics(app);
+      }
+    })
+    .catch(() => {});
+}
+
+const customDatabaseId =
+  firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
+    ? firebaseConfig.firestoreDatabaseId
+    : undefined;
+
 function createResilientFirestore(): Firestore {
+  const persistentSettings = {
+    experimentalForceLongPolling: true,
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager(),
+    }),
+  };
+  const memorySettings = {
+    experimentalForceLongPolling: true,
+    localCache: memoryLocalCache(),
+  };
+
   try {
-    return initializeFirestore(
-      app,
-      {
-        experimentalForceLongPolling: true,
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
-      },
-      firebaseConfig.firestoreDatabaseId
-    );
+    return customDatabaseId
+      ? initializeFirestore(app, persistentSettings, customDatabaseId)
+      : initializeFirestore(app, persistentSettings);
   } catch {
     try {
-      return initializeFirestore(
-        app,
-        {
-          experimentalForceLongPolling: true,
-          localCache: memoryLocalCache(),
-        },
-        firebaseConfig.firestoreDatabaseId
-      );
+      return customDatabaseId
+        ? initializeFirestore(app, memorySettings, customDatabaseId)
+        : initializeFirestore(app, memorySettings);
     } catch {
-      return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+      return customDatabaseId ? getFirestore(app, customDatabaseId) : getFirestore(app);
     }
   }
 }
@@ -57,7 +73,7 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
-export const FIRESTORE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
+export const FIRESTORE_DATABASE_ID = firebaseConfig.firestoreDatabaseId || '(default)';
 
 export enum OperationType {
   CREATE = 'create',
