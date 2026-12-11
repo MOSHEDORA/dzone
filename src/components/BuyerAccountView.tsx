@@ -33,7 +33,7 @@ const TIMELINE_STEPS: OrderStatus[] = ['placed', 'confirmed', 'packed', 'shipped
 
 const STATUS_LABELS: Record<OrderStatus, string> = {
   placed: 'Order Placed',
-  confirmed: 'Confirmed by Boutique',
+  confirmed: 'Confirmed by Seller',
   packed: 'Packed & Quality Checked',
   shipped: 'Shipped',
   delivered: 'Delivered',
@@ -118,7 +118,7 @@ export function BuyerAccountView({
           firebaseUser.email ||
           firebaseUser.providerData?.find((p) => p?.email)?.email ||
           userProfile?.email ||
-          `member-${firebaseUser.uid.slice(0, 8)}@divinefashions.in`,
+          `member-${firebaseUser.uid.slice(0, 8)}@dzone.in`,
         phone,
         addressLine,
         city,
@@ -275,7 +275,7 @@ export function BuyerAccountView({
                                   {order.productTitle}
                                 </h3>
                                 <p className="text-xs text-[#6A625A] mt-1">
-                                  Sold by {order.storeName} · Size {order.size} · Qty{' '}
+                                  Sold by {order.storeName} · Option {order.size} · Qty{' '}
                                   {order.quantity}
                                 </p>
                                 <p className="text-xs text-[#6A625A] mt-1 leading-relaxed">

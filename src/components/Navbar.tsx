@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { LogOut, Menu, RefreshCw, ShieldCheck, ShoppingBag, Store, X } from 'lucide-react';
 import { useState } from 'react';
-import type { AppView, ProductCategory, UserRole } from '../types';
+import { CATEGORY_TILES, type AppView, type ProductCategory, type UserRole } from '../types';
 import { GlossyScrollSheen } from './GlossySurface';
 
 interface NavbarProps {
@@ -39,37 +39,34 @@ export function Navbar({
 
   const buyerNavLinks = [
     {
-      id: 'shop',
-      label: 'Shop',
+      id: 'all',
+      label: 'All',
       active: activeView === 'shop' && activeCategory === 'All',
-      action: () => {
-        onQuickCategory('All');
-        onNavigateView('shop');
-      },
+      action: () => onQuickCategory('All'),
     },
     {
-      id: 'ethnic',
-      label: 'Ethnic',
-      active:
-        activeView === 'shop' &&
-        (activeCategory === 'Women Ethnic' || activeCategory === 'Men Ethnic'),
-      action: () => {
-        onQuickCategory('Women Ethnic');
-        onNavigateView('shop');
-      },
+      id: 'kirana',
+      label: 'Kirana',
+      active: activeView === 'shop' && activeCategory === 'Groceries & Essentials',
+      action: () => onQuickCategory('Groceries & Essentials'),
     },
     {
-      id: 'western',
-      label: 'Western',
-      active:
-        activeView === 'shop' &&
-        (activeCategory === 'Women Western' ||
-          activeCategory === 'Men Western' ||
-          activeCategory === 'Streetwear'),
-      action: () => {
-        onQuickCategory('Women Western');
-        onNavigateView('shop');
-      },
+      id: 'mobiles',
+      label: 'Mobiles',
+      active: activeView === 'shop' && activeCategory === 'Mobiles & Tablets',
+      action: () => onQuickCategory('Mobiles & Tablets'),
+    },
+    {
+      id: 'apparel',
+      label: 'Clothing',
+      active: activeView === 'shop' && activeCategory === 'Apparel & Fashion',
+      action: () => onQuickCategory('Apparel & Fashion'),
+    },
+    {
+      id: 'electronics',
+      label: 'Electronics',
+      active: activeView === 'shop' && activeCategory === 'Electronics & Audio',
+      action: () => onQuickCategory('Electronics & Audio'),
     },
     {
       id: 'orders',
@@ -98,9 +95,9 @@ export function Navbar({
           type="button"
           whileTap={{ scale: 0.97 }}
           onClick={handleBrandClick}
-          className="font-editorial text-xl sm:text-2xl md:text-[26px] font-semibold tracking-[0.08em] text-[#171514] whitespace-nowrap shrink-0 cursor-pointer"
+          className="font-editorial text-xl sm:text-2xl md:text-[26px] font-semibold tracking-[0.1em] text-[#171514] whitespace-nowrap shrink-0 cursor-pointer"
         >
-          DIVINE FASHIONS
+          D-ZONE
         </motion.button>
 
         {/* Zone 2: Strictly Role-Scoped Navigation */}
@@ -132,14 +129,14 @@ export function Navbar({
         {isSeller && (
           <div className="hidden md:flex items-center gap-2 text-sm font-medium text-[#9E1B32]">
             <Store className="w-4 h-4 shrink-0" />
-            <span>Seller Studio Workspace</span>
+            <span>D-Zone Seller Hub</span>
           </div>
         )}
 
         {isAdmin && (
           <div className="hidden md:flex items-center gap-2 text-sm font-medium text-[#9E1B32]">
             <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Admin Console</span>
+            <span>D-Zone Admin Console</span>
           </div>
         )}
 
@@ -171,7 +168,7 @@ export function Navbar({
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.92 }}
-                aria-label="Toggle quick category menu"
+                aria-label="Toggle departments menu"
                 onClick={() => setMobileOpen((v) => !v)}
                 className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center text-[#171514] hover:bg-[#EFECE6] transition-colors cursor-pointer"
               >
@@ -206,7 +203,7 @@ export function Navbar({
       {/* Glossy Scroll Progress Sheen */}
       <GlossyScrollSheen />
 
-      {/* Animated Mobile Quick Category Drawer (Buyers Only) */}
+      {/* Animated Mobile Departments Drawer (Buyers Only) */}
       <AnimatePresence>
         {isBuyer && mobileOpen && (
           <motion.div
@@ -214,30 +211,17 @@ export function Navbar({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="md:hidden border-t border-[#E7E3DC] bg-white/95 backdrop-blur-xl px-4 py-3 flex flex-col gap-1 shadow-lg"
+            className="md:hidden border-t border-[#E7E3DC] bg-white/95 backdrop-blur-xl px-4 py-3 flex flex-col gap-1 shadow-lg max-h-[75dvh] overflow-y-auto"
           >
             {[
               {
-                label: 'Shop All Collection',
-                action: () => {
-                  onQuickCategory('All');
-                  onNavigateView('shop');
-                },
+                label: 'All Departments',
+                action: () => onQuickCategory('All'),
               },
-              {
-                label: 'Women & Men Ethnic',
-                action: () => {
-                  onQuickCategory('Women Ethnic');
-                  onNavigateView('shop');
-                },
-              },
-              {
-                label: 'Western & Streetwear',
-                action: () => {
-                  onQuickCategory('Women Western');
-                  onNavigateView('shop');
-                },
-              },
+              ...CATEGORY_TILES.map((tile) => ({
+                label: tile.shortTitle,
+                action: () => onQuickCategory(tile.id),
+              })),
               {
                 label: 'My Orders & Profile',
                 action: () => onNavigateView('orders'),
@@ -248,7 +232,7 @@ export function Navbar({
                 type="button"
                 initial={{ opacity: 0, x: -8 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.18, delay: idx * 0.03 }}
+                transition={{ duration: 0.16, delay: idx * 0.02 }}
                 onClick={() => {
                   item.action();
                   setMobileOpen(false);

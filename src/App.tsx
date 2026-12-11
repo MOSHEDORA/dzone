@@ -565,7 +565,20 @@ function DivineFashionsApp() {
           }
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onQuickCategory={(cat) => setActiveCategory(cat)}
+        onQuickCategory={(cat) => {
+          setActiveCategory(cat);
+          if (userRole === 'buyer') {
+            setActiveView('shop');
+            window.setTimeout(() => {
+              if (cat === 'All') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else {
+                const el = document.getElementById('dzone-catalog');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }, 60);
+          }
+        }}
         onOpenBag={() => setCartOpen(true)}
         onOpenAuth={() => openAuthForMode('buyer')}
         onSwitchAccount={() => void handleGlobalSwitchAccount()}
@@ -712,10 +725,10 @@ function DivineFashionsApp() {
         onClose={() => setAuthModalOpen(false)}
         onSuccess={(role) => {
           if (role === 'admin') {
-            showToast('Signed in to Divine Fashions Admin Console.');
+            showToast('Signed in to D-Zone Admin Console.');
             setActiveView('admin');
           } else if (role === 'seller') {
-            showToast('Seller Studio synced to Firebase.');
+            showToast('D-Zone Seller Hub synced to Firebase.');
             setActiveView('seller');
           } else {
             showToast('Buyer account synced across all your devices.');

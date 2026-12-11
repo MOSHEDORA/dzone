@@ -42,7 +42,7 @@ export class ErrorBoundary extends React.Component<
         <div className="min-h-screen bg-[#FAF9F7] flex items-center justify-center p-6">
           <div className="max-w-lg w-full bg-white border border-[#E7E3DC] p-8 shadow-sm">
             <p className="text-xs tracking-wide text-[#9E1B32] font-medium mb-2">
-              Divine Fashions · Sync Recovery
+              D-Zone · Sync Recovery
             </p>
             <h1 className="text-3xl font-semibold text-[#171514] mb-3">
               Unable to complete your request

@@ -11,9 +11,11 @@ import {
 import { useEffect, useState } from 'react';
 import { formatINR, getDiscountPercent } from '../lib/format';
 import {
+  getCategoryMeta,
   getFirstInStockSize,
   getProductImages,
   getProductSizeStock,
+  normalizeCategory,
   type GarmentSize,
   type Product,
 } from '../types';
@@ -55,6 +57,7 @@ export function ProductDetailModal({
   const sizeStock = product ? getProductSizeStock(product) : null;
   const selectedSizeStock = sizeStock ? sizeStock[selectedSize] ?? 0 : 0;
   const cannotPurchase = outOfStock || selectedSizeStock <= 0;
+  const catMeta = product ? getCategoryMeta(product.category) : null;
 
   const stepGallery = (delta: number) => {
     if (images.length <= 1) return;
@@ -181,7 +184,7 @@ export function ProductDetailModal({
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#6A625A] mb-2">
                   <span className="font-medium text-[#171514]">{product.brand}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{product.category}</span>
+                  <span>{normalizeCategory(product.category)}</span>
                   <span aria-hidden="true">·</span>
                   <span>{product.subCategory}</span>
                 </div>
@@ -210,11 +213,11 @@ export function ProductDetailModal({
                   {product.description}
                 </p>
 
-                {/* Per-Size Quantity Selector */}
+                {/* Per-Variant / Size Quantity Selector */}
                 <div className="mb-5 sm:mb-6">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">
                     <span className="font-semibold text-[#171514]">
-                      Select Size &amp; Live Stock
+                      Select {catMeta?.variantLabel || 'Option'} &amp; Live Stock
                     </span>
                     <span
                       className={`tabular-nums font-medium ${
@@ -228,8 +231,8 @@ export function ProductDetailModal({
                       {outOfStock
                         ? 'Currently Out of Stock'
                         : selectedSizeStock <= 0
-                          ? `Size ${selectedSize} · Out of Stock`
-                          : `Size ${selectedSize} · ${selectedSizeStock} ${selectedSizeStock === 1 ? 'piece' : 'pieces'} available`}
+                          ? `${selectedSize} · Out of Stock`
+                          : `${selectedSize} · ${selectedSizeStock} ${selectedSizeStock === 1 ? 'unit' : 'units'} available`}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -287,17 +290,17 @@ export function ProductDetailModal({
 
                 <div className="grid grid-cols-2 gap-y-2.5 text-xs border-t border-[#EFECE6] pt-4 mb-6">
                   <div>
-                    <span className="text-[#6A625A]">Fabric: </span>
+                    <span className="text-[#6A625A]">{catMeta?.specLabel || 'Details'}: </span>
                     <span className="text-[#171514] font-medium">{product.fabric}</span>
                   </div>
                   <div>
-                    <span className="text-[#6A625A]">Colour: </span>
+                    <span className="text-[#6A625A]">{catMeta?.colorLabel || 'Variant'}: </span>
                     <span className="text-[#171514] font-medium">{product.color}</span>
                   </div>
                   <div>
                     <span className="text-[#6A625A]">Total Stock: </span>
                     <span className="text-[#171514] font-mono font-medium tabular-nums">
-                      {product.stock} {product.stock === 1 ? 'pc' : 'pcs'}
+                      {product.stock} {product.stock === 1 ? 'unit' : 'units'}
                     </span>
                   </div>
                   <div>
@@ -369,7 +372,7 @@ export function ProductDetailModal({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-[#6A625A] pt-1">
                   <span className="inline-flex items-center gap-1.5">
                     <Truck className="w-3.5 h-3.5 text-[#171514] shrink-0" />
-                    Free insured shipping above ₹1,999
+                    {catMeta?.deliveryNote || 'Express Delivery'} · Free above ₹1,999
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#171514] shrink-0" />

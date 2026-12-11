@@ -61,10 +61,10 @@ export function WishlistDrawer({
                 <div className="py-16 text-center space-y-3">
                   <Heart className="w-10 h-10 text-[#C5BCB0] mx-auto stroke-[1.4]" />
                   <h3 className="font-editorial text-2xl font-semibold text-[#171514]">
-                    No saved pieces yet
+                    No saved items yet
                   </h3>
                   <p className="text-sm text-[#6A625A]">
-                    Tap the heart on any garment to sync it to your cross-device wishlist.
+                    Tap the heart on any D-Zone product to sync it to your cross-device wishlist.
                   </p>
                 </div>
               ) : (

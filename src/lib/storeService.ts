@@ -132,8 +132,8 @@ export async function ensureUserProfileExists(
     const fallbackEmail =
       user.email ||
       user.providerData?.find((p) => p?.email)?.email ||
-      `member-${user.uid.slice(0, 8)}@divinefashions.in`;
-    const emailPrefix = fallbackEmail.split('@')[0] || 'Divine Member';
+      `member-${user.uid.slice(0, 8)}@dzone.in`;
+    const emailPrefix = fallbackEmail.split('@')[0] || 'D-Zone Member';
     const fallbackName =
       user.displayName ||
       user.providerData?.find((p) => p?.displayName)?.displayName ||
@@ -141,7 +141,7 @@ export async function ensureUserProfileExists(
 
     await setDoc(ref, {
       uid: user.uid,
-      displayName: clampText(fallbackName, SCHEMA_LIMITS.MAX_DISPLAY_NAME) || 'Divine Member',
+      displayName: clampText(fallbackName, SCHEMA_LIMITS.MAX_DISPLAY_NAME) || 'D-Zone Member',
       email: clampText(fallbackEmail, SCHEMA_LIMITS.MAX_EMAIL),
       phone: '',
       addressLine: '',
@@ -321,34 +321,33 @@ function validateProductFields(input: ProductFormInput) {
     .filter((u) => isFirestoreImageRef(u))
     .slice(0, SCHEMA_LIMITS.MAX_PRODUCT_IMAGES);
 
-  if (title.length < 2) throw new Error('Garment title must be at least 2 characters.');
+  if (title.length < 2) throw new Error('Product title must be at least 2 characters.');
   if (brand.length < 2) throw new Error('Brand or label must be at least 2 characters.');
   if (subCategory.length < 2) throw new Error('Sub-category must be at least 2 characters.');
   if (description.length < 10) throw new Error('Description must be at least 10 characters.');
-  if (color.length < 1) throw new Error('Please enter the garment color.');
-  if (fabric.length < 2) throw new Error('Please enter the fabric details.');
+  if (color.length < 1) throw new Error('Please enter a colour, finish, or pack variant.');
+  if (fabric.length < 2) throw new Error('Please enter key specs, material, or shelf-life details.');
   if (cleanImageUrls.length === 0) {
-    throw new Error('Please attach at least one real garment photo from your device.');
+    throw new Error('Please attach at least one real product photo from your device.');
   }
 
   const price = sanitizePositiveNumber(input.price, SCHEMA_LIMITS.MAX_PRICE);
   const mrp = Math.max(price, sanitizePositiveNumber(input.mrp, SCHEMA_LIMITS.MAX_PRICE));
-  const validSizes = Array.from(new Set(input.sizes.filter((s) => VALID_SIZES.includes(s))));
-  if (validSizes.length === 0) throw new Error('Please select at least one available size.');
+  const validSizes = Array.from(new Set(input.sizes.filter((s) => VALID_SIZES.includes(s)))).slice(
+    0,
+    10
+  );
+  if (validSizes.length === 0) throw new Error('Please select at least one available size or variant.');
 
   const cleanSizeStock = createEmptySizeStock();
   let totalStock = 0;
-  for (const sz of VALID_SIZES) {
-    if (validSizes.includes(sz)) {
-      const qty = sanitizeNonNegativeInt(input.sizeStock?.[sz] ?? 0, SCHEMA_LIMITS.MAX_STOCK);
-      cleanSizeStock[sz] = qty;
-      totalStock += qty;
-    } else {
-      cleanSizeStock[sz] = 0;
-    }
+  for (const sz of validSizes) {
+    const qty = sanitizeNonNegativeInt(input.sizeStock?.[sz] ?? 0, SCHEMA_LIMITS.MAX_STOCK);
+    cleanSizeStock[sz] = qty;
+    totalStock += qty;
   }
 
-  const category = VALID_CATEGORIES.includes(input.category) ? input.category : 'Women Ethnic';
+  const category = VALID_CATEGORIES.includes(input.category) ? input.category : 'Apparel & Fashion';
 
   return {
     title,
@@ -431,7 +430,7 @@ export async function addOrIncrementCartItem(
 ): Promise<void> {
   const sizeAvailable = getSizeAvailableStock(product, size);
   if (sizeAvailable <= 0) {
-    throw new Error(`Size ${size} is currently out of stock.`);
+    throw new Error(`${size} is currently out of stock.`);
   }
   const safeSizeKey = size.replace(/\s+/g, '_');
   const cartItemId = `${product.productId}_${safeSizeKey}`.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
@@ -568,8 +567,8 @@ export async function placeOrdersFromCart(input: CheckoutInput): Promise<string[
       if (currentSizeQty < item.quantity) {
         throw new Error(
           currentSizeQty <= 0
-            ? `Size ${item.size} is sold out for "${product.title}".`
-            : `Only ${currentSizeQty} left in size ${item.size} for "${product.title}".`
+            ? `${item.size} is sold out for "${product.title}".`
+            : `Only ${currentSizeQty} left in ${item.size} for "${product.title}".`
         );
       }
       if (currentTotalStock < item.quantity) {

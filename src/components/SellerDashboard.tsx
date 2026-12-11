@@ -50,13 +50,13 @@ import {
   type ProductFormInput,
 } from '../lib/storeService';
 import {
-  createEmptySizeStock,
+  getCategoryMeta,
   getProductImages,
   getProductSizeStock,
+  normalizeCategory,
   SCHEMA_LIMITS,
   VALID_CATEGORIES,
   VALID_CATEGORY_FOCUSES,
-  VALID_SIZES,
   type GarmentSize,
   type Order,
   type OrderStatus,
@@ -89,13 +89,13 @@ function createInitialProductForm(brand = ''): ProductFormInput {
   return {
     title: '',
     brand,
-    category: 'Women Ethnic',
+    category: 'Apparel & Fashion',
     subCategory: '',
     description: '',
     price: 0,
     mrp: 0,
     sizes: ['M'],
-    sizeStock: { ...createEmptySizeStock(), M: 1 },
+    sizeStock: { M: 1 },
     color: '',
     fabric: '',
     imageUrls: [],
@@ -158,7 +158,9 @@ export function SellerDashboard({
   // Store settings state
   const [storeName, setStoreName] = useState('');
   const [tagline, setTagline] = useState('');
-  const [categoryFocus, setCategoryFocus] = useState<SellerCategoryFocus>('All Apparel');
+  const [categoryFocus, setCategoryFocus] = useState<SellerCategoryFocus>(
+    'Multi-Category Superstore'
+  );
   const [storeCity, setStoreCity] = useState('');
   const [savingStore, setSavingStore] = useState(false);
 
@@ -265,15 +267,15 @@ export function SellerDashboard({
       <main className="max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-24">
         <GlossySurface className="max-w-xl mx-auto bg-white border border-[#E7E3DC] p-6 sm:p-10">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9E1B32] mb-2">
-            Divine Fashions Partner Portal
+            D-Zone Seller Partner Portal
           </p>
           <h1 className="text-3xl sm:text-4xl font-semibold text-[#171514] leading-tight mb-4">
-            Open your Seller Studio
+            Open your D-Zone Seller Hub
           </h1>
           <p className="text-sm text-[#57524C] leading-relaxed mb-6">
-            List your ethnic and contemporary clothing collections, manage real-time inventory,
-            dispatch buyer orders with tracking codes, monitor sales analytics, and settle earnings
-            directly to your bank or UPI account.
+            List products across apparel, electronics, groceries &amp; kirana, home, beauty, and
+            fitness — manage real-time stock by size or pack, dispatch orders with tracking codes,
+            monitor analytics, and settle earnings directly to your bank or UPI account.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-5 mb-6 border-y border-[#EFECE6] text-xs">
             <div>
@@ -322,7 +324,7 @@ export function SellerDashboard({
     setProductForm({
       title: prod.title,
       brand: prod.brand,
-      category: prod.category,
+      category: normalizeCategory(prod.category),
       subCategory: prod.subCategory,
       description: prod.description,
       price: prod.price,
@@ -345,7 +347,7 @@ export function SellerDashboard({
     const remainingSlots = SCHEMA_LIMITS.MAX_PRODUCT_IMAGES - productForm.imageUrls.length;
     if (remainingSlots <= 0) {
       setImageUploadError(
-        `Maximum ${SCHEMA_LIMITS.MAX_PRODUCT_IMAGES} garment photos allowed per listing. Remove one to add another.`
+        `Maximum ${SCHEMA_LIMITS.MAX_PRODUCT_IMAGES} product photos allowed per listing. Remove one to add another.`
       );
       return;
     }
@@ -377,7 +379,7 @@ export function SellerDashboard({
           imageUrls: [...prev.imageUrls, ...newRefs].slice(0, SCHEMA_LIMITS.MAX_PRODUCT_IMAGES),
         }));
         onNotify(
-          `${newRefs.length} garment ${newRefs.length === 1 ? 'photo' : 'photos'} attached and synced to Firebase.`
+          `${newRefs.length} product ${newRefs.length === 1 ? 'photo' : 'photos'} attached and synced to Firebase.`
         );
       }
 
@@ -385,7 +387,7 @@ export function SellerDashboard({
         setImageUploadError(errors[0]);
       } else if (skippedCount > 0) {
         setImageUploadError(
-          `Attached ${batch.length} photos (max ${SCHEMA_LIMITS.MAX_PRODUCT_IMAGES} per garment; ${skippedCount} skipped).`
+          `Attached ${batch.length} photos (max ${SCHEMA_LIMITS.MAX_PRODUCT_IMAGES} per listing; ${skippedCount} skipped).`
         );
       }
     } finally {
@@ -415,15 +417,19 @@ export function SellerDashboard({
     }));
   };
 
-  const formTotalStock = VALID_SIZES.reduce(
-    (sum, sz) => sum + (productForm.sizes.includes(sz) ? Math.max(0, Math.floor(Number(productForm.sizeStock[sz]) || 0)) : 0),
+  const formCategoryMeta = getCategoryMeta(productForm.category);
+  const formVariantOptions = Array.from(
+    new Set<GarmentSize>([...formCategoryMeta.variants, ...productForm.sizes])
+  );
+  const formTotalStock = productForm.sizes.reduce(
+    (sum, sz) => sum + Math.max(0, Math.floor(Number(productForm.sizeStock[sz]) || 0)),
     0
   );
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (productForm.imageUrls.length === 0) {
-      setImageUploadError('Please attach at least one real garment photo before publishing.');
+      setImageUploadError('Please attach at least one real product photo before publishing.');
       return;
     }
     setSavingProduct(true);
@@ -433,14 +439,14 @@ export function SellerDashboard({
         onNotify(`Updated "${productForm.title}" across all devices.`);
       } else {
         await createProductListing(firebaseUser.uid, sellerStore.storeName, productForm);
-        onNotify(`Published "${productForm.title}" to Divine Fashions.`);
+        onNotify(`Published "${productForm.title}" live on D-Zone.`);
       }
       setShowProductForm(false);
       setEditingProductId(null);
       setUploadingProgress('');
       setImageUploadError('');
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Unable to save garment.');
+      onNotify(err instanceof Error ? err.message : 'Unable to save product.');
     } finally {
       setSavingProduct(false);
     }
@@ -450,10 +456,11 @@ export function SellerDashboard({
     setProductForm((prev) => {
       const exists = prev.sizes.includes(sz);
       if (exists && prev.sizes.length === 1) return prev;
+      if (!exists && prev.sizes.length >= 10) return prev;
       const nextSizes = exists ? prev.sizes.filter((s) => s !== sz) : [...prev.sizes, sz];
       const nextSizeStock = { ...prev.sizeStock };
       if (exists) {
-        nextSizeStock[sz] = 0;
+        delete nextSizeStock[sz];
       } else if ((nextSizeStock[sz] || 0) <= 0) {
         nextSizeStock[sz] = 1;
       }
@@ -481,7 +488,8 @@ export function SellerDashboard({
     try {
       const defaultTracking =
         nextStatus === 'shipped'
-          ? trackingDrafts[order.orderId] || `DFX${order.orderNumber.replace('DF-', '')}`
+          ? trackingDrafts[order.orderId] ||
+            `DZX${order.orderNumber.replace(/^(DZ|DF)-/, '')}`
           : trackingDrafts[order.orderId];
       await advanceOrderStatusBySeller(order, nextStatus, defaultTracking);
       onNotify(`Order ${order.orderNumber} updated to ${nextStatus}.`);
@@ -546,12 +554,12 @@ export function SellerDashboard({
   const handleExportSalesCsv = () => {
     if (sellerOrders.length === 0) return;
     downloadCsv(
-      `divine-fashions-sales-${sellerStore.storeName.toLowerCase().replace(/\s+/g, '-')}.csv`,
+      `d-zone-sales-${sellerStore.storeName.toLowerCase().replace(/\s+/g, '-')}.csv`,
       sellerOrders.map((o) => ({
         OrderNumber: o.orderNumber,
         Date: formatTimestamp(o.createdAt),
         Product: o.productTitle,
-        Size: o.size,
+        Option: o.size,
         Quantity: o.quantity,
         Buyer: o.buyerName,
         City: o.shippingCity,
@@ -607,7 +615,7 @@ export function SellerDashboard({
           <div className="pb-3 sm:pb-4 mb-3 sm:mb-4 border-b border-[#EFECE6] flex items-center justify-between lg:block gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#9E1B32]">
-                Seller Studio
+                D-Zone Seller Hub
               </p>
               <h2 className="font-editorial text-xl sm:text-2xl font-semibold text-[#171514] truncate mt-0.5">
                 {sellerStore.storeName}
@@ -698,7 +706,7 @@ export function SellerDashboard({
           <div className="bg-white border border-[#E7E3DC] px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
             <div>
               <p className="text-xs text-[#6A625A]">
-                Seller Studio /{' '}
+                D-Zone Seller Hub /{' '}
                 <span className="text-[#171514] font-medium">{tabTitles[activeTab]}</span>
               </p>
               <h1 className="text-2xl sm:text-3xl font-semibold text-[#171514] mt-0.5">
@@ -843,7 +851,7 @@ export function SellerDashboard({
                   <div className="bg-white border border-[#E7E3DC] p-4 sm:p-6">
                     <div className="mb-4 sm:mb-5">
                       <h3 className="text-base font-semibold text-[#171514]">
-                        Top Performing Garments
+                        Top Performing Products
                       </h3>
                       <p className="text-xs text-[#6A625A]">Gross revenue contribution by SKU</p>
                     </div>
@@ -851,7 +859,7 @@ export function SellerDashboard({
                       <div className="h-56 sm:h-60 flex flex-col items-center justify-center text-center border border-dashed border-[#E2DCD2] px-5">
                         <p className="text-sm font-medium text-[#171514] mb-1">No SKU sales yet</p>
                         <p className="text-xs text-[#6A625A]">
-                          Best-selling silhouettes will appear here automatically once purchased.
+                          Best-selling items across your departments will appear here once purchased.
                         </p>
                       </div>
                     ) : (
@@ -901,7 +909,7 @@ export function SellerDashboard({
                   </div>
                   {sellerOrders.length === 0 ? (
                     <div className="p-8 text-center text-sm text-[#6A625A]">
-                      No incoming orders yet. Ensure your garments are active in Catalog &amp; Stock.
+                      No incoming orders yet. Ensure your products are active in Catalog &amp; Stock.
                     </div>
                   ) : (
                     <>
@@ -938,7 +946,7 @@ export function SellerDashboard({
                           <thead>
                             <tr className="border-b border-[#EFECE6] text-xs text-[#6A625A]">
                               <th className="py-3 px-5 font-medium">Order</th>
-                              <th className="py-3 px-4 font-medium">Garment</th>
+                              <th className="py-3 px-4 font-medium">Product</th>
                               <th className="py-3 px-4 font-medium">Buyer</th>
                               <th className="py-3 px-4 font-medium">Status</th>
                               <th className="py-3 px-5 font-medium text-right">Net Payout</th>
@@ -1055,7 +1063,7 @@ export function SellerDashboard({
                                 {ord.productTitle}
                               </h4>
                               <p className="text-xs text-[#57524C] mt-0.5">
-                                Size {ord.size} · Qty {ord.quantity} · Gross{' '}
+                                Option {ord.size} · Qty {ord.quantity} · Gross{' '}
                                 <span className="font-mono tabular-nums">
                                   {formatINR(ord.totalAmount)}
                                 </span>{' '}
@@ -1148,7 +1156,7 @@ export function SellerDashboard({
                     >
                       <div className="flex items-center justify-between pb-3 border-b border-[#EFECE6]">
                         <h3 className="font-editorial text-2xl font-semibold text-[#171514]">
-                          {editingProductId ? 'Edit Garment Listing' : 'Publish New Garment'}
+                          {editingProductId ? 'Edit Product Listing' : 'Publish New Product'}
                         </h3>
                         <button
                           type="button"
@@ -1162,7 +1170,7 @@ export function SellerDashboard({
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         <div className="sm:col-span-2">
                           <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                            Garment Title
+                            Product Title
                           </label>
                           <input
                             type="text"
@@ -1173,7 +1181,7 @@ export function SellerDashboard({
                             onChange={(e) =>
                               setProductForm({ ...productForm, title: e.target.value })
                             }
-                            placeholder="Enter garment title"
+                            placeholder="e.g. Cotton Kurta, ANC Earbuds, Aged Basmati Rice 5kg"
                             className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
                           />
                         </div>
@@ -1198,16 +1206,26 @@ export function SellerDashboard({
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div>
                           <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                            Category
+                            Department / Category
                           </label>
                           <select
                             value={productForm.category}
-                            onChange={(e) =>
-                              setProductForm({
-                                ...productForm,
-                                category: e.target.value as ProductCategory,
-                              })
-                            }
+                            onChange={(e) => {
+                              const nextCat = e.target.value as ProductCategory;
+                              const nextMeta = getCategoryMeta(nextCat);
+                              setProductForm((prev) => {
+                                if (!editingProductId) {
+                                  const defaultVariant = nextMeta.variants[0];
+                                  return {
+                                    ...prev,
+                                    category: nextCat,
+                                    sizes: [defaultVariant],
+                                    sizeStock: { [defaultVariant]: 1 },
+                                  };
+                                }
+                                return { ...prev, category: nextCat };
+                              });
+                            }}
                             className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none bg-white"
                           >
                             {VALID_CATEGORIES.map((c) => (
@@ -1230,13 +1248,13 @@ export function SellerDashboard({
                             onChange={(e) =>
                               setProductForm({ ...productForm, subCategory: e.target.value })
                             }
-                            placeholder="e.g. Kurta Set, Dress"
+                            placeholder={formCategoryMeta.subCategoryPlaceholder}
                             className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
                           />
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                            Color
+                            {formCategoryMeta.colorLabel}
                           </label>
                           <input
                             type="text"
@@ -1246,13 +1264,13 @@ export function SellerDashboard({
                             onChange={(e) =>
                               setProductForm({ ...productForm, color: e.target.value })
                             }
-                            placeholder="e.g. Ivory, Crimson"
+                            placeholder={formCategoryMeta.colorPlaceholder}
                             className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
                           />
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                            Fabric
+                            {formCategoryMeta.specLabel}
                           </label>
                           <input
                             type="text"
@@ -1263,7 +1281,7 @@ export function SellerDashboard({
                             onChange={(e) =>
                               setProductForm({ ...productForm, fabric: e.target.value })
                             }
-                            placeholder="e.g. Pure Silk, Cotton"
+                            placeholder={formCategoryMeta.specPlaceholder}
                             className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
                           />
                         </div>
@@ -1322,25 +1340,25 @@ export function SellerDashboard({
                         </div>
                       </div>
 
-                      {/* Per-Size Availability & Stock Quantity Matrix */}
+                      {/* Per-Option / Size Availability & Stock Quantity Matrix */}
                       <div className="border border-[#E7E3DC] bg-[#FAF9F7] p-4 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <label className="block text-xs font-semibold text-[#171514]">
-                              Available Sizes &amp; Quantity per Size *
+                              Available {formCategoryMeta.variantLabel} &amp; Stock Quantity *
                             </label>
                             <p className="text-xs text-[#6A625A] mt-0.5">
-                              Select the sizes you offer, then set exact stock pieces available for
-                              each size.
+                              Select the options you offer for {formCategoryMeta.shortTitle}, then
+                              set exact units available per option.
                             </p>
                           </div>
                           <span className="text-xs font-mono tabular-nums font-semibold text-[#171514]">
-                            Total Stock: {formTotalStock} {formTotalStock === 1 ? 'pc' : 'pcs'}
+                            Total Stock: {formTotalStock} {formTotalStock === 1 ? 'unit' : 'units'}
                           </span>
                         </div>
 
                         <div className="flex flex-wrap gap-2">
-                          {VALID_SIZES.map((sz) => {
+                          {formVariantOptions.map((sz) => {
                             const selected = productForm.sizes.includes(sz);
                             return (
                               <motion.button
@@ -1348,7 +1366,7 @@ export function SellerDashboard({
                                 type="button"
                                 whileTap={{ scale: 0.94 }}
                                 onClick={() => toggleFormSize(sz)}
-                                className={`min-w-[48px] min-h-[44px] px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                                className={`min-w-[52px] min-h-[44px] px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
                                   selected
                                     ? 'bg-[#171514] text-white border-[#171514]'
                                     : 'bg-white text-[#4A453F] border-[#DCD5CA] hover:border-[#171514]'
@@ -1361,64 +1379,66 @@ export function SellerDashboard({
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
-                          {VALID_SIZES.filter((sz) => productForm.sizes.includes(sz)).map((sz) => {
-                            const qty = productForm.sizeStock[sz] ?? 0;
-                            return (
-                              <div
-                                key={`qty-${sz}`}
-                                className="bg-white border border-[#DCD5CA] p-3 flex items-center justify-between gap-3"
-                              >
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-[#171514]">Size {sz}</p>
-                                  <p
-                                    className={`text-[11px] tabular-nums ${
-                                      qty === 0 ? 'text-[#DC2626]' : 'text-[#6A625A]'
-                                    }`}
-                                  >
-                                    {qty === 0 ? 'Out of stock' : `${qty} available`}
-                                  </p>
+                          {formVariantOptions
+                            .filter((sz) => productForm.sizes.includes(sz))
+                            .map((sz) => {
+                              const qty = productForm.sizeStock[sz] ?? 0;
+                              return (
+                                <div
+                                  key={`qty-${sz}`}
+                                  className="bg-white border border-[#DCD5CA] p-3 flex items-center justify-between gap-3"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-[#171514]">{sz}</p>
+                                    <p
+                                      className={`text-[11px] tabular-nums ${
+                                        qty === 0 ? 'text-[#DC2626]' : 'text-[#6A625A]'
+                                      }`}
+                                    >
+                                      {qty === 0 ? 'Out of stock' : `${qty} available`}
+                                    </p>
+                                  </div>
+                                  <div className="inline-flex items-center border border-[#DCD5CA] shrink-0">
+                                    <button
+                                      type="button"
+                                      aria-label={`Decrease stock for ${sz}`}
+                                      onClick={() => updateFormSizeStock(sz, qty - 1)}
+                                      disabled={qty <= 0}
+                                      className="min-w-[36px] min-h-[38px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] disabled:opacity-35 cursor-pointer"
+                                    >
+                                      <Minus className="w-3.5 h-3.5" />
+                                    </button>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={100000}
+                                      aria-label={`Quantity available for ${sz}`}
+                                      value={qty}
+                                      onChange={(e) =>
+                                        updateFormSizeStock(sz, Number(e.target.value))
+                                      }
+                                      className="w-16 min-h-[38px] text-center text-xs font-mono tabular-nums text-[#171514] focus:outline-none"
+                                    />
+                                    <button
+                                      type="button"
+                                      aria-label={`Increase stock for ${sz}`}
+                                      onClick={() => updateFormSizeStock(sz, qty + 1)}
+                                      className="min-w-[36px] min-h-[38px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] cursor-pointer"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
                                 </div>
-                                <div className="inline-flex items-center border border-[#DCD5CA] shrink-0">
-                                  <button
-                                    type="button"
-                                    aria-label={`Decrease stock for size ${sz}`}
-                                    onClick={() => updateFormSizeStock(sz, qty - 1)}
-                                    disabled={qty <= 0}
-                                    className="min-w-[36px] min-h-[38px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] disabled:opacity-35 cursor-pointer"
-                                  >
-                                    <Minus className="w-3.5 h-3.5" />
-                                  </button>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    max={100000}
-                                    aria-label={`Quantity available for size ${sz}`}
-                                    value={qty}
-                                    onChange={(e) =>
-                                      updateFormSizeStock(sz, Number(e.target.value))
-                                    }
-                                    className="w-16 min-h-[38px] text-center text-xs font-mono tabular-nums text-[#171514] focus:outline-none"
-                                  />
-                                  <button
-                                    type="button"
-                                    aria-label={`Increase stock for size ${sz}`}
-                                    onClick={() => updateFormSizeStock(sz, qty + 1)}
-                                    className="min-w-[36px] min-h-[38px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] cursor-pointer"
-                                  >
-                                    <Plus className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
+                              );
+                            })}
                         </div>
                       </div>
 
-                      {/* Attach Multiple Garment Photographs (Real device uploads only — up to 6 photos) */}
+                      {/* Attach Multiple Product Photographs (Real device uploads only — up to 6 photos) */}
                       <div className="space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <label className="block text-xs font-semibold text-[#171514]">
-                            Garment Photographs * (Front, Back, Fabric &amp; Detail Angles)
+                            Product Photographs * (Front, Back, Packaging &amp; Detail Angles)
                           </label>
                           <span className="text-xs font-mono tabular-nums text-[#6A625A]">
                             {productForm.imageUrls.length} / {SCHEMA_LIMITS.MAX_PRODUCT_IMAGES}{' '}
@@ -1471,10 +1491,10 @@ export function SellerDashboard({
                               accept="image/jpeg,image/png,image/webp"
                               onChange={(e) => void handleAttachImageFiles(e.target.files)}
                               className="sr-only"
-                              id="seller-garment-photo-input"
+                              id="seller-product-photo-input"
                             />
                             <label
-                              htmlFor="seller-garment-photo-input"
+                              htmlFor="seller-product-photo-input"
                               className={`gloss-btn min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium bg-[#171514] hover:bg-[#9E1B32] text-white cursor-pointer whitespace-nowrap ${
                                 uploadingImage ||
                                 productForm.imageUrls.length >= SCHEMA_LIMITS.MAX_PRODUCT_IMAGES
@@ -1506,7 +1526,7 @@ export function SellerDashboard({
                                 <div className="aspect-[3/4] overflow-hidden">
                                   <SmartImage
                                     src={imgRef}
-                                    alt={`${productForm.title || 'Garment'} photo ${idx + 1}`}
+                                    alt={`${productForm.title || 'Product'} photo ${idx + 1}`}
                                     className="w-full h-full object-cover"
                                   />
                                 </div>
@@ -1542,7 +1562,7 @@ export function SellerDashboard({
 
                       <div>
                         <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                          Description &amp; Craftsmanship Notes
+                          Product Description &amp; Specifications
                         </label>
                         <textarea
                           required
@@ -1553,7 +1573,7 @@ export function SellerDashboard({
                           onChange={(e) =>
                             setProductForm({ ...productForm, description: e.target.value })
                           }
-                          placeholder="Describe weave, silhouette, embroidery, and care instructions..."
+                          placeholder="Describe key features, build quality, usage, warranty, or freshness details..."
                           className="w-full px-3.5 py-2.5 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
                         />
                       </div>
@@ -1578,7 +1598,7 @@ export function SellerDashboard({
                               ? 'Saving to Firebase...'
                               : editingProductId
                                 ? 'Save Listing'
-                                : 'Publish Garment'}
+                                : 'Publish Product'}
                         </motion.button>
                       </div>
                     </motion.form>
@@ -1589,7 +1609,7 @@ export function SellerDashboard({
                 <div className="bg-white border border-[#E7E3DC]">
                   <div className="px-4 sm:px-6 py-4 border-b border-[#EFECE6] flex items-center justify-between gap-2">
                     <h3 className="text-base font-semibold text-[#171514]">
-                      Your Listed Garments ({sellerProducts.length})
+                      Your Listed Products ({sellerProducts.length})
                     </h3>
                     <button
                       type="button"
@@ -1602,8 +1622,8 @@ export function SellerDashboard({
 
                   {sellerProducts.length === 0 ? (
                     <div className="p-8 sm:p-10 text-center text-sm text-[#6A625A]">
-                      No products listed in your boutique yet. Tap &ldquo;Add Product&rdquo; above
-                      to attach a garment photo and publish live.
+                      No products listed in your D-Zone store yet. Tap &ldquo;Add Product&rdquo;
+                      above to attach product photos and publish live.
                     </div>
                   ) : (
                     <>
@@ -1694,8 +1714,8 @@ export function SellerDashboard({
                         <table className="w-full text-left border-collapse text-xs sm:text-sm">
                           <thead>
                             <tr className="border-b border-[#EFECE6] text-xs text-[#6A625A]">
-                              <th className="py-3 px-5 font-medium">Garment</th>
-                              <th className="py-3 px-4 font-medium">Size Stock Breakdown</th>
+                              <th className="py-3 px-5 font-medium">Product</th>
+                              <th className="py-3 px-4 font-medium">Option Stock Breakdown</th>
                               <th className="py-3 px-4 font-medium text-right">Price</th>
                               <th className="py-3 px-4 font-medium text-right">Total Stock</th>
                               <th className="py-3 px-4 font-medium text-right">Sold</th>
@@ -2165,7 +2185,7 @@ export function SellerDashboard({
                       Public Storefront Profile
                     </h3>
                     <p className="text-xs text-[#6A625A] mt-1">
-                      Displayed alongside your garments on the Divine Fashions marketplace.
+                      Displayed alongside your products on the D-Zone marketplace.
                     </p>
                   </div>
 
@@ -2186,7 +2206,7 @@ export function SellerDashboard({
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
-                        City / Atelier Location
+                        City / Warehouse Location
                       </label>
                       <input
                         type="text"

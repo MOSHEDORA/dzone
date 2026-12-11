@@ -42,11 +42,21 @@ service cloud.firestore {
     }
 
     function isValidSize(s) {
-      return s in ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'];
+      return s in [
+        'XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size',
+        'Standard', '250g', '500g', '1 kg', '5 kg', '500 ml', '1 L',
+        'Pack of 2', 'Pack of 4', '64 GB', '128 GB', '256 GB', '512 GB'
+      ];
     }
 
     function isValidCategory(c) {
-      return c in ['Women Ethnic', 'Women Western', 'Men Ethnic', 'Men Western', 'Streetwear'];
+      return c in [
+        'Apparel & Fashion', 'Electronics & Audio', 'Groceries & Essentials',
+        'Mobiles & Tablets', 'TVs & Appliances', 'Home & Kitchen',
+        'Beauty & Personal Care', 'Furniture & Decor', 'Sports & Mobility',
+        'Toys & Baby Care', 'Health & Wellness', 'Books, Stationery & Auto',
+        'Women Ethnic', 'Women Western', 'Men Ethnic', 'Men Western', 'Streetwear'
+      ];
     }
 
     // ==================== VALIDATION BLUEPRINTS ====================
@@ -130,6 +140,11 @@ service cloud.firestore {
         && data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 80
         && data.tagline is string && data.tagline.size() <= 160
         && data.categoryFocus in [
+          'Multi-Category Superstore',
+          'Apparel & Fashion', 'Electronics & Audio', 'Groceries & Essentials',
+          'Mobiles & Tablets', 'TVs & Appliances', 'Home & Kitchen',
+          'Beauty & Personal Care', 'Furniture & Decor', 'Sports & Mobility',
+          'Toys & Baby Care', 'Health & Wellness', 'Books, Stationery & Auto',
           'Ethnic Couture', 'Western & Contemporary', 'Menswear Tailoring',
           'Streetwear & Denim', 'All Apparel'
         ]
@@ -160,21 +175,54 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidStockEntry(m, k) {
+      return !(k in m) || (m[k] is int && m[k] >= 0 && m[k] <= 100000);
+    }
+
+    function stockVal(m, k) {
+      return k in m ? m[k] : 0;
+    }
+
     function isValidSizeStock(m) {
       return m is map
-        && m.keys().hasAll(['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'])
-        && m.keys().hasOnly(['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'])
-        && m['XS'] is int && m['XS'] >= 0 && m['XS'] <= 100000
-        && m['S'] is int && m['S'] >= 0 && m['S'] <= 100000
-        && m['M'] is int && m['M'] >= 0 && m['M'] <= 100000
-        && m['L'] is int && m['L'] >= 0 && m['L'] <= 100000
-        && m['XL'] is int && m['XL'] >= 0 && m['XL'] <= 100000
-        && m['XXL'] is int && m['XXL'] >= 0 && m['XXL'] <= 100000
-        && m['Free Size'] is int && m['Free Size'] >= 0 && m['Free Size'] <= 100000;
+        && m.size() >= 1
+        && m.size() <= 20
+        && m.keys().hasOnly([
+          'XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size',
+          'Standard', '250g', '500g', '1 kg', '5 kg', '500 ml', '1 L',
+          'Pack of 2', 'Pack of 4', '64 GB', '128 GB', '256 GB', '512 GB'
+        ])
+        && isValidStockEntry(m, 'XS')
+        && isValidStockEntry(m, 'S')
+        && isValidStockEntry(m, 'M')
+        && isValidStockEntry(m, 'L')
+        && isValidStockEntry(m, 'XL')
+        && isValidStockEntry(m, 'XXL')
+        && isValidStockEntry(m, 'Free Size')
+        && isValidStockEntry(m, 'Standard')
+        && isValidStockEntry(m, '250g')
+        && isValidStockEntry(m, '500g')
+        && isValidStockEntry(m, '1 kg')
+        && isValidStockEntry(m, '5 kg')
+        && isValidStockEntry(m, '500 ml')
+        && isValidStockEntry(m, '1 L')
+        && isValidStockEntry(m, 'Pack of 2')
+        && isValidStockEntry(m, 'Pack of 4')
+        && isValidStockEntry(m, '64 GB')
+        && isValidStockEntry(m, '128 GB')
+        && isValidStockEntry(m, '256 GB')
+        && isValidStockEntry(m, '512 GB');
     }
 
     function sumSizeStock(m) {
-      return m['XS'] + m['S'] + m['M'] + m['L'] + m['XL'] + m['XXL'] + m['Free Size'];
+      return stockVal(m, 'XS') + stockVal(m, 'S') + stockVal(m, 'M')
+        + stockVal(m, 'L') + stockVal(m, 'XL') + stockVal(m, 'XXL')
+        + stockVal(m, 'Free Size') + stockVal(m, 'Standard')
+        + stockVal(m, '250g') + stockVal(m, '500g') + stockVal(m, '1 kg')
+        + stockVal(m, '5 kg') + stockVal(m, '500 ml') + stockVal(m, '1 L')
+        + stockVal(m, 'Pack of 2') + stockVal(m, 'Pack of 4')
+        + stockVal(m, '64 GB') + stockVal(m, '128 GB') + stockVal(m, '256 GB')
+        + stockVal(m, '512 GB');
     }
 
     function isValidImageUrls(urls, coverUrl) {
@@ -214,11 +262,15 @@ service cloud.firestore {
         && data.description is string && data.description.size() >= 10 && data.description.size() <= 1000
         && data.price is number && data.price > 0 && data.price <= 1000000
         && data.mrp is number && data.mrp >= data.price && data.mrp <= 1000000
-        && data.stock is int && data.stock >= 0 && data.stock <= 700000
+        && data.stock is int && data.stock >= 0 && data.stock <= 2000000
         && (!('sizeStock' in data) || (isValidSizeStock(data.sizeStock) && data.stock == sumSizeStock(data.sizeStock)))
-        && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 7
+        && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 10
         && data.sizes[0] is string
-        && data.sizes.hasOnly(['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'])
+        && data.sizes.hasOnly([
+          'XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size',
+          'Standard', '250g', '500g', '1 kg', '5 kg', '500 ml', '1 L',
+          'Pack of 2', 'Pack of 4', '64 GB', '128 GB', '256 GB', '512 GB'
+        ])
         && data.color is string && data.color.size() >= 1 && data.color.size() <= 40
         && data.fabric is string && data.fabric.size() >= 2 && data.fabric.size() <= 60
         && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500
@@ -246,7 +298,7 @@ service cloud.firestore {
           'paymentMethod', 'status', 'trackingCode', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.orderId)
-        && data.orderNumber is string && data.orderNumber.size() >= 5 && data.orderNumber.size() <= 24 && data.orderNumber.matches('^DF-[0-9A-Z]+$')
+        && data.orderNumber is string && data.orderNumber.size() >= 5 && data.orderNumber.size() <= 24 && data.orderNumber.matches('^(DZ|DF)-[0-9A-Z]+$')
         && isValidId(data.buyerId)
         && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80
         && data.buyerPhone is string && data.buyerPhone.size() >= 6 && data.buyerPhone.size() <= 24

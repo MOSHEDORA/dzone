@@ -660,7 +660,7 @@ export function AdminDashboard({
   };
 
   const handleExportPnLCsv = () => {
-    downloadCsv('divine-fashions-admin-pnl.csv', [
+    downloadCsv('d-zone-admin-pnl.csv', [
       { Metric: 'Gross Merchandise Value (GMV)', Amount_INR: analytics.totalGMV },
       { Metric: 'Platform Commission Earned (8%)', Amount_INR: analytics.commissionEarned },
       { Metric: 'Other Recorded Income', Amount_INR: analytics.ledgerIncome },
@@ -706,12 +706,12 @@ export function AdminDashboard({
         LinkedLosses_INR: 0,
       })),
     ];
-    downloadCsv('divine-fashions-user-buyer-earnings.csv', rows);
+    downloadCsv('d-zone-user-buyer-earnings.csv', rows);
   };
 
   const handleExportLedgerCsv = () => {
     downloadCsv(
-      'divine-fashions-finance-ledger.csv',
+      'd-zone-finance-ledger.csv',
       financeLedger.map((e) => ({
         Date: e.entryDate,
         Type: FINANCE_TYPE_LABELS[e.type],
@@ -726,7 +726,7 @@ export function AdminDashboard({
 
   const handleExportEmployeesCsv = () => {
     downloadCsv(
-      'divine-fashions-employees-payroll.csv',
+      'd-zone-employees-payroll.csv',
       employees.map((e) => ({
         FullName: e.fullName,
         Email: e.email,
@@ -851,7 +851,7 @@ export function AdminDashboard({
           <div className="bg-white border border-[#E7E3DC] px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
             <div>
               <p className="text-xs text-[#6A625A]">
-                Divine Fashions Admin · Live Firestore Accounting
+                D-Zone Admin · Live Firestore Accounting
               </p>
               <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#171514]">
                 {activeTabLabel}
@@ -1032,10 +1032,10 @@ export function AdminDashboard({
                       Platform Footprint
                     </p>
                     <p className="text-xl font-semibold font-mono tabular-nums text-[#171514]">
-                      {allUsers.length} Users · {allSellers.length} Boutiques
+                      {allUsers.length} Users · {allSellers.length} Stores
                     </p>
                     <p className="text-xs text-[#6A625A] mt-1.5 tabular-nums">
-                      {allProducts.length} listed garments · {analytics.totalUnitsSold} units sold
+                      {allProducts.length} listed products · {analytics.totalUnitsSold} units sold
                     </p>
                   </div>
                 </div>
@@ -1086,7 +1086,7 @@ export function AdminDashboard({
                   <div className="bg-white border border-[#E7E3DC] p-5">
                     <div className="mb-4">
                       <h3 className="text-base font-semibold text-[#171514]">
-                        Commission Earned by Seller Boutique
+                        Commission Earned by Seller Store
                       </h3>
                       <p className="text-xs text-[#6A625A]">
                         Top stores ranked by real platform commission generated
@@ -1265,7 +1265,7 @@ export function AdminDashboard({
                   <div className="px-5 py-4 border-b border-[#EFECE6] flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-lg font-semibold text-[#171514]">
-                        Earnings by Seller / Boutique
+                        Earnings by Seller Store
                       </h3>
                       <p className="text-xs text-[#6A625A]">
                         Gross sales, platform commission earned, seller net payable, and payout status
@@ -1286,7 +1286,7 @@ export function AdminDashboard({
                         <table className="w-full text-left text-sm">
                           <thead className="bg-[#FAF9F7] border-b border-[#EFECE6] text-xs text-[#6A625A]">
                             <tr>
-                              <th className="py-3 px-4 font-medium">Seller Boutique</th>
+                              <th className="py-3 px-4 font-medium">Seller Store</th>
                               <th className="py-3 px-4 font-medium text-right">Orders / Units</th>
                               <th className="py-3 px-4 font-medium text-right">Gross Sales</th>
                               <th className="py-3 px-4 font-medium text-right">Your Commission</th>
@@ -1304,7 +1304,7 @@ export function AdminDashboard({
                                   </p>
                                 </td>
                                 <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs">
-                                  {s.activeOrders} ord · {s.unitsSold} pcs
+                                  {s.activeOrders} ord · {s.unitsSold} units
                                   {s.cancelledOrders > 0 && (
                                     <span className="block text-[#DC2626]">
                                       {s.cancelledOrders} cancelled
@@ -1801,7 +1801,7 @@ export function AdminDashboard({
                       type="search"
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
-                      placeholder="Search user name, email, city, or boutique..."
+                      placeholder="Search user name, email, city, or store..."
                       className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-sm bg-[#FAF9F7] border border-[#DCD5CA] focus:border-[#171514] focus:bg-white focus:outline-none"
                     />
                   </div>

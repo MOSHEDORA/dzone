@@ -109,7 +109,11 @@
         },
         "size": {
           "type": "string",
-          "enum": ["XS", "S", "M", "L", "XL", "XXL", "Free Size"]
+          "enum": [
+            "XS", "S", "M", "L", "XL", "XXL", "Free Size",
+            "Standard", "250g", "500g", "1 kg", "5 kg", "500 ml", "1 L",
+            "Pack of 2", "Pack of 4", "64 GB", "128 GB", "256 GB", "512 GB"
+          ]
         },
         "color": {
           "type": "string",
@@ -180,7 +184,25 @@
         },
         "category": {
           "type": "string",
-          "enum": ["Women Ethnic", "Women Western", "Men Ethnic", "Men Western", "Streetwear"]
+          "enum": [
+            "Apparel & Fashion",
+            "Electronics & Audio",
+            "Groceries & Essentials",
+            "Mobiles & Tablets",
+            "TVs & Appliances",
+            "Home & Kitchen",
+            "Beauty & Personal Care",
+            "Furniture & Decor",
+            "Sports & Mobility",
+            "Toys & Baby Care",
+            "Health & Wellness",
+            "Books, Stationery & Auto",
+            "Women Ethnic",
+            "Women Western",
+            "Men Ethnic",
+            "Men Western",
+            "Streetwear"
+          ]
         },
         "price": {
           "type": "number"
@@ -233,6 +255,19 @@
         "categoryFocus": {
           "type": "string",
           "enum": [
+            "Multi-Category Superstore",
+            "Apparel & Fashion",
+            "Electronics & Audio",
+            "Groceries & Essentials",
+            "Mobiles & Tablets",
+            "TVs & Appliances",
+            "Home & Kitchen",
+            "Beauty & Personal Care",
+            "Furniture & Decor",
+            "Sports & Mobility",
+            "Toys & Baby Care",
+            "Health & Wellness",
+            "Books, Stationery & Auto",
             "Ethnic Couture",
             "Western & Contemporary",
             "Menswear Tailoring",
@@ -364,7 +399,25 @@
         },
         "category": {
           "type": "string",
-          "enum": ["Women Ethnic", "Women Western", "Men Ethnic", "Men Western", "Streetwear"]
+          "enum": [
+            "Apparel & Fashion",
+            "Electronics & Audio",
+            "Groceries & Essentials",
+            "Mobiles & Tablets",
+            "TVs & Appliances",
+            "Home & Kitchen",
+            "Beauty & Personal Care",
+            "Furniture & Decor",
+            "Sports & Mobility",
+            "Toys & Baby Care",
+            "Health & Wellness",
+            "Books, Stationery & Auto",
+            "Women Ethnic",
+            "Women Western",
+            "Men Ethnic",
+            "Men Western",
+            "Streetwear"
+          ]
         },
         "subCategory": {
           "type": "string",
@@ -471,7 +524,7 @@
           "type": "string",
           "minLength": 5,
           "maxLength": 24,
-          "pattern": "^DF-[0-9A-Z]+$"
+          "pattern": "^(DZ|DF)-[0-9A-Z]+$"
         },
         "buyerId": {
           "type": "string",
@@ -533,7 +586,11 @@
         },
         "size": {
           "type": "string",
-          "enum": ["XS", "S", "M", "L", "XL", "XXL", "Free Size"]
+          "enum": [
+            "XS", "S", "M", "L", "XL", "XXL", "Free Size",
+            "Standard", "250g", "500g", "1 kg", "5 kg", "500 ml", "1 L",
+            "Pack of 2", "Pack of 4", "64 GB", "128 GB", "256 GB", "512 GB"
+          ]
         },
         "quantity": {
           "type": "integer"

@@ -81,7 +81,7 @@ function readFileAsImage(file: File): Promise<HTMLImageElement> {
 
 export async function compressAttachedImage(file: File): Promise<CompressedImageResult> {
   if (!ALLOWED_MIME_TYPES.has(file.type)) {
-    throw new Error('Please attach a JPG, PNG, or WebP garment photograph.');
+    throw new Error('Please attach a JPG, PNG, or WebP product photograph.');
   }
   if (file.size > 15 * 1024 * 1024) {
     throw new Error('Image file is too large. Please choose an image under 15 MB.');
@@ -140,13 +140,13 @@ export async function uploadAttachedProductImage(
   const compressed = await compressAttachedImage(file);
   const imageId = generateSafeId('img');
   const path = `productImages/${imageId}`;
-  const cleanName = (file.name || 'garment.jpg').trim().slice(0, 120);
+  const cleanName = (file.name || 'product.jpg').trim().slice(0, 120);
 
   try {
     await setDoc(doc(db, 'productImages', imageId), {
       imageId,
       sellerId,
-      fileName: cleanName || 'garment.jpg',
+      fileName: cleanName || 'product.jpg',
       mimeType: compressed.mimeType,
       dataUrl: compressed.dataUrl,
       sizeBytes: compressed.sizeBytes,

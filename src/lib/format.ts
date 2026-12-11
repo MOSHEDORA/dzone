@@ -41,7 +41,7 @@ export function generateSafeId(prefix: string): string {
 export function generateOrderNumber(): string {
   const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
   const tail = String(Date.now()).slice(-4);
-  return `DF-${tail}${rand}`;
+  return `DZ-${tail}${rand}`;
 }
 
 export function generatePayoutRef(): string {

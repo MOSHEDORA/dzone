@@ -10,16 +10,54 @@ export function isAdminEmail(email?: string | null): boolean {
   return ADMIN_EMAILS.has(email.trim().toLowerCase());
 }
 
-export type GarmentSize = 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | 'Free Size';
+export type GarmentSize =
+  | 'XS'
+  | 'S'
+  | 'M'
+  | 'L'
+  | 'XL'
+  | 'XXL'
+  | 'Free Size'
+  | 'Standard'
+  | '250g'
+  | '500g'
+  | '1 kg'
+  | '5 kg'
+  | '500 ml'
+  | '1 L'
+  | 'Pack of 2'
+  | 'Pack of 4'
+  | '64 GB'
+  | '128 GB'
+  | '256 GB'
+  | '512 GB';
 
 export type ProductCategory =
+  | 'Groceries & Essentials'
+  | 'Mobiles & Tablets'
+  | 'Apparel & Fashion'
+  | 'Electronics & Audio'
+  | 'TVs & Appliances'
+  | 'Home & Kitchen'
+  | 'Beauty & Personal Care'
+  | 'Furniture & Decor'
+  | 'Sports & Mobility'
+  | 'Toys & Baby Care'
+  | 'Health & Wellness'
+  | 'Books, Stationery & Auto';
+
+export type LegacyProductCategory =
   | 'Women Ethnic'
   | 'Women Western'
   | 'Men Ethnic'
   | 'Men Western'
   | 'Streetwear';
 
+export type StoredProductCategory = ProductCategory | LegacyProductCategory;
+
 export type SellerCategoryFocus =
+  | 'Multi-Category Superstore'
+  | ProductCategory
   | 'Ethnic Couture'
   | 'Western & Contemporary'
   | 'Menswear Tailoring'
@@ -48,30 +86,284 @@ export const VALID_SIZES: readonly GarmentSize[] = [
   'XL',
   'XXL',
   'Free Size',
+  'Standard',
+  '250g',
+  '500g',
+  '1 kg',
+  '5 kg',
+  '500 ml',
+  '1 L',
+  'Pack of 2',
+  'Pack of 4',
+  '64 GB',
+  '128 GB',
+  '256 GB',
+  '512 GB',
 ];
 
 export const VALID_CATEGORIES: readonly ProductCategory[] = [
-  'Women Ethnic',
-  'Women Western',
-  'Men Ethnic',
-  'Men Western',
-  'Streetwear',
+  'Groceries & Essentials',
+  'Mobiles & Tablets',
+  'Apparel & Fashion',
+  'Electronics & Audio',
+  'TVs & Appliances',
+  'Home & Kitchen',
+  'Beauty & Personal Care',
+  'Furniture & Decor',
+  'Sports & Mobility',
+  'Toys & Baby Care',
+  'Health & Wellness',
+  'Books, Stationery & Auto',
 ];
 
 export const VALID_CATEGORY_FOCUSES: readonly SellerCategoryFocus[] = [
-  'Ethnic Couture',
-  'Western & Contemporary',
-  'Menswear Tailoring',
-  'Streetwear & Denim',
-  'All Apparel',
+  'Multi-Category Superstore',
+  'Groceries & Essentials',
+  'Mobiles & Tablets',
+  'Apparel & Fashion',
+  'Electronics & Audio',
+  'TVs & Appliances',
+  'Home & Kitchen',
+  'Beauty & Personal Care',
+  'Furniture & Decor',
+  'Sports & Mobility',
+  'Toys & Baby Care',
+  'Health & Wellness',
+  'Books, Stationery & Auto',
 ];
+
+export interface CategoryTileMeta {
+  id: ProductCategory;
+  shortTitle: string;
+  subtitle: string;
+  deliveryNote: string;
+  variantLabel: string;
+  specLabel: string;
+  specPlaceholder: string;
+  colorLabel: string;
+  colorPlaceholder: string;
+  subCategoryPlaceholder: string;
+  variants: readonly GarmentSize[];
+  orbGradient: string;
+  bubbleTint: string;
+  accentHex: string;
+}
+
+export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
+  {
+    id: 'Groceries & Essentials',
+    shortTitle: 'Groceries & Kirana',
+    subtitle: 'Staples, Dairy & Fresh Mart',
+    deliveryNote: '10-Min Instant Mart',
+    variantLabel: 'Pack / Weight',
+    specLabel: 'Shelf Life / Origin',
+    specPlaceholder: '6 Months, Cold-Pressed, Farm Fresh...',
+    colorLabel: 'Flavour / Type',
+    colorPlaceholder: 'Classic, Whole Grain, Organic...',
+    subCategoryPlaceholder: 'Atta & Rice, Oil, Dairy, Snacks...',
+    variants: ['250g', '500g', '1 kg', '5 kg', '500 ml', '1 L', 'Pack of 2', 'Pack of 4'],
+    orbGradient: 'from-[#059669] to-[#34D399]',
+    bubbleTint: 'rgba(16, 185, 129, 0.16)',
+    accentHex: '#047857',
+  },
+  {
+    id: 'Mobiles & Tablets',
+    shortTitle: 'Mobiles & Tablets',
+    subtitle: '5G Phones, iPads & Cases',
+    deliveryNote: 'Exchange & Warranty',
+    variantLabel: 'Storage / RAM',
+    specLabel: 'Processor / Warranty',
+    specPlaceholder: '1 Yr Brand Warranty, 5G, AMOLED...',
+    colorLabel: 'Colour / Finish',
+    colorPlaceholder: 'Titanium Black, Glacier Blue...',
+    subCategoryPlaceholder: '5G Smartphone, Tablet, Power Bank...',
+    variants: ['64 GB', '128 GB', '256 GB', '512 GB', 'Standard'],
+    orbGradient: 'from-[#2563EB] to-[#60A5FA]',
+    bubbleTint: 'rgba(37, 99, 235, 0.15)',
+    accentHex: '#1D4ED8',
+  },
+  {
+    id: 'Apparel & Fashion',
+    shortTitle: 'Apparel & Fashion',
+    subtitle: 'Ethnic, Western & Footwear',
+    deliveryNote: 'Express Delivery',
+    variantLabel: 'Size',
+    specLabel: 'Fabric / Material',
+    specPlaceholder: 'Pure Silk, Cotton, Linen, Denim...',
+    colorLabel: 'Colour',
+    colorPlaceholder: 'Ivory, Crimson, Indigo...',
+    subCategoryPlaceholder: 'Kurta, Saree, Dress, Blazer, Shoes...',
+    variants: ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'],
+    orbGradient: 'from-[#9E1B32] to-[#E11D48]',
+    bubbleTint: 'rgba(158, 27, 50, 0.14)',
+    accentHex: '#9E1B32',
+  },
+  {
+    id: 'Electronics & Audio',
+    shortTitle: 'Electronics & Audio',
+    subtitle: 'Laptops, Audio & Cameras',
+    deliveryNote: 'Brand Warranty',
+    variantLabel: 'Edition / Storage',
+    specLabel: 'Key Specs & Warranty',
+    specPlaceholder: '1 Yr Warranty, USB-C, 40h Battery...',
+    colorLabel: 'Finish / Colour',
+    colorPlaceholder: 'Matte Black, Silver, Graphite...',
+    subCategoryPlaceholder: 'Laptop, Earbuds, Smartwatch, Speaker...',
+    variants: ['Standard', '128 GB', '256 GB', '512 GB', 'Pack of 2'],
+    orbGradient: 'from-[#4F46E5] to-[#818CF8]',
+    bubbleTint: 'rgba(79, 70, 229, 0.15)',
+    accentHex: '#4338CA',
+  },
+  {
+    id: 'TVs & Appliances',
+    shortTitle: 'TVs & Appliances',
+    subtitle: 'Smart TVs, ACs & Fridges',
+    deliveryNote: 'Free Installation',
+    variantLabel: 'Model / Capacity',
+    specLabel: 'Energy Rating & Warranty',
+    specPlaceholder: '5 Star Inverter, 4K QLED, 2 Yr Warranty...',
+    colorLabel: 'Finish',
+    colorPlaceholder: 'Brushed Steel, Obsidian, Pearl White...',
+    subCategoryPlaceholder: '4K Smart TV, Split AC, Washing Machine...',
+    variants: ['Standard', 'S', 'M', 'L', 'XL'],
+    orbGradient: 'from-[#0891B2] to-[#38BDF8]',
+    bubbleTint: 'rgba(8, 145, 178, 0.15)',
+    accentHex: '#0E7490',
+  },
+  {
+    id: 'Home & Kitchen',
+    shortTitle: 'Home & Kitchen',
+    subtitle: 'Cookware, Appliances & Lighting',
+    deliveryNote: 'Same-Day Dispatch',
+    variantLabel: 'Option / Pack',
+    specLabel: 'Material / Capacity',
+    specPlaceholder: 'Tri-Ply Steel, 1.5L, Borosilicate...',
+    colorLabel: 'Colour / Finish',
+    colorPlaceholder: 'Brushed Steel, Warm Copper, Ivory...',
+    subCategoryPlaceholder: 'Air Fryer, Cookware, Mixer, Bedsheet...',
+    variants: ['Standard', 'S', 'M', 'L', 'Pack of 2', 'Pack of 4'],
+    orbGradient: 'from-[#D97706] to-[#FBBF24]',
+    bubbleTint: 'rgba(217, 119, 6, 0.15)',
+    accentHex: '#B45309',
+  },
+  {
+    id: 'Beauty & Personal Care',
+    shortTitle: 'Beauty & Care',
+    subtitle: 'Skincare, Grooming & Perfumes',
+    deliveryNote: '100% Authentic',
+    variantLabel: 'Pack / Volume',
+    specLabel: 'Key Ingredients / Skin Type',
+    specPlaceholder: 'Paraben-Free, SPF 50, Dermat-Tested...',
+    colorLabel: 'Shade / Fragrance',
+    colorPlaceholder: 'Unscented, Rose, Oud, Natural...',
+    subCategoryPlaceholder: 'Serum, Sunscreen, Trimmer, Perfume...',
+    variants: ['Standard', '250g', '500 ml', 'Pack of 2', 'Pack of 4'],
+    orbGradient: 'from-[#BE185D] to-[#F472B6]',
+    bubbleTint: 'rgba(190, 24, 93, 0.14)',
+    accentHex: '#BE185D',
+  },
+  {
+    id: 'Furniture & Decor',
+    shortTitle: 'Furniture & Decor',
+    subtitle: 'Sofas, Desks & Mattresses',
+    deliveryNote: 'Scheduled Delivery',
+    variantLabel: 'Size / Edition',
+    specLabel: 'Wood / Build Material',
+    specPlaceholder: 'Solid Sheesham, Memory Foam, Engineered Wood...',
+    colorLabel: 'Wood / Finish',
+    colorPlaceholder: 'Walnut, Natural Teak, Warm Grey...',
+    subCategoryPlaceholder: 'Office Chair, Study Table, Sofa, Mattress...',
+    variants: ['Standard', 'S', 'M', 'L', 'XL'],
+    orbGradient: 'from-[#92400E] to-[#D97706]',
+    bubbleTint: 'rgba(146, 64, 14, 0.14)',
+    accentHex: '#92400E',
+  },
+  {
+    id: 'Sports & Mobility',
+    shortTitle: 'Sports & Fitness',
+    subtitle: 'Gym Gear, Activewear & Cycles',
+    deliveryNote: 'Verified Sellers',
+    variantLabel: 'Size / Option',
+    specLabel: 'Build / Grade',
+    specPlaceholder: 'Anti-Slip TPE, Alloy Frame, Pro Grade...',
+    colorLabel: 'Colour',
+    colorPlaceholder: 'Charcoal, Crimson, Neon Volt...',
+    subCategoryPlaceholder: 'Dumbbells, Yoga Mat, Cricket Bat, Cycle...',
+    variants: ['Standard', 'S', 'M', 'L', 'XL', 'Pack of 2'],
+    orbGradient: 'from-[#15803D] to-[#4ADE80]',
+    bubbleTint: 'rgba(21, 128, 61, 0.15)',
+    accentHex: '#15803D',
+  },
+  {
+    id: 'Toys & Baby Care',
+    shortTitle: 'Toys, Kids & Baby',
+    subtitle: 'Baby Care, Toys & School Gear',
+    deliveryNote: 'Parent Trusted',
+    variantLabel: 'Size / Pack',
+    specLabel: 'Age Group / Safety Spec',
+    specPlaceholder: 'BPA-Free, 3+ Years, Soft Cotton...',
+    colorLabel: 'Colour / Theme',
+    colorPlaceholder: 'Pastel Blue, Multi-Colour, Peach...',
+    subCategoryPlaceholder: 'Diapers, Building Blocks, Stroller, Bag...',
+    variants: ['Standard', 'S', 'M', 'L', 'XL', 'Pack of 2', 'Pack of 4'],
+    orbGradient: 'from-[#0284C7] to-[#38BDF8]',
+    bubbleTint: 'rgba(2, 132, 199, 0.15)',
+    accentHex: '#0369A1',
+  },
+  {
+    id: 'Health & Wellness',
+    shortTitle: 'Health & Pharmacy',
+    subtitle: 'Nutrition, Devices & Wellness',
+    deliveryNote: 'Certified Stock',
+    variantLabel: 'Pack / Weight',
+    specLabel: 'Composition / Certification',
+    specPlaceholder: 'FSSAI Certified, Sugar-Free, Clinically Tested...',
+    colorLabel: 'Flavour / Variant',
+    colorPlaceholder: 'Unflavoured, Chocolate, Herbal...',
+    subCategoryPlaceholder: 'Whey Protein, Vitamins, BP Monitor, First Aid...',
+    variants: ['250g', '500g', '1 kg', '500 ml', 'Pack of 2', 'Standard'],
+    orbGradient: 'from-[#0F766E] to-[#2DD4BF]',
+    bubbleTint: 'rgba(15, 118, 110, 0.15)',
+    accentHex: '#0F766E',
+  },
+  {
+    id: 'Books, Stationery & Auto',
+    shortTitle: 'Books, Office & Auto',
+    subtitle: 'Books, Office & Car Care',
+    deliveryNote: 'All-India Dispatch',
+    variantLabel: 'Edition / Pack',
+    specLabel: 'Format / Compatibility',
+    specPlaceholder: 'Hardcover, Universal Fit, Archival Ink...',
+    colorLabel: 'Edition / Finish',
+    colorPlaceholder: 'Paperback, Matte Black, Classic...',
+    subCategoryPlaceholder: 'Bestseller Books, Notebook, Car Vacuum, Helmet...',
+    variants: ['Standard', 'Pack of 2', 'Pack of 4', '500 ml', '1 L'],
+    orbGradient: 'from-[#7C3AED] to-[#A78BFA]',
+    bubbleTint: 'rgba(124, 58, 237, 0.15)',
+    accentHex: '#6D28D9',
+  },
+];
+
+export function normalizeCategory(category?: string | null): ProductCategory {
+  if (!category) return 'Apparel & Fashion';
+  if ((VALID_CATEGORIES as readonly string[]).includes(category)) {
+    return category as ProductCategory;
+  }
+  // Map legacy garment categories cleanly into Apparel & Fashion
+  return 'Apparel & Fashion';
+}
+
+export function getCategoryMeta(category?: string | null): CategoryTileMeta {
+  const normalized = normalizeCategory(category);
+  return CATEGORY_TILES.find((c) => c.id === normalized) || CATEGORY_TILES[0];
+}
 
 export const PLATFORM_FEE_RATE = 0.08;
 
 // Verbatim schema boundaries synced with firebase-blueprint.json & firestore.rules
 export const SCHEMA_LIMITS = {
   ID_PATTERN: /^[a-zA-Z0-9_-]+$/,
-  ORDER_NUMBER_PATTERN: /^DF-[0-9A-Z]+$/,
+  ORDER_NUMBER_PATTERN: /^(DZ|DF)-[0-9A-Z]+$/,
   PAYOUT_REF_PATTERN: /^PAY-[0-9A-Z]+$/,
   ACCOUNT_LAST4_PATTERN: /^[0-9]{4}$/,
   IFSC_PATTERN: /^[A-Z0-9]+$/,
@@ -98,31 +390,23 @@ export const SCHEMA_LIMITS = {
   MAX_PRODUCT_IMAGES: 6,
 } as const;
 
-export type SizeStockMap = Record<GarmentSize, number>;
+export type SizeStockMap = Partial<Record<GarmentSize, number>>;
 
 export function createEmptySizeStock(): SizeStockMap {
-  return {
-    XS: 0,
-    S: 0,
-    M: 0,
-    L: 0,
-    XL: 0,
-    XXL: 0,
-    'Free Size': 0,
-  };
+  return {};
 }
 
-export function getProductSizeStock(product: Product): SizeStockMap {
-  const base = createEmptySizeStock();
+export function getProductSizeStock(product: Product): Record<string, number> {
+  const base: Record<string, number> = {};
   if (product.sizeStock && typeof product.sizeStock === 'object') {
-    for (const sz of VALID_SIZES) {
-      const val = Number(product.sizeStock[sz]);
-      base[sz] = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+    for (const [k, raw] of Object.entries(product.sizeStock)) {
+      const val = Number(raw);
+      base[k] = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
     }
     return base;
   }
   // Graceful fallback if an older doc lacks sizeStock
-  const sizes = product.sizes?.length ? product.sizes : (['M'] as GarmentSize[]);
+  const sizes = product.sizes?.length ? product.sizes : (['Standard'] as GarmentSize[]);
   const perSize = Math.floor((product.stock || 0) / sizes.length);
   let remainder = (product.stock || 0) - perSize * sizes.length;
   for (const sz of sizes) {
@@ -139,7 +423,7 @@ export function getSizeAvailableStock(product: Product, size: GarmentSize): numb
 export function getFirstInStockSize(product: Product): GarmentSize {
   const map = getProductSizeStock(product);
   const inStock = product.sizes.find((sz) => (map[sz] ?? 0) > 0);
-  return inStock || product.sizes[0] || 'M';
+  return inStock || product.sizes[0] || 'Standard';
 }
 
 export function getProductImages(product: Product): string[] {
@@ -191,7 +475,7 @@ export interface Product {
   storeName: string;
   title: string;
   brand: string;
-  category: ProductCategory;
+  category: StoredProductCategory;
   subCategory: string;
   description: string;
   price: number;
@@ -234,7 +518,7 @@ export interface WishlistItem {
   productId: string;
   title: string;
   brand: string;
-  category: ProductCategory;
+  category: StoredProductCategory;
   price: number;
   mrp: number;
   imageUrl: string;

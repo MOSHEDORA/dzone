@@ -63,7 +63,9 @@ export function AuthModal({
   // Seller store fields (real user data only)
   const [storeName, setStoreName] = useState('');
   const [tagline, setTagline] = useState('');
-  const [categoryFocus, setCategoryFocus] = useState<SellerCategoryFocus>('All Apparel');
+  const [categoryFocus, setCategoryFocus] = useState<SellerCategoryFocus>(
+    'Multi-Category Superstore'
+  );
   const [bankName, setBankName] = useState('');
   const [accountLast4, setAccountLast4] = useState('');
   const [ifscCode, setIfscCode] = useState('');
@@ -175,7 +177,7 @@ export function AuthModal({
       firebaseUser.email ||
       firebaseUser.providerData?.find((p) => p?.email)?.email ||
       userProfile?.email ||
-      `member-${firebaseUser.uid.slice(0, 8)}@divinefashions.in`;
+      `member-${firebaseUser.uid.slice(0, 8)}@dzone.in`;
 
     setBusy(true);
     try {
@@ -255,7 +257,7 @@ export function AuthModal({
             <div className="flex items-start justify-between gap-4 mb-5 sm:mb-6">
               <div>
                 <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#9E1B32] mb-1">
-                  Divine Fashions Account
+                  D-Zone Account
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-semibold text-[#171514] leading-tight">
                   {!firebaseUser
@@ -298,8 +300,8 @@ export function AuthModal({
                 >
                   <p className="text-sm text-[#57524C] leading-relaxed">
                     Sign in securely with Google to sync your shopping bag, wishlist, delivery
-                    addresses, orders, and Seller Studio data in real time across phone, tablet,
-                    and desktop.
+                    addresses, orders, and D-Zone Seller Hub data in real time across phone,
+                    tablet, and desktop.
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -316,7 +318,7 @@ export function AuthModal({
                       <UserIcon className="w-4 h-4 text-[#9E1B32] mb-2" />
                       <div className="text-sm font-semibold text-[#171514]">Buyer Account</div>
                       <p className="text-xs text-[#6A625A] mt-0.5">
-                        Shop garments, save wishlist, track live deliveries.
+                        Shop clothing, electronics, kirana &amp; track live deliveries.
                       </p>
                     </motion.button>
 
@@ -331,9 +333,9 @@ export function AuthModal({
                       }`}
                     >
                       <Store className="w-4 h-4 text-[#9E1B32] mb-2" />
-                      <div className="text-sm font-semibold text-[#171514]">Seller Studio</div>
+                      <div className="text-sm font-semibold text-[#171514]">D-Zone Seller Hub</div>
                       <p className="text-xs text-[#6A625A] mt-0.5">
-                        Upload apparel, fulfill orders, manage payouts &amp; sales.
+                        List products across all departments, fulfill orders &amp; manage payouts.
                       </p>
                     </motion.button>
                   </div>
@@ -525,7 +527,7 @@ export function AuthModal({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
                             <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
-                              Boutique / Store Name *
+                              Store Name *
                             </label>
                             <input
                               type="text"
@@ -540,7 +542,7 @@ export function AuthModal({
                           </div>
                           <div>
                             <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
-                              Specialty Category
+                              Primary Department
                             </label>
                             <select
                               value={categoryFocus}
@@ -568,7 +570,7 @@ export function AuthModal({
                             value={tagline}
                             onChange={(e) => setTagline(e.target.value)}
                             className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
-                            placeholder="Short description of your label"
+                            placeholder="Short description of your store or products"
                           />
                         </div>
 
@@ -681,7 +683,7 @@ export function AuthModal({
                         {busy
                           ? 'Syncing to Firebase...'
                           : accountMode === 'seller'
-                            ? 'Save & Open Seller Studio'
+                            ? 'Save & Open D-Zone Seller Hub'
                             : 'Save Buyer Profile'}
                       </span>
                     </motion.button>

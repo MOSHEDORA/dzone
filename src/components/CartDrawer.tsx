@@ -190,8 +190,8 @@ export function CartDrawer({
                       Thank you for your order
                     </h3>
                     <p className="text-sm text-[#57524C] leading-relaxed">
-                      Your order has been transmitted to the boutique and synced across all your
-                      devices.
+                      Your D-Zone order has been transmitted to the seller and synced across all
+                      your devices.
                     </p>
                     <div className="bg-[#FAF9F7] border border-[#E7E3DC] p-4 text-left space-y-1.5">
                       <p className="text-xs font-medium text-[#6A625A]">Order References</p>
@@ -283,7 +283,7 @@ export function CartDrawer({
                                     {item.title}
                                   </h4>
                                   <p className="text-xs text-[#6A625A] mt-0.5 tabular-nums">
-                                    Size: {item.size} · {item.color} ·{' '}
+                                    Option: {item.size} · {item.color} ·{' '}
                                     <span
                                       className={
                                         sizeStockAvailable <= 0
@@ -465,7 +465,7 @@ export function CartDrawer({
                   </div>
                   {totalSavings > 0 && (
                     <div className="flex justify-between text-xs text-[#16A34A]">
-                      <span>Collection Savings</span>
+                      <span>D-Zone Savings</span>
                       <span className="font-mono tabular-nums">-{formatINR(totalSavings)}</span>
                     </div>
                   )}
