@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BarChart3,
   Briefcase,
   Check,
@@ -32,7 +33,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatAuthError, signInWithGoogle, signOutAccount } from '../lib/firebase';
+import { formatAuthError } from '../lib/firebase';
 import { downloadCsv, formatINR, formatShortDate, formatTimestamp } from '../lib/format';
 import {
   advancePayoutStatusByAdmin,
@@ -79,6 +80,9 @@ interface AdminDashboardProps {
   allPayouts: Payout[];
   employees: Employee[];
   financeLedger: FinanceEntry[];
+  onOpenRolePicker: () => void;
+  onSwitchAccount: () => Promise<void>;
+  onSignOut: () => Promise<void>;
   onNotify: (message: string) => void;
 }
 
@@ -136,6 +140,9 @@ export function AdminDashboard({
   allPayouts,
   employees,
   financeLedger,
+  onOpenRolePicker,
+  onSwitchAccount,
+  onSignOut,
   onNotify,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
@@ -507,10 +514,7 @@ export function AdminDashboard({
   const handleSwitchAccount = async () => {
     setSwitchingAccount(true);
     try {
-      const cred = await signInWithGoogle();
-      onNotify(`Switched to ${cred.user.email || cred.user.displayName || 'account'}.`);
-    } catch (err) {
-      onNotify(formatAuthError(err));
+      await onSwitchAccount();
     } finally {
       setSwitchingAccount(false);
     }
@@ -823,8 +827,16 @@ export function AdminDashboard({
             })}
           </nav>
 
-          {/* Admin Account Controls (Strict Role Isolation — Switch Account or Sign Out) */}
+          {/* Admin Account & Role Controls */}
           <div className="pt-3 mt-3 border-t border-[#EFECE6] flex flex-wrap lg:flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenRolePicker}
+              className="min-h-[42px] flex-1 lg:flex-initial inline-flex items-center justify-center lg:justify-start gap-2 px-3 text-xs font-medium text-[#171514] hover:text-[#9E1B32] hover:bg-[#F3EFEA] border border-[#DCD5CA] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+              <span>Switch Role</span>
+            </button>
             <button
               type="button"
               disabled={switchingAccount}
@@ -836,7 +848,7 @@ export function AdminDashboard({
             </button>
             <button
               type="button"
-              onClick={() => void signOutAccount()}
+              onClick={() => void onSignOut()}
               className="min-h-[42px] inline-flex items-center justify-center lg:justify-start gap-2 px-3 text-xs font-medium text-[#6A625A] hover:text-[#9E1B32] hover:bg-[#FAF9F7] transition-colors whitespace-nowrap cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />

@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowLeftRight,
   BarChart3,
   Check,
   Download,
@@ -34,14 +35,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatAuthError, signInWithGoogle, signOutAccount } from '../lib/firebase';
+import { formatAuthError } from '../lib/firebase';
 import { downloadCsv, formatINR, formatShortDate, formatTimestamp } from '../lib/format';
 import { uploadAttachedProductImage } from '../lib/imageUpload';
 import {
   advanceOrderStatusBySeller,
   createProductListing,
   deleteProductListing,
-  ensureUserProfileExists,
   markPayoutSettled,
   requestSellerPayout,
   saveSellerPayoutAccount,
@@ -82,6 +82,9 @@ interface SellerDashboardProps {
   sellerOrders: Order[];
   sellerPayouts: Payout[];
   onOpenSellerOnboarding: () => void;
+  onOpenRolePicker: () => void;
+  onSwitchAccount: () => Promise<void>;
+  onSignOut: () => Promise<void>;
   onNotify: (msg: string) => void;
 }
 
@@ -118,6 +121,9 @@ export function SellerDashboard({
   sellerOrders,
   sellerPayouts,
   onOpenSellerOnboarding,
+  onOpenRolePicker,
+  onSwitchAccount,
+  onSignOut,
   onNotify,
 }: SellerDashboardProps) {
   const [activeTab, setActiveTab] = useState<SellerTab>('overview');
@@ -667,19 +673,23 @@ export function SellerDashboard({
             })}
           </nav>
 
-          {/* Account Switching & Sign Out */}
+          {/* Workspace Switching & Sign Out */}
           <div className="pt-3 mt-3 border-t border-[#EFECE6] flex flex-wrap lg:flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenRolePicker}
+              className="min-h-[40px] flex-1 lg:flex-initial inline-flex items-center justify-center lg:justify-start gap-2 px-3 text-xs font-medium text-[#171514] hover:text-[#9E1B32] hover:bg-[#F3EFEA] border border-[#DCD5CA] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+              <span>Switch Role</span>
+            </button>
             <button
               type="button"
               disabled={switchingAccount}
               onClick={async () => {
                 setSwitchingAccount(true);
                 try {
-                  const cred = await signInWithGoogle();
-                  await ensureUserProfileExists(cred.user, 'buyer');
-                  onNotify(`Switched to ${cred.user.email || cred.user.displayName || 'account'}.`);
-                } catch (err) {
-                  onNotify(formatAuthError(err));
+                  await onSwitchAccount();
                 } finally {
                   setSwitchingAccount(false);
                 }
@@ -691,7 +701,7 @@ export function SellerDashboard({
             </button>
             <button
               type="button"
-              onClick={() => void signOutAccount()}
+              onClick={() => void onSignOut()}
               className="min-h-[40px] inline-flex items-center justify-center lg:justify-start gap-2 px-3 text-xs font-medium text-[#6A625A] hover:text-[#9E1B32] hover:bg-[#FAF9F7] transition-colors whitespace-nowrap cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />

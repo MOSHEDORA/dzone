@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowLeftRight,
   Check,
   LogOut,
   Package,
@@ -11,12 +12,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatINR, formatTimestamp } from '../lib/format';
-import { formatAuthError, signInWithGoogle, signOutAccount } from '../lib/firebase';
-import {
-  cancelOrderByBuyer,
-  ensureUserProfileExists,
-  saveUserProfile,
-} from '../lib/storeService';
+import { formatAuthError } from '../lib/firebase';
+import { cancelOrderByBuyer, saveUserProfile } from '../lib/storeService';
 import type { Order, OrderStatus, UserProfile } from '../types';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
 import { SmartImage } from './SmartImage';
@@ -26,6 +23,9 @@ interface BuyerAccountViewProps {
   userProfile: UserProfile | null;
   orders: Order[];
   onOpenAuth: () => void;
+  onOpenRolePicker: () => void;
+  onSwitchAccount: () => Promise<void>;
+  onSignOut: () => Promise<void>;
   onNotify: (message: string) => void;
 }
 
@@ -45,6 +45,9 @@ export function BuyerAccountView({
   userProfile,
   orders,
   onOpenAuth,
+  onOpenRolePicker,
+  onSwitchAccount,
+  onSignOut,
   onNotify,
 }: BuyerAccountViewProps) {
   const [activeTab, setActiveTab] = useState<'orders' | 'profile'>('orders');
@@ -97,11 +100,7 @@ export function BuyerAccountView({
   const handleSwitchBuyerAccount = async () => {
     setSwitchingAccount(true);
     try {
-      const cred = await signInWithGoogle();
-      await ensureUserProfileExists(cred.user, 'buyer');
-      onNotify(`Signed in as ${cred.user.email || cred.user.displayName || 'Buyer'}.`);
-    } catch (err) {
-      onNotify(formatAuthError(err));
+      await onSwitchAccount();
     } finally {
       setSwitchingAccount(false);
     }
@@ -150,6 +149,15 @@ export function BuyerAccountView({
           <motion.button
             type="button"
             whileTap={{ scale: 0.97 }}
+            onClick={onOpenRolePicker}
+            className="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 text-xs sm:text-sm font-medium bg-[#171514] text-white hover:bg-[#9E1B32] transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <ArrowLeftRight className="w-4 h-4 shrink-0" />
+            <span>Switch Role</span>
+          </motion.button>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
             disabled={switchingAccount}
             onClick={() => void handleSwitchBuyerAccount()}
             className="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 text-xs sm:text-sm font-medium bg-white border border-[#DCD5CA] text-[#171514] hover:border-[#171514] transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer"
@@ -160,7 +168,7 @@ export function BuyerAccountView({
           <motion.button
             type="button"
             whileTap={{ scale: 0.97 }}
-            onClick={() => void signOutAccount()}
+            onClick={() => void onSignOut()}
             className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 text-xs sm:text-sm font-medium text-[#57524C] hover:text-[#9E1B32] border border-[#E7E3DC] bg-white transition-colors whitespace-nowrap cursor-pointer"
           >
             <LogOut className="w-4 h-4 shrink-0" />

@@ -1,5 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { LogOut, Menu, RefreshCw, ShieldCheck, ShoppingBag, Store, X } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  ShoppingBag,
+  Store,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { CATEGORY_TILES, type AppView, type ProductCategory, type UserRole } from '../types';
 import { GlossyScrollSheen } from './GlossySurface';
@@ -10,10 +18,12 @@ interface NavbarProps {
   activeCategory: 'All' | ProductCategory;
   bagCount: number;
   isSignedIn: boolean;
+  choosingRole?: boolean;
   onNavigateView: (view: AppView) => void;
   onQuickCategory: (category: 'All' | ProductCategory) => void;
   onOpenBag: () => void;
   onOpenAuth: () => void;
+  onOpenRolePicker: () => void;
   onSwitchAccount: () => void;
   onSignOut: () => void;
 }
@@ -24,18 +34,19 @@ export function Navbar({
   activeCategory,
   bagCount,
   isSignedIn,
+  choosingRole = false,
   onNavigateView,
   onQuickCategory,
   onOpenBag,
   onOpenAuth,
-  onSwitchAccount,
+  onOpenRolePicker,
   onSignOut,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isBuyer = userRole === 'buyer';
-  const isSeller = userRole === 'seller';
-  const isAdmin = userRole === 'admin';
+  const isBuyer = !choosingRole && userRole === 'buyer';
+  const isSeller = !choosingRole && userRole === 'seller';
+  const isAdmin = !choosingRole && userRole === 'admin';
 
   const buyerNavLinks = [
     {
@@ -77,6 +88,7 @@ export function Navbar({
   ];
 
   const handleBrandClick = () => {
+    if (choosingRole) return;
     if (isAdmin) {
       onNavigateView('admin');
     } else if (isSeller) {
@@ -101,6 +113,13 @@ export function Navbar({
         </motion.button>
 
         {/* Zone 2: Strictly Role-Scoped Navigation */}
+        {choosingRole && (
+          <div className="hidden md:flex items-center gap-2 text-sm font-medium text-[#57524C] whitespace-nowrap shrink-0">
+            <ArrowLeftRight className="w-4 h-4 text-[#9E1B32] shrink-0" />
+            <span>Select Workspace</span>
+          </div>
+        )}
+
         {isBuyer && (
           <nav aria-label="Primary" className="hidden md:flex items-center gap-5 lg:gap-7">
             {buyerNavLinks.map((link) => (
@@ -127,14 +146,14 @@ export function Navbar({
         )}
 
         {isSeller && (
-          <div className="hidden md:flex items-center gap-2 text-sm font-medium text-[#9E1B32]">
+          <div className="hidden md:flex items-center gap-2 text-sm font-medium text-[#9E1B32] whitespace-nowrap shrink-0">
             <Store className="w-4 h-4 shrink-0" />
             <span>D-Zone Seller Hub</span>
           </div>
         )}
 
         {isAdmin && (
-          <div className="hidden md:flex items-center gap-2 text-sm font-medium text-[#9E1B32]">
+          <div className="hidden md:flex items-center gap-2 text-sm font-medium text-[#9E1B32] whitespace-nowrap shrink-0">
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>D-Zone Admin Console</span>
           </div>
@@ -142,7 +161,17 @@ export function Navbar({
 
         {/* Zone 3: Role-Scoped Primary Actions */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {isBuyer ? (
+          {choosingRole ? (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={onSignOut}
+              className="gloss-btn inline-flex items-center gap-1.5 px-3.5 min-h-[38px] text-xs font-medium bg-[#171514] text-white hover:bg-[#9E1B32] whitespace-nowrap cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span>Sign Out</span>
+            </motion.button>
+          ) : isBuyer ? (
             <>
               {isSignedIn ? (
                 <motion.button
@@ -180,11 +209,11 @@ export function Navbar({
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
-                onClick={onSwitchAccount}
+                onClick={onOpenRolePicker}
                 className="inline-flex items-center gap-1.5 px-3 min-h-[38px] text-xs font-medium bg-white border border-[#DCD5CA] text-[#171514] hover:border-[#171514] whitespace-nowrap cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">Switch Account</span>
+                <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+                <span>Switch Role</span>
               </motion.button>
               <motion.button
                 type="button"
@@ -226,6 +255,14 @@ export function Navbar({
                 label: 'My Orders & Profile',
                 action: () => onNavigateView('orders'),
               },
+              ...(isSignedIn
+                ? [
+                    {
+                      label: 'Switch Role (Buyer / Seller / Admin)',
+                      action: () => onOpenRolePicker(),
+                    },
+                  ]
+                : []),
             ].map((item, idx) => (
               <motion.button
                 key={item.label}

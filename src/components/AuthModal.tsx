@@ -13,14 +13,12 @@ import {
 import { useEffect, useState } from 'react';
 import { formatAuthError, signInWithGoogle, signOutAccount } from '../lib/firebase';
 import {
-  checkSellerStoreExists,
   ensureUserProfileExists,
   saveSellerPayoutAccount,
   saveSellerStore,
   saveUserProfile,
 } from '../lib/storeService';
 import {
-  isAdminEmail,
   VALID_CATEGORY_FOCUSES,
   type AccountMode,
   type SellerCategoryFocus,
@@ -37,6 +35,7 @@ interface AuthModalProps {
   sellerStore: SellerStore | null;
   defaultMode?: AccountMode;
   onClose: () => void;
+  onSignedIn: (user: User) => void;
   onSuccess: (role: UserRole) => void;
 }
 
@@ -47,6 +46,7 @@ export function AuthModal({
   sellerStore,
   defaultMode = 'buyer',
   onClose,
+  onSignedIn,
   onSuccess,
 }: AuthModalProps) {
   const [accountMode, setAccountMode] = useState<AccountMode>(defaultMode);
@@ -95,31 +95,14 @@ export function AuthModal({
     }
   }, [firebaseUser, userProfile, sellerStore, isOpen]);
 
-  const handleGoogleSignIn = async (targetMode: AccountMode = accountMode) => {
+  const handleGoogleSignIn = async () => {
     setErrorMsg('');
     setBusy(true);
     try {
       const credential = await signInWithGoogle();
-      if (isAdminEmail(credential.user.email)) {
-        await ensureUserProfileExists(credential.user, 'buyer');
-        onSuccess('admin');
-        onClose();
-        return;
-      }
-
-      await ensureUserProfileExists(credential.user, targetMode);
-
-      if (targetMode === 'buyer') {
-        onSuccess('buyer');
-        onClose();
-        return;
-      }
-
-      const alreadyHasStore = await checkSellerStoreExists(credential.user.uid);
-      if (alreadyHasStore) {
-        onSuccess('seller');
-        onClose();
-      }
+      void ensureUserProfileExists(credential.user, 'buyer').catch(() => {});
+      onSignedIn(credential.user);
+      onClose();
     } catch (err) {
       setErrorMsg(formatAuthError(err));
     } finally {
@@ -299,60 +282,42 @@ export function AuthModal({
                   className="space-y-5 sm:space-y-6"
                 >
                   <p className="text-sm text-[#57524C] leading-relaxed">
-                    Sign in securely with Google to sync your shopping bag, wishlist, delivery
-                    addresses, orders, and D-Zone Seller Hub data in real time across phone,
-                    tablet, and desktop.
+                    Sign in securely with Google. Right after sign-in, choose whether to enter
+                    D-Zone as a <span className="font-medium text-[#171514]">Buyer</span>,{' '}
+                    <span className="font-medium text-[#171514]">Seller</span>, or{' '}
+                    <span className="font-medium text-[#171514]">Admin</span> (for authorized admin
+                    accounts)—even when using the same Google account.
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => setAccountMode('buyer')}
-                      className={`p-4 text-left border transition-all cursor-pointer ${
-                        accountMode === 'buyer'
-                          ? 'border-[#171514] bg-white shadow-sm'
-                          : 'border-[#E7E3DC] bg-[#FAF9F7] hover:border-[#C9C1B6]'
-                      }`}
-                    >
+                    <div className="p-4 border border-[#E7E3DC] bg-[#FAF9F7]">
                       <UserIcon className="w-4 h-4 text-[#9E1B32] mb-2" />
-                      <div className="text-sm font-semibold text-[#171514]">Buyer Account</div>
+                      <div className="text-sm font-semibold text-[#171514]">Buyer Storefront</div>
                       <p className="text-xs text-[#6A625A] mt-0.5">
-                        Shop clothing, electronics, kirana &amp; track live deliveries.
+                        Shop all 12 departments, sync bag &amp; wishlist, and track live orders.
                       </p>
-                    </motion.button>
+                    </div>
 
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => setAccountMode('seller')}
-                      className={`p-4 text-left border transition-all cursor-pointer ${
-                        accountMode === 'seller'
-                          ? 'border-[#171514] bg-white shadow-sm'
-                          : 'border-[#E7E3DC] bg-[#FAF9F7] hover:border-[#C9C1B6]'
-                      }`}
-                    >
+                    <div className="p-4 border border-[#E7E3DC] bg-[#FAF9F7]">
                       <Store className="w-4 h-4 text-[#9E1B32] mb-2" />
-                      <div className="text-sm font-semibold text-[#171514]">D-Zone Seller Hub</div>
+                      <div className="text-sm font-semibold text-[#171514]">
+                        Seller Hub &amp; Admin
+                      </div>
                       <p className="text-xs text-[#6A625A] mt-0.5">
-                        List products across all departments, fulfill orders &amp; manage payouts.
+                        Manage inventory, payouts, or open the Admin Console with one account.
                       </p>
-                    </motion.button>
+                    </div>
                   </div>
 
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.98 }}
                     disabled={busy}
-                    onClick={() => void handleGoogleSignIn(accountMode)}
+                    onClick={() => void handleGoogleSignIn()}
                     className="gloss-btn w-full min-h-[48px] px-6 bg-[#171514] hover:bg-[#9E1B32] text-white text-sm font-medium flex items-center justify-center gap-3 disabled:opacity-60 cursor-pointer"
                   >
                     <span>
-                      {busy
-                        ? 'Signing in with Google...'
-                        : accountMode === 'buyer'
-                          ? 'Continue with Google as Buyer'
-                          : 'Continue with Google as Seller'}
+                      {busy ? 'Signing in with Google...' : 'Continue with Google'}
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </motion.button>
@@ -360,8 +325,8 @@ export function AuthModal({
                   <div className="flex items-center gap-2 text-xs text-[#6A625A] pt-2 border-t border-[#EAE5DD]">
                     <ShieldCheck className="w-4 h-4 text-[#9E1B32] shrink-0" />
                     <span>
-                      Verified Google authentication · Private banking &amp; address data stored in
-                      Firebase.
+                      Verified Google authentication · Choose your workspace immediately after
+                      sign-in.
                     </span>
                   </div>
                 </motion.div>
@@ -389,7 +354,7 @@ export function AuthModal({
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => void handleGoogleSignIn(accountMode)}
+                        onClick={() => void handleGoogleSignIn()}
                         className="min-h-[36px] inline-flex items-center gap-1.5 px-3 text-xs font-medium bg-white border border-[#DCD5CA] text-[#171514] hover:border-[#171514] transition-colors cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
