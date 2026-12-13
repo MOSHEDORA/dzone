@@ -1,0 +1,240 @@
+import { auth } from './firebase';
+import type { Employee, ProductCategory, ServiceCategory } from '../types';
+
+export interface SyncedEmployeeRecord {
+  employeeId: string;
+  email: string;
+  fullName: string;
+  roleTitle: string;
+  department: string;
+  status: 'active' | 'on_leave' | 'inactive';
+  joinedDate: string;
+  phone: string;
+  notes: string;
+}
+
+export interface AccessProfile {
+  email: string;
+  isAdmin: boolean;
+  isPrimaryAdmin: boolean;
+  isEmployee: boolean;
+  employeeRecord: SyncedEmployeeRecord | null;
+  adminEmails: string[];
+}
+
+export interface ExtractedUrlData {
+  title: string;
+  brand: string;
+  category: ProductCategory | ServiceCategory;
+  subCategory: string;
+  description: string;
+  price?: number | null;
+  mrp?: number | null;
+  color?: string;
+  fabric?: string;
+  imageUrl?: string;
+  confidence: number;
+  topPredictions?: { category: string; confidence: number }[];
+  sourceUrl: string;
+  sourceDomain: string;
+}
+
+export interface PyModelStatus {
+  engine: string;
+  trainedEpochs: number;
+  totalEvents: number;
+  vocabSize: number;
+  categoriesCount: number;
+  learnedRulesCount: number;
+  urlsImportedCount: number;
+  lastTrainedAt: string;
+  sentimentTotals: {
+    positive: number;
+    neutral: number;
+    negative: number;
+  };
+  topSearches: { query: string; count: number }[];
+  topCategories: { category: string; score: number }[];
+  activityBreakdown: Record<string, number>;
+  recentSuggestions: {
+    text: string;
+    category?: string;
+    sentiment?: string;
+    user?: string;
+    at?: string;
+  }[];
+  recentFeedback: {
+    text: string;
+    rating?: number | null;
+    category?: string;
+    sentiment?: string;
+    user?: string;
+    at?: string;
+  }[];
+  recentRules: {
+    kind?: string;
+    keyword?: string;
+    category?: string;
+    text: string;
+    at?: string;
+  }[];
+  recentUrls: {
+    url: string;
+    domain: string;
+    title: string;
+    category: string;
+    price?: number | null;
+    at?: string;
+  }[];
+}
+
+export interface PyModelAskResponse {
+  reply: string;
+  intent: string;
+  extractedData?: ExtractedUrlData;
+  classification?: {
+    category: string;
+    confidence: number;
+    detectedPrice?: number | null;
+  };
+  metrics?: PyModelStatus;
+}
+
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Please sign in first.');
+  }
+  const token = await user.getIdToken();
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+  };
+}
+
+async function parseJsonOrThrow<T>(res: Response): Promise<T> {
+  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+export async function fetchMyAccess(): Promise<AccessProfile> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/access/me', { headers });
+  return parseJsonOrThrow<AccessProfile>(res);
+}
+
+export async function grantAdminEmailAccess(email: string): Promise<string[]> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/access/admins', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ email }),
+  });
+  const data = await parseJsonOrThrow<{ ok: boolean; adminEmails: string[] }>(res);
+  return data.adminEmails;
+}
+
+export async function revokeAdminEmailAccess(email: string): Promise<string[]> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/access/admins', {
+    method: 'DELETE',
+    headers,
+    body: JSON.stringify({ email }),
+  });
+  const data = await parseJsonOrThrow<{ ok: boolean; adminEmails: string[] }>(res);
+  return data.adminEmails;
+}
+
+export async function syncEmployeesToAccessRegistry(employees: Employee[]): Promise<void> {
+  const headers = await getAuthHeaders();
+  await fetch('/api/access/sync-employees', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      employees: employees.map((e) => ({
+        employeeId: e.employeeId,
+        email: e.email,
+        fullName: e.fullName,
+        roleTitle: e.roleTitle,
+        department: e.department,
+        status: e.status,
+        joinedDate: e.joinedDate,
+        phone: e.phone,
+        notes: e.notes,
+      })),
+    }),
+  });
+}
+
+export async function fetchPyModelStatus(): Promise<PyModelStatus> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/pymodel/status', { headers });
+  return parseJsonOrThrow<PyModelStatus>(res);
+}
+
+export async function extractUrlWithPyModel(
+  url: string,
+  targetType: 'product' | 'service' = 'product'
+): Promise<ExtractedUrlData> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/pymodel/extract-url', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ url, targetType }),
+  });
+  return parseJsonOrThrow<ExtractedUrlData>(res);
+}
+
+export async function askPyModel(
+  prompt: string,
+  snapshot?: Record<string, unknown>
+): Promise<PyModelAskResponse> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/pymodel/ask', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ prompt, snapshot }),
+  });
+  return parseJsonOrThrow<PyModelAskResponse>(res);
+}
+
+export async function teachPyModel(input: {
+  keyword?: string;
+  category?: string;
+  text: string;
+}): Promise<PyModelStatus> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/pymodel/teach', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(input),
+  });
+  const data = await parseJsonOrThrow<{ ok: boolean; status: PyModelStatus }>(res);
+  return data.status;
+}
+
+/**
+ * Fire-and-forget auto-training signal collector for real user searches, suggestions,
+ * feedback, and marketplace activities. Never blocks UI or leaks private data.
+ */
+export async function logUserTrainingSignal(signal: {
+  eventType: 'search' | 'suggestion' | 'feedback' | 'activity';
+  text?: string;
+  category?: string;
+  action?: string;
+  rating?: number;
+  userLabel?: string;
+}): Promise<void> {
+  try {
+    await fetch('/api/pymodel/signal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(signal),
+    });
+  } catch {
+    // Non-blocking background training signal
+  }
+}

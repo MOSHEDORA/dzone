@@ -322,7 +322,7 @@ service cloud.firestore {
         && isValidProduct(d)
         && (
           (
-            prev.sellerId == request.auth.uid
+            (prev.sellerId == request.auth.uid || isAdmin())
             && d.soldCount == prev.soldCount
             && d.lastOrderId == prev.lastOrderId
             && d.diff(prev).affectedKeys().hasOnly([
@@ -728,10 +728,12 @@ service cloud.firestore {
         && existing().sellerId == request.auth.uid;
     }
 
-    // 7. Admin-Only Employee Directory & Payroll
+    // 7. Admin-Only Employee Directory & Payroll (Employees can read only their own matching record)
     match /employees/{employeeId} {
-      allow get: if isAdmin() && isValidId(employeeId);
-      allow list: if isAdmin();
+      allow get: if isValidId(employeeId)
+        && (isAdmin() || (isSignedIn() && request.auth.token.email_verified == true && existing().email == request.auth.token.email));
+      allow list: if isAdmin()
+        || (isSignedIn() && request.auth.token.email_verified == true && existing().email == request.auth.token.email);
       allow create: if isAdmin()
         && isValidId(employeeId)
         && isValidEmployee(incoming())

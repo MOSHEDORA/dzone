@@ -26,7 +26,7 @@ export function MobileBottomNav({
   onOpenBag,
   onOpenAuth,
 }: MobileBottomNavProps) {
-  if (userRole === 'seller' || userRole === 'admin') {
+  if (userRole === 'seller' || userRole === 'admin' || userRole === 'employee') {
     return null;
   }
 

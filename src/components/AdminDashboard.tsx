@@ -6,6 +6,7 @@ import {
   BarChart3,
   Briefcase,
   Check,
+  Cpu,
   Download,
   Edit3,
   Landmark,
@@ -24,7 +25,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -69,10 +70,16 @@ import {
   type UserProfile,
 } from '../types';
 import type { EmployeeAgentDraft, FinanceAgentDraft } from '../lib/agentClient';
+import {
+  grantAdminEmailAccess,
+  revokeAdminEmailAccess,
+  syncEmployeesToAccessRegistry,
+} from '../lib/pyModelClient';
 import { AddWithAgentModal } from './AddWithAgentModal';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
+import { InternalPythonModelPanel } from './InternalPythonModelPanel';
 
-type AdminTab = 'overview' | 'earnings' | 'ledger' | 'users' | 'employees';
+type AdminTab = 'overview' | 'earnings' | 'ledger' | 'users' | 'employees' | 'pymodel';
 
 interface AdminDashboardProps {
   firebaseUser: User;
@@ -83,6 +90,9 @@ interface AdminDashboardProps {
   allPayouts: Payout[];
   employees: Employee[];
   financeLedger: FinanceEntry[];
+  adminEmails: string[];
+  onAdminEmailsChanged: (emails: string[]) => void;
+  onOpenEmployeePortal: () => void;
   onOpenRolePicker: () => void;
   onSwitchAccount: () => Promise<void>;
   onSignOut: () => Promise<void>;
@@ -143,6 +153,9 @@ export function AdminDashboard({
   allPayouts,
   employees,
   financeLedger,
+  adminEmails,
+  onAdminEmailsChanged,
+  onOpenEmployeePortal,
   onOpenRolePicker,
   onSwitchAccount,
   onSignOut,
@@ -150,6 +163,10 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [switchingAccount, setSwitchingAccount] = useState(false);
+
+  // Admin email access grant state
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [updatingAdminAccess, setUpdatingAdminAccess] = useState(false);
 
   // Earnings tab search
   const [earningsSearch, setEarningsSearch] = useState('');
@@ -182,6 +199,42 @@ export function AdminDashboard({
   const [empStatusFilter, setEmpStatusFilter] = useState<'all' | EmployeeStatus>('all');
   const [confirmDeleteEmpId, setConfirmDeleteEmpId] = useState<string | null>(null);
   const [recordingPayrollId, setRecordingPayrollId] = useState<string | null>(null);
+
+  // Sync registered employees to the server-side access gate so active employees can unlock the Employee Portal tab
+  useEffect(() => {
+    void syncEmployeesToAccessRegistry(employees).catch(() => {});
+  }, [employees]);
+
+  const handleGrantAdminEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newAdminEmail.trim().toLowerCase();
+    if (!clean || updatingAdminAccess) return;
+    setUpdatingAdminAccess(true);
+    try {
+      const updated = await grantAdminEmailAccess(clean);
+      onAdminEmailsChanged(updated);
+      setNewAdminEmail('');
+      onNotify(`Granted Admin Console access to ${clean}.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to grant Admin access.');
+    } finally {
+      setUpdatingAdminAccess(false);
+    }
+  };
+
+  const handleRevokeAdminEmail = async (email: string) => {
+    if (updatingAdminAccess) return;
+    setUpdatingAdminAccess(true);
+    try {
+      const updated = await revokeAdminEmailAccess(email);
+      onAdminEmailsChanged(updated);
+      onNotify(`Revoked Admin Console access from ${email}.`);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to revoke Admin access.');
+    } finally {
+      setUpdatingAdminAccess(false);
+    }
+  };
 
   // Lookup maps
   const usersById = useMemo(() => {
@@ -854,6 +907,11 @@ export function AdminDashboard({
       icon: Briefcase,
       count: analytics.activeEmployeesCount,
     },
+    {
+      id: 'pymodel',
+      label: 'Python AI Engine',
+      icon: Cpu,
+    },
   ];
 
   const activeTabLabel = navItems.find((i) => i.id === activeTab)?.label || 'Admin Console';
@@ -922,6 +980,14 @@ export function AdminDashboard({
 
           {/* Admin Account & Role Controls */}
           <div className="pt-3 mt-3 border-t border-[#EFECE6] flex flex-wrap lg:flex-col gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenEmployeePortal}
+              className="min-h-[38px] px-3 border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium text-[#171514] inline-flex items-center gap-2 cursor-pointer"
+            >
+              <Briefcase className="w-3.5 h-3.5 shrink-0 text-[#9E1B32]" />
+              <span>Open Employee Portal</span>
+            </button>
             <button
               type="button"
               onClick={onOpenRolePicker}
@@ -1917,6 +1983,76 @@ export function AdminDashboard({
             {/* ==================== TAB 4: USERS & SELLERS DIRECTORY ==================== */}
             {activeTab === 'users' && (
               <GlossyViewTransition key="admin-users" sweep={false} className="space-y-6">
+                {/* Admin Email Access Control */}
+                <div className="bg-white border border-[#E7E3DC] p-5 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-medium text-[#9E1B32] inline-flex items-center gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>Restricted Access Control</span>
+                      </p>
+                      <h3 className="text-base font-semibold text-[#171514] mt-0.5">
+                        Authorized Admin Emails
+                      </h3>
+                      <p className="text-xs text-[#6A625A] mt-0.5">
+                        Grant Admin tab access to another verified Google email. Normal customers and
+                        sellers never see the Admin or Employee tabs.
+                      </p>
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => void handleGrantAdminEmail(e)}
+                    className="flex flex-col sm:flex-row gap-2.5"
+                  >
+                    <input
+                      type="email"
+                      required
+                      value={newAdminEmail}
+                      onChange={(e) => setNewAdminEmail(e.target.value)}
+                      placeholder="Enter email address to grant Admin access..."
+                      className="flex-1 min-h-[42px] px-3.5 border border-[#DCD5CA] text-sm text-[#171514] focus:outline-none focus:border-[#171514]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={updatingAdminAccess || !newAdminEmail.trim()}
+                      className="gloss-btn min-h-[42px] px-4 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>{updatingAdminAccess ? 'Updating...' : 'Grant Admin Access'}</span>
+                    </button>
+                  </form>
+
+                  <div className="divide-y divide-[#EFECE6] border-t border-[#EFECE6]">
+                    {adminEmails.map((email) => {
+                      const isOwnerAdmin = isAdminEmail(email);
+                      return (
+                        <div
+                          key={email}
+                          className="py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-medium text-[#171514] break-all">{email}</span>
+                            <span className="ml-2 text-xs text-[#6A625A]">
+                              · {isOwnerAdmin ? 'Primary Owner Admin' : 'Granted Admin'}
+                            </span>
+                          </div>
+                          {!isOwnerAdmin && (
+                            <button
+                              type="button"
+                              disabled={updatingAdminAccess}
+                              onClick={() => void handleRevokeAdminEmail(email)}
+                              className="min-h-[32px] px-2.5 border border-[#E7E3DC] hover:border-[#DC2626] text-xs text-[#57524C] hover:text-[#DC2626] cursor-pointer disabled:opacity-50 shrink-0"
+                            >
+                              Revoke
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="bg-white border border-[#E7E3DC] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="relative flex-1 max-w-md">
                     <Search className="w-4 h-4 text-[#8A8178] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -2467,6 +2603,18 @@ export function AdminDashboard({
                     automatically.
                   </span>
                 </div>
+              </GlossyViewTransition>
+            )}
+
+            {/* ==================== TAB 6: INTERNAL PYTHON AI ENGINE ==================== */}
+            {activeTab === 'pymodel' && (
+              <GlossyViewTransition key="admin-pymodel" sweep={false}>
+                <InternalPythonModelPanel
+                  products={allProducts}
+                  orders={allOrders}
+                  canUpdateProducts={true}
+                  onNotify={onNotify}
+                />
               </GlossyViewTransition>
             )}
           </AnimatePresence>

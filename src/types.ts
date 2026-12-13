@@ -1,7 +1,13 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export type AccountMode = 'buyer' | 'seller';
-export type UserRole = 'buyer' | 'seller' | 'service_buyer' | 'service_supplier' | 'admin';
+export type UserRole =
+  | 'buyer'
+  | 'seller'
+  | 'service_buyer'
+  | 'service_supplier'
+  | 'employee'
+  | 'admin';
 
 export const ADMIN_EMAILS = new Set(['jpavisualsmedia@gmail.com']);
 
@@ -889,4 +895,11 @@ export interface ServiceAlert {
   updatedAt: Timestamp;
 }
 
-export type AppView = 'shop' | 'services' | 'service_supplier' | 'orders' | 'seller' | 'admin';
+export type AppView =
+  | 'shop'
+  | 'services'
+  | 'service_supplier'
+  | 'orders'
+  | 'seller'
+  | 'employee'
+  | 'admin';

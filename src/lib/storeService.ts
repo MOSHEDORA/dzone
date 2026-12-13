@@ -524,6 +524,69 @@ export async function updateProductListing(
   }
 }
 
+export async function updateProductFromExtractedUrl(
+  product: Product,
+  patch: {
+    title?: string;
+    brand?: string;
+    category?: ProductCategory;
+    subCategory?: string;
+    description?: string;
+    price?: number;
+    mrp?: number;
+    color?: string;
+    fabric?: string;
+  }
+): Promise<void> {
+  const path = `products/${product.productId}`;
+  const nextTitle = clampText(patch.title || product.title, SCHEMA_LIMITS.MAX_TITLE);
+  const nextBrand = clampText(patch.brand || product.brand, SCHEMA_LIMITS.MAX_BRAND);
+  const nextCategory =
+    patch.category && VALID_CATEGORIES.includes(patch.category)
+      ? patch.category
+      : normalizeCategory(product.category);
+  const nextSubCategory = clampText(
+    patch.subCategory || product.subCategory || 'General',
+    SCHEMA_LIMITS.MAX_SUBCATEGORY
+  );
+  const nextDescription = clampText(
+    patch.description && patch.description.trim().length >= 10
+      ? patch.description
+      : product.description,
+    SCHEMA_LIMITS.MAX_DESCRIPTION
+  );
+  const nextPrice =
+    typeof patch.price === 'number' && Number.isFinite(patch.price) && patch.price > 0
+      ? Math.min(Math.round(patch.price), SCHEMA_LIMITS.MAX_PRICE)
+      : product.price;
+  const candidateMrp =
+    typeof patch.mrp === 'number' && Number.isFinite(patch.mrp) && patch.mrp >= nextPrice
+      ? Math.min(Math.round(patch.mrp), SCHEMA_LIMITS.MAX_PRICE)
+      : Math.max(nextPrice, product.mrp);
+  const nextColor = clampText(patch.color || product.color || 'Standard', SCHEMA_LIMITS.MAX_COLOR);
+  const nextFabric = clampText(
+    patch.fabric && patch.fabric.trim().length >= 2 ? patch.fabric : product.fabric || 'Standard',
+    SCHEMA_LIMITS.MAX_FABRIC
+  );
+
+  try {
+    await updateDoc(doc(db, 'products', product.productId), {
+      title: nextTitle,
+      brand: nextBrand,
+      category: nextCategory,
+      subCategory: nextSubCategory,
+      description: nextDescription,
+      price: nextPrice,
+      mrp: candidateMrp,
+      color: nextColor,
+      fabric: nextFabric,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 /**
  * Never hard-deletes a product; sets total & per-size stock to 0 so it stays visible
  * in the catalog as "Out of Stock" and can be restocked whenever added again.

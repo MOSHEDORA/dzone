@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
   BellRing,
+  Briefcase,
   LogOut,
   Menu,
   ShieldCheck,
@@ -20,6 +21,8 @@ interface NavbarProps {
   bagCount: number;
   newServiceAlertCount: number;
   isSignedIn: boolean;
+  canAccessAdmin: boolean;
+  canAccessEmployee: boolean;
   choosingRole?: boolean;
   onNavigateView: (view: AppView) => void;
   onQuickCategory: (category: 'All' | ProductCategory) => void;
@@ -36,6 +39,8 @@ export function Navbar({
   bagCount,
   newServiceAlertCount,
   isSignedIn,
+  canAccessAdmin,
+  canAccessEmployee,
   choosingRole = false,
   onNavigateView,
   onQuickCategory,
@@ -47,8 +52,9 @@ export function Navbar({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isSeller = !choosingRole && userRole === 'seller';
-  const isAdmin = !choosingRole && userRole === 'admin';
-  const showMarketplaceNav = !choosingRole && !isSeller && !isAdmin;
+  const isAdminView = !choosingRole && userRole === 'admin';
+  const isEmployeeView = !choosingRole && userRole === 'employee';
+  const showMarketplaceNav = !choosingRole && !isSeller && !isAdminView && !isEmployeeView;
 
   const mainNavLinks = [
     {
@@ -82,12 +88,37 @@ export function Navbar({
       badge: 0,
       action: () => onNavigateView('orders'),
     },
+    // Top-level Employee & Admin tabs are rendered ONLY for verified staff/admin accounts
+    ...(canAccessEmployee
+      ? [
+          {
+            id: 'employee',
+            label: 'Employee',
+            active: activeView === 'employee',
+            badge: 0,
+            action: () => onNavigateView('employee'),
+          },
+        ]
+      : []),
+    ...(canAccessAdmin
+      ? [
+          {
+            id: 'admin',
+            label: 'Admin',
+            active: activeView === 'admin',
+            badge: 0,
+            action: () => onNavigateView('admin'),
+          },
+        ]
+      : []),
   ];
 
   const handleBrandClick = () => {
     if (choosingRole) return;
-    if (isAdmin) {
+    if (isAdminView) {
       onNavigateView('admin');
+    } else if (isEmployeeView) {
+      onNavigateView('employee');
     } else if (isSeller) {
       onNavigateView('seller');
     } else {
@@ -155,11 +186,46 @@ export function Navbar({
           </div>
         )}
 
-        {isAdmin && (
-          <div className="hidden md:flex items-center gap-2 text-sm font-medium text-[#9E1B32] whitespace-nowrap shrink-0">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>D-Zone Admin Console</span>
-          </div>
+        {(isAdminView || isEmployeeView) && (
+          <nav aria-label="Staff navigation" className="hidden md:flex items-center gap-6">
+            <button
+              type="button"
+              onClick={() => onNavigateView('shop')}
+              className="py-2 text-sm font-medium text-[#4A453F] hover:text-[#171514] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Shop
+            </button>
+            {canAccessEmployee && (
+              <button
+                type="button"
+                onClick={() => onNavigateView('employee')}
+                className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+                  activeView === 'employee' ? 'text-[#9E1B32]' : 'text-[#4A453F] hover:text-[#171514]'
+                }`}
+              >
+                <Briefcase className="w-4 h-4 shrink-0" />
+                <span>Employee</span>
+                {activeView === 'employee' && (
+                  <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[#9E1B32]" />
+                )}
+              </button>
+            )}
+            {canAccessAdmin && (
+              <button
+                type="button"
+                onClick={() => onNavigateView('admin')}
+                className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+                  activeView === 'admin' ? 'text-[#9E1B32]' : 'text-[#4A453F] hover:text-[#171514]'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Admin</span>
+                {activeView === 'admin' && (
+                  <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[#9E1B32]" />
+                )}
+              </button>
+            )}
+          </nav>
         )}
 
         {/* Zone 3: Role-Scoped Primary Actions */}
@@ -283,6 +349,22 @@ export function Navbar({
                 label: 'My Orders & Profile',
                 action: () => onNavigateView('orders'),
               },
+              ...(canAccessEmployee
+                ? [
+                    {
+                      label: 'Employee Portal (Staff Only)',
+                      action: () => onNavigateView('employee'),
+                    },
+                  ]
+                : []),
+              ...(canAccessAdmin
+                ? [
+                    {
+                      label: 'Admin Console (Restricted)',
+                      action: () => onNavigateView('admin'),
+                    },
+                  ]
+                : []),
               ...(isSignedIn
                 ? [
                     {

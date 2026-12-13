@@ -18,6 +18,7 @@ import { AuthModal } from './components/AuthModal';
 import { BuyerAccountView } from './components/BuyerAccountView';
 import { BuyerStorefront } from './components/BuyerStorefront';
 import { CartDrawer } from './components/CartDrawer';
+import { EmployeePortal } from './components/EmployeePortal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlossyViewTransition } from './components/GlossySurface';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -28,6 +29,11 @@ import { SellerDashboard } from './components/SellerDashboard';
 import { ServiceBuyerView } from './components/ServiceBuyerView';
 import { ServiceSupplierDashboard } from './components/ServiceSupplierDashboard';
 import { WishlistDrawer } from './components/WishlistDrawer';
+import {
+  fetchMyAccess,
+  logUserTrainingSignal,
+  type SyncedEmployeeRecord,
+} from './lib/pyModelClient';
 import {
   auth,
   db,
@@ -95,7 +101,7 @@ function sortByCreatedDesc<T extends { createdAt?: Timestamp | null }>(items: T[
 
 const ROLE_STORAGE_PREFIX = 'dzone_session_role_';
 
-function readSessionRole(uid: string, canAdmin: boolean): UserRole | null {
+function readSessionRole(uid: string, canAdmin: boolean, canEmployee: boolean): UserRole | null {
   try {
     const raw = window.sessionStorage.getItem(`${ROLE_STORAGE_PREFIX}${uid}`);
     if (
@@ -107,6 +113,7 @@ function readSessionRole(uid: string, canAdmin: boolean): UserRole | null {
       return raw;
     }
     if (raw === 'admin' && canAdmin) return 'admin';
+    if (raw === 'employee' && canEmployee) return 'employee';
     return null;
   } catch {
     return null;
@@ -176,6 +183,12 @@ function DivineFashionsApp() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [financeLedger, setFinanceLedger] = useState<FinanceEntry[]>([]);
 
+  // Verified server-side Admin & Employee RBAC state
+  const [serverIsAdmin, setServerIsAdmin] = useState(false);
+  const [serverIsEmployee, setServerIsEmployee] = useState(false);
+  const [employeeRecord, setEmployeeRecord] = useState<SyncedEmployeeRecord | null>(null);
+  const [adminEmails, setAdminEmails] = useState<string[]>(['jpavisualsmedia@gmail.com']);
+
   const purgedDocsRef = useRef<Set<string>>(new Set());
   const ensuringProfileUidRef = useRef<string | null>(null);
   const alertsInitializedRef = useRef(false);
@@ -204,22 +217,26 @@ function DivineFashionsApp() {
     return () => window.clearTimeout(timer);
   }, [liveAlertBanner]);
 
-  // Role Resolution
-  const isAdmin = Boolean(firebaseUser && isAdminEmail(firebaseUser.email));
+  // Role Resolution (strictly blocks normal customers & sellers from Admin and Employee portals)
+  const isAdmin = Boolean(firebaseUser && (isAdminEmail(firebaseUser.email) || serverIsAdmin));
+  const isEmployee = Boolean(firebaseUser && (isAdmin || serverIsEmployee));
   const showRoleChooser = Boolean(firebaseUser && (sessionRole === null || rolePickerOpen));
   const userRole: UserRole = !firebaseUser
     ? 'buyer'
     : sessionRole === 'admin' && isAdmin
       ? 'admin'
-      : sessionRole === 'seller'
-        ? 'seller'
-        : sessionRole === 'service_supplier'
-          ? 'service_supplier'
-          : sessionRole === 'service_buyer'
-            ? 'service_buyer'
-            : 'buyer';
+      : sessionRole === 'employee' && isEmployee
+        ? 'employee'
+        : sessionRole === 'seller'
+          ? 'seller'
+          : sessionRole === 'service_supplier'
+            ? 'service_supplier'
+            : sessionRole === 'service_buyer'
+              ? 'service_buyer'
+              : 'buyer';
 
-  const isMarketplaceUser = userRole !== 'seller' && userRole !== 'admin';
+  const isMarketplaceUser =
+    userRole !== 'seller' && userRole !== 'admin' && userRole !== 'employee';
 
   // Enforce role-scoped view constraints
   useEffect(() => {
@@ -234,13 +251,18 @@ function DivineFashionsApp() {
       setCartOpen(false);
       setWishlistOpen(false);
       setSelectedProduct(null);
+    } else if (userRole === 'employee') {
+      if (activeView !== 'employee') setActiveView('employee');
+      setCartOpen(false);
+      setWishlistOpen(false);
+      setSelectedProduct(null);
     } else if (userRole === 'seller') {
       if (activeView !== 'seller') setActiveView('seller');
       setCartOpen(false);
       setWishlistOpen(false);
       setSelectedProduct(null);
     } else {
-      if (activeView === 'admin' || activeView === 'seller') {
+      if (activeView === 'admin' || activeView === 'employee' || activeView === 'seller') {
         if (userRole === 'service_supplier') {
           setActiveView('service_supplier');
         } else if (userRole === 'service_buyer') {
@@ -281,24 +303,56 @@ function DivineFashionsApp() {
         setAllPayouts([]);
         setEmployees([]);
         setFinanceLedger([]);
+        setServerIsAdmin(false);
+        setServerIsEmployee(false);
+        setEmployeeRecord(null);
+        setAdminEmails(['jpavisualsmedia@gmail.com']);
         alertsInitializedRef.current = false;
       } else {
-        const restored = readSessionRole(user.uid, isAdminEmail(user.email));
+        const primaryAdmin = isAdminEmail(user.email);
+        const restored = readSessionRole(user.uid, primaryAdmin, primaryAdmin);
         setSessionRole(restored);
         if (restored === 'service_buyer') setActiveView('services');
         else if (restored === 'service_supplier') setActiveView('service_supplier');
         else if (restored === 'seller') setActiveView('seller');
         else if (restored === 'admin') setActiveView('admin');
+        else if (restored === 'employee') setActiveView('employee');
         else if (restored === 'buyer') setActiveView('shop');
         else setRolePickerOpen(true);
+
+        // Fetch cryptographically verified server-side Admin / Employee access permissions
+        void fetchMyAccess()
+          .then((profile) => {
+            setServerIsAdmin(profile.isAdmin);
+            setServerIsEmployee(profile.isEmployee);
+            setEmployeeRecord(profile.employeeRecord);
+            if (profile.adminEmails && profile.adminEmails.length > 0) {
+              setAdminEmails(profile.adminEmails);
+            }
+            const verifiedRestored = readSessionRole(
+              user.uid,
+              primaryAdmin || profile.isAdmin,
+              primaryAdmin || profile.isAdmin || profile.isEmployee
+            );
+            if (verifiedRestored === 'admin' || verifiedRestored === 'employee') {
+              setSessionRole(verifiedRestored);
+              setActiveView(verifiedRestored);
+              setRolePickerOpen(false);
+            }
+          })
+          .catch(() => {
+            setServerIsAdmin(false);
+            setServerIsEmployee(false);
+            setEmployeeRecord(null);
+          });
       }
     });
     return unsubscribe;
   }, []);
 
-  // Shop catalog listener
+  // Shop catalog listener (also powers Employee Portal Catalog Monitor & Python AI Engine)
   useEffect(() => {
-    if (!authReady || showRoleChooser || !isMarketplaceUser) return;
+    if (!authReady || showRoleChooser || (!isMarketplaceUser && userRole !== 'employee')) return;
     setLoadingProducts(true);
     const productsQuery = query(
       collection(db, 'products'),
@@ -320,7 +374,7 @@ function DivineFashionsApp() {
       }
     );
     return unsubscribe;
-  }, [authReady, isMarketplaceUser, showRoleChooser]);
+  }, [authReady, isMarketplaceUser, userRole, showRoleChooser]);
 
   const uid = firebaseUser?.uid ?? null;
 
@@ -754,13 +808,21 @@ function DivineFashionsApp() {
 
   const handleSelectRole = (role: UserRole) => {
     if (!firebaseUser) return;
-    const resolvedRole: UserRole = role === 'admin' && !isAdmin ? 'buyer' : role;
+    const resolvedRole: UserRole =
+      role === 'admin' && !isAdmin
+        ? 'buyer'
+        : role === 'employee' && !isEmployee
+          ? 'buyer'
+          : role;
     writeSessionRole(firebaseUser.uid, resolvedRole);
     setSessionRole(resolvedRole);
     setRolePickerOpen(false);
     if (resolvedRole === 'admin') {
       setActiveView('admin');
       showToast('Opened D-Zone Admin Console.');
+    } else if (resolvedRole === 'employee') {
+      setActiveView('employee');
+      showToast('Opened D-Zone Employee Portal.');
     } else if (resolvedRole === 'seller') {
       setActiveView('seller');
       showToast('Opened D-Zone Seller Hub.');
@@ -831,6 +893,13 @@ function DivineFashionsApp() {
     try {
       await addOrIncrementCartItem(firebaseUser.uid, product, size, cartItems);
       showToast(`Added ${product.title} (${size}) to your synced bag.`);
+      void logUserTrainingSignal({
+        eventType: 'activity',
+        action: 'add_to_bag',
+        category: product.category,
+        text: `${product.title} ${product.brand}`,
+        userLabel: firebaseUser.email || 'buyer',
+      });
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to add item to bag.');
     }
@@ -852,13 +921,46 @@ function DivineFashionsApp() {
     const exists = wishlistItems.some((w) => w.productId === product.productId);
     await toggleWishlistProduct(firebaseUser.uid, product, exists);
     showToast(exists ? 'Removed from wishlist.' : `Saved ${product.title} to wishlist.`);
+    if (!exists) {
+      void logUserTrainingSignal({
+        eventType: 'activity',
+        action: 'wishlist_save',
+        category: product.category,
+        text: `${product.title} ${product.brand}`,
+        userLabel: firebaseUser.email || 'buyer',
+      });
+    }
   };
 
   const handleNavigateMarketplaceView = (view: AppView) => {
     if (showRoleChooser) return;
-    if (userRole === 'admin') {
+
+    // Strictly restrict Admin and Employee top-level tabs to verified staff/admins only
+    if (view === 'admin') {
+      if (!isAdmin || !firebaseUser) {
+        showToast('Admin Console is restricted to authorized Admin accounts only.');
+        return;
+      }
+      writeSessionRole(firebaseUser.uid, 'admin');
+      setSessionRole('admin');
       setActiveView('admin');
-    } else if (userRole === 'seller') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (view === 'employee') {
+      if (!isEmployee || !firebaseUser) {
+        showToast('Employee Portal is restricted to registered D-Zone employees.');
+        return;
+      }
+      writeSessionRole(firebaseUser.uid, 'employee');
+      setSessionRole('employee');
+      setActiveView('employee');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (userRole === 'seller') {
       setActiveView('seller');
     } else if (
       view === 'shop' ||
@@ -896,10 +998,21 @@ function DivineFashionsApp() {
         bagCount={bagCount}
         newServiceAlertCount={newServiceAlertCount}
         isSignedIn={Boolean(firebaseUser)}
+        canAccessAdmin={isAdmin}
+        canAccessEmployee={isEmployee}
         choosingRole={showRoleChooser}
         onNavigateView={handleNavigateMarketplaceView}
         onQuickCategory={(cat) => {
           setActiveCategory(cat);
+          if (cat !== 'All') {
+            void logUserTrainingSignal({
+              eventType: 'activity',
+              action: 'category_browse',
+              category: cat,
+              text: cat,
+              userLabel: firebaseUser?.email || 'guest',
+            });
+          }
           if (!showRoleChooser && isMarketplaceUser) {
             setActiveView('shop');
             window.setTimeout(() => {
@@ -927,8 +1040,10 @@ function DivineFashionsApp() {
               userProfile={userProfile}
               sellerStore={sellerStore}
               serviceProvider={serviceProvider}
+              employeeRecord={employeeRecord}
               newServiceAlertCount={newServiceAlertCount}
               canAccessAdmin={isAdmin}
+              canAccessEmployee={isEmployee}
               currentRole={sessionRole}
               canDismiss={sessionRole !== null}
               onSelectRole={handleSelectRole}
@@ -939,7 +1054,7 @@ function DivineFashionsApp() {
           </GlossyViewTransition>
         ) : (
           <>
-            {userRole === 'admin' && firebaseUser && (
+            {userRole === 'admin' && isAdmin && firebaseUser && (
               <GlossyViewTransition key="view-admin">
                 <AdminDashboard
                   firebaseUser={firebaseUser}
@@ -950,6 +1065,28 @@ function DivineFashionsApp() {
                   allPayouts={allPayouts}
                   employees={employees}
                   financeLedger={financeLedger}
+                  adminEmails={adminEmails}
+                  onAdminEmailsChanged={setAdminEmails}
+                  onOpenEmployeePortal={() => handleNavigateMarketplaceView('employee')}
+                  onOpenRolePicker={handleOpenRolePicker}
+                  onSwitchAccount={handleGlobalSwitchAccount}
+                  onSignOut={handleGlobalSignOut}
+                  onNotify={showToast}
+                />
+              </GlossyViewTransition>
+            )}
+
+            {userRole === 'employee' && isEmployee && firebaseUser && (
+              <GlossyViewTransition key="view-employee">
+                <EmployeePortal
+                  firebaseUser={firebaseUser}
+                  employeeRecord={employeeRecord}
+                  isAdmin={isAdmin}
+                  products={liveProducts}
+                  orders={allOrders}
+                  onOpenAdminTab={
+                    isAdmin ? () => handleNavigateMarketplaceView('admin') : undefined
+                  }
                   onOpenRolePicker={handleOpenRolePicker}
                   onSwitchAccount={handleGlobalSwitchAccount}
                   onSignOut={handleGlobalSignOut}
@@ -985,8 +1122,28 @@ function DivineFashionsApp() {
                   wishlist={wishlistItems}
                   userProfile={userProfile}
                   isSignedIn={Boolean(firebaseUser)}
-                  onCategoryChange={setActiveCategory}
-                  onSelectProduct={setSelectedProduct}
+                  onCategoryChange={(cat) => {
+                    setActiveCategory(cat);
+                    if (cat !== 'All') {
+                      void logUserTrainingSignal({
+                        eventType: 'activity',
+                        action: 'category_filter',
+                        category: cat,
+                        text: cat,
+                        userLabel: firebaseUser?.email || 'guest',
+                      });
+                    }
+                  }}
+                  onSelectProduct={(prod) => {
+                    setSelectedProduct(prod);
+                    void logUserTrainingSignal({
+                      eventType: 'activity',
+                      action: 'product_view',
+                      category: prod.category,
+                      text: `${prod.title} ${prod.brand}`,
+                      userLabel: firebaseUser?.email || 'guest',
+                    });
+                  }}
                   onQuickAdd={handleAddToBag}
                   onToggleWishlist={handleToggleWishlist}
                   onOpenWishlist={() => {

@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import { GoogleGenAI, ThinkingLevel, Type, type Schema } from '@google/genai';
+import { spawn } from 'child_process';
+import crypto from 'crypto';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -7,6 +9,12 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const FIREBASE_PROJECT_ID = 'dzone-777';
+const PRIMARY_ADMIN_EMAIL = 'jpavisualsmedia@gmail.com';
+const DATA_DIR = path.resolve(__dirname, 'data');
+const ACCESS_REGISTRY_PATH = path.resolve(DATA_DIR, 'access_registry.json');
+const PYTHON_SCRIPT_PATH = path.resolve(__dirname, 'python_model', 'dzone_model.py');
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -592,9 +600,551 @@ function sanitizeDraft(mode: AgentMode, raw: unknown): Record<string, unknown> {
   return out;
 }
 
+// ==================== FIREBASE ID TOKEN VERIFICATION & RBAC REGISTRY ====================
+
+interface VerifiedCaller {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+  name: string;
+}
+
+interface SyncedEmployeeEntry {
+  employeeId: string;
+  email: string;
+  fullName: string;
+  roleTitle: string;
+  department: string;
+  status: 'active' | 'on_leave' | 'inactive';
+  joinedDate: string;
+  phone: string;
+  notes: string;
+}
+
+interface AccessRegistry {
+  adminEmails: string[];
+  employees: SyncedEmployeeEntry[];
+  updatedAt: string;
+}
+
+let cachedCerts: Record<string, string> = {};
+let certsExpireAt = 0;
+
+async function getFirebasePublicCerts(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (now < certsExpireAt && Object.keys(cachedCerts).length > 0) {
+    return cachedCerts;
+  }
+  const resp = await fetch(
+    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
+  );
+  if (!resp.ok) {
+    throw new Error('Unable to fetch Firebase authentication certificates.');
+  }
+  const cacheControl = resp.headers.get('cache-control') || '';
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+  const maxAgeSecs = maxAgeMatch ? Math.max(60, Number(maxAgeMatch[1])) : 3600;
+  cachedCerts = (await resp.json()) as Record<string, string>;
+  certsExpireAt = now + maxAgeSecs * 1000;
+  return cachedCerts;
+}
+
+function base64UrlDecode(input: string): Buffer {
+  const normalized = input.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+  return Buffer.from(normalized + pad, 'base64');
+}
+
+async function verifyFirebaseBearerToken(req: Request): Promise<VerifiedCaller> {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    throw new Error('Authentication required.');
+  }
+  const token = authHeader.slice('Bearer '.length).trim();
+  const parts = token.split('.');
+  if (parts.length !== 3) {
+    throw new Error('Invalid authentication token format.');
+  }
+
+  const [headerB64, payloadB64, sigB64] = parts;
+  const header = JSON.parse(base64UrlDecode(headerB64).toString('utf8')) as {
+    alg?: string;
+    kid?: string;
+  };
+  const payload = JSON.parse(base64UrlDecode(payloadB64).toString('utf8')) as {
+    aud?: string;
+    iss?: string;
+    sub?: string;
+    exp?: number;
+    iat?: number;
+    email?: string;
+    email_verified?: boolean;
+    name?: string;
+  };
+
+  if (header.alg !== 'RS256' || !header.kid) {
+    throw new Error('Unsupported token algorithm.');
+  }
+
+  const certs = await getFirebasePublicCerts();
+  const certPem = certs[header.kid];
+  if (!certPem) {
+    throw new Error('Unrecognized signing certificate.');
+  }
+
+  const verifier = crypto.createVerify('RSA-SHA256');
+  verifier.update(`${headerB64}.${payloadB64}`);
+  verifier.end();
+  const signatureValid = verifier.verify(certPem, base64UrlDecode(sigB64));
+  if (!signatureValid) {
+    throw new Error('Token signature verification failed.');
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (payload.aud !== FIREBASE_PROJECT_ID) {
+    throw new Error('Token audience mismatch.');
+  }
+  if (payload.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`) {
+    throw new Error('Token issuer mismatch.');
+  }
+  if (!payload.sub || typeof payload.sub !== 'string') {
+    throw new Error('Token missing subject.');
+  }
+  if (!payload.exp || payload.exp <= nowSec) {
+    throw new Error('Authentication token expired.');
+  }
+  if (payload.iat && payload.iat > nowSec + 300) {
+    throw new Error('Authentication token issued in the future.');
+  }
+
+  return {
+    uid: payload.sub,
+    email: (payload.email || '').trim().toLowerCase(),
+    emailVerified: Boolean(payload.email_verified),
+    name: (payload.name || '').trim(),
+  };
+}
+
+function readAccessRegistry(): AccessRegistry {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(ACCESS_REGISTRY_PATH)) {
+      const initial: AccessRegistry = {
+        adminEmails: [PRIMARY_ADMIN_EMAIL],
+        employees: [],
+        updatedAt: new Date().toISOString(),
+      };
+      fs.writeFileSync(ACCESS_REGISTRY_PATH, JSON.stringify(initial, null, 2), 'utf8');
+      return initial;
+    }
+    const parsed = JSON.parse(fs.readFileSync(ACCESS_REGISTRY_PATH, 'utf8')) as Partial<AccessRegistry>;
+    const adminSet = new Set<string>([PRIMARY_ADMIN_EMAIL]);
+    if (Array.isArray(parsed.adminEmails)) {
+      for (const e of parsed.adminEmails) {
+        if (typeof e === 'string' && e.includes('@')) {
+          adminSet.add(e.trim().toLowerCase());
+        }
+      }
+    }
+    return {
+      adminEmails: Array.from(adminSet),
+      employees: Array.isArray(parsed.employees) ? parsed.employees : [],
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch {
+    return {
+      adminEmails: [PRIMARY_ADMIN_EMAIL],
+      employees: [],
+      updatedAt: new Date().toISOString(),
+    };
+  }
+}
+
+function writeAccessRegistry(registry: AccessRegistry): void {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmpPath = `${ACCESS_REGISTRY_PATH}.tmp`;
+  fs.writeFileSync(
+    tmpPath,
+    JSON.stringify({ ...registry, updatedAt: new Date().toISOString() }, null, 2),
+    'utf8'
+  );
+  fs.renameSync(tmpPath, ACCESS_REGISTRY_PATH);
+}
+
+function resolveCallerAccess(caller: VerifiedCaller) {
+  const reg = readAccessRegistry();
+  const normalizedEmail = caller.email.trim().toLowerCase();
+  const isPrimaryAdmin = normalizedEmail === PRIMARY_ADMIN_EMAIL && caller.emailVerified;
+  const isAdmin =
+    Boolean(normalizedEmail) &&
+    caller.emailVerified &&
+    (isPrimaryAdmin || reg.adminEmails.includes(normalizedEmail));
+
+  const employeeRecord =
+    reg.employees.find(
+      (emp) => emp.email.trim().toLowerCase() === normalizedEmail && emp.status === 'active'
+    ) || null;
+
+  const isEmployee = Boolean(isAdmin || employeeRecord);
+  return {
+    isAdmin,
+    isPrimaryAdmin,
+    isEmployee,
+    employeeRecord,
+    adminEmails: reg.adminEmails,
+  };
+}
+
+// ==================== INTERNAL PYTHON MODEL PROCESS RUNNER ====================
+
+function runPythonModel(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('python3', [PYTHON_SCRIPT_PATH], {
+      shell: false,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        child.kill('SIGKILL');
+        reject(new Error('Internal Python model timed out.'));
+      }
+    }, 15000);
+
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8');
+    });
+
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
+
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      if (!settled) {
+        settled = true;
+        reject(new Error(`Unable to start Python model: ${err.message}`));
+      }
+    });
+
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (settled) return;
+      settled = true;
+
+      try {
+        const parsed = JSON.parse(stdout.trim() || '{}') as Record<string, unknown>;
+        if (code !== 0 || typeof parsed.error === 'string') {
+          reject(new Error(String(parsed.error || stderr.trim() || 'Python model execution failed.')));
+          return;
+        }
+        resolve(parsed);
+      } catch {
+        reject(new Error(stderr.trim() || 'Invalid response returned by Python model.'));
+      }
+    });
+
+    child.stdin.write(JSON.stringify(payload));
+    child.stdin.end();
+  });
+}
+
+// Lightweight per-IP rate limiter for public user signal auto-training endpoint
+const signalRateMap = new Map<string, { count: number; resetAt: number }>();
+function checkSignalRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = signalRateMap.get(ip);
+  if (!entry || now > entry.resetAt) {
+    signalRateMap.set(ip, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (entry.count >= 60) return false;
+  entry.count += 1;
+  return true;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+
+  // 1. Verified Role & Access Check (Admin / Employee Portal Gate)
+  app.get('/api/access/me', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      res.json({
+        email: caller.email,
+        isAdmin: access.isAdmin,
+        isPrimaryAdmin: access.isPrimaryAdmin,
+        isEmployee: access.isEmployee,
+        employeeRecord: access.employeeRecord,
+        adminEmails: access.isAdmin ? access.adminEmails : [],
+      });
+    } catch (error) {
+      res.status(401).json({
+        error: error instanceof Error ? error.message : 'Unauthorized',
+      });
+    }
+  });
+
+  // 2. Grant Admin Access to Another Email (Admin-Only)
+  app.post('/api/access/admins', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isAdmin) {
+        res.status(403).json({ error: 'Admin access required.' });
+        return;
+      }
+
+      const rawEmail = String((req.body as { email?: string })?.email || '')
+        .trim()
+        .toLowerCase();
+      if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || rawEmail.length > 160) {
+        res.status(400).json({ error: 'Please enter a valid email address.' });
+        return;
+      }
+
+      const reg = readAccessRegistry();
+      if (!reg.adminEmails.includes(rawEmail)) {
+        reg.adminEmails.push(rawEmail);
+        writeAccessRegistry(reg);
+      }
+      res.json({ ok: true, adminEmails: reg.adminEmails });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 3. Revoke Admin Access from Another Email (Admin-Only; primary admin protected)
+  app.delete('/api/access/admins', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isAdmin) {
+        res.status(403).json({ error: 'Admin access required.' });
+        return;
+      }
+
+      const rawEmail = String((req.body as { email?: string })?.email || '')
+        .trim()
+        .toLowerCase();
+      if (!rawEmail || rawEmail === PRIMARY_ADMIN_EMAIL) {
+        res.status(400).json({ error: 'The primary owner admin email cannot be removed.' });
+        return;
+      }
+
+      const reg = readAccessRegistry();
+      reg.adminEmails = reg.adminEmails.filter((e) => e !== rawEmail);
+      writeAccessRegistry(reg);
+      res.json({ ok: true, adminEmails: reg.adminEmails });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 4. Sync Active Employee Directory Emails to Server Access Gate (Admin-Only)
+  app.post('/api/access/sync-employees', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isAdmin) {
+        res.status(403).json({ error: 'Admin access required.' });
+        return;
+      }
+
+      const incoming = Array.isArray((req.body as { employees?: unknown[] })?.employees)
+        ? ((req.body as { employees: Record<string, unknown>[] }).employees)
+        : [];
+
+      const cleaned: SyncedEmployeeEntry[] = incoming
+        .slice(0, 300)
+        .filter((e) => typeof e?.email === 'string' && e.email.includes('@'))
+        .map((e) => ({
+          employeeId: String(e.employeeId || '').slice(0, 128),
+          email: String(e.email || '').trim().toLowerCase().slice(0, 160),
+          fullName: String(e.fullName || '').trim().slice(0, 80),
+          roleTitle: String(e.roleTitle || '').trim().slice(0, 80),
+          department: String(e.department || 'Operations').trim().slice(0, 60),
+          status:
+            e.status === 'on_leave' || e.status === 'inactive' ? e.status : 'active',
+          joinedDate: String(e.joinedDate || '').slice(0, 20),
+          phone: String(e.phone || '').slice(0, 24),
+          notes: String(e.notes || '').slice(0, 240),
+        }));
+
+      const reg = readAccessRegistry();
+      reg.employees = cleaned;
+      writeAccessRegistry(reg);
+      res.json({ ok: true, syncedCount: cleaned.length });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 5. Auto-Train Python Model from Real User Searches, Suggestions, Feedback & Activities
+  app.post('/api/pymodel/signal', async (req: Request, res: Response) => {
+    const clientIp = String(req.ip || req.socket.remoteAddress || 'unknown');
+    if (!checkSignalRateLimit(clientIp)) {
+      res.status(429).json({ error: 'Too many activity events.' });
+      return;
+    }
+
+    try {
+      const body = req.body as {
+        eventType?: string;
+        text?: string;
+        category?: string;
+        action?: string;
+        rating?: number;
+        userLabel?: string;
+      };
+      const eventType = String(body?.eventType || '').trim().toLowerCase();
+      if (!['search', 'suggestion', 'feedback', 'activity'].includes(eventType)) {
+        res.status(400).json({ error: 'Invalid signal event type.' });
+        return;
+      }
+
+      const result = await runPythonModel({
+        action: 'train',
+        eventType,
+        text: typeof body.text === 'string' ? body.text.slice(0, 500) : '',
+        category: typeof body.category === 'string' ? body.category.slice(0, 80) : '',
+        actionName: typeof body.action === 'string' ? body.action.slice(0, 60) : '',
+        rating: typeof body.rating === 'number' ? body.rating : undefined,
+        userLabel: typeof body.userLabel === 'string' ? body.userLabel.slice(0, 80) : 'shopper',
+      });
+
+      res.json({
+        ok: true,
+        trainedEpochs: result.trainedEpochs,
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to record training signal.',
+      });
+    }
+  });
+
+  // 6. Python Model Live Status & Training Metrics (Admin & Employee ONLY)
+  app.get('/api/pymodel/status', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isAdmin && !access.isEmployee) {
+        res.status(403).json({ error: 'Restricted to authorized Admin and Employee accounts.' });
+        return;
+      }
+      const status = await runPythonModel({ action: 'status' });
+      res.json(status);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unauthorized';
+      const code = msg.includes('Authentication') || msg.includes('Token') ? 401 : 500;
+      res.status(code).json({ error: msg });
+    }
+  });
+
+  // 7. Python Model SSRF-Safe URL Fetch & Structured Detail Extractor (Admin & Employee ONLY)
+  app.post('/api/pymodel/extract-url', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isAdmin && !access.isEmployee) {
+        res.status(403).json({ error: 'Restricted to authorized Admin and Employee accounts.' });
+        return;
+      }
+
+      const body = req.body as { url?: string; targetType?: string };
+      const url = typeof body?.url === 'string' ? body.url.trim().slice(0, 1000) : '';
+      if (!url) {
+        res.status(400).json({ error: 'Please provide a valid public http(s) URL.' });
+        return;
+      }
+      const targetType = body?.targetType === 'service' ? 'service' : 'product';
+
+      const extracted = await runPythonModel({
+        action: 'extract_url',
+        url,
+        targetType,
+      });
+      res.json(extracted);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unable to fetch URL.';
+      const code = msg.includes('Authentication') || msg.includes('Token') ? 401 : 400;
+      res.status(code).json({ error: msg });
+    }
+  });
+
+  // 8. Python Model General Task Runner (Admin & Employee ONLY)
+  app.post('/api/pymodel/ask', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isAdmin && !access.isEmployee) {
+        res.status(403).json({ error: 'Restricted to authorized Admin and Employee accounts.' });
+        return;
+      }
+
+      const body = req.body as { prompt?: string; snapshot?: Record<string, unknown> };
+      const prompt = typeof body?.prompt === 'string' ? body.prompt.trim().slice(0, 1500) : '';
+      if (!prompt) {
+        res.status(400).json({ error: 'Please enter a command, question, or URL for the Python model.' });
+        return;
+      }
+
+      const result = await runPythonModel({
+        action: 'ask',
+        prompt,
+        snapshot: body?.snapshot && typeof body.snapshot === 'object' ? body.snapshot : {},
+      });
+      res.json(result);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unable to run Python model task.';
+      const code = msg.includes('Authentication') || msg.includes('Token') ? 401 : 400;
+      res.status(code).json({ error: msg });
+    }
+  });
+
+  // 9. Explicitly Teach / Train the Internal Python Model (Admin & Employee ONLY)
+  app.post('/api/pymodel/teach', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isAdmin && !access.isEmployee) {
+        res.status(403).json({ error: 'Restricted to authorized Admin and Employee accounts.' });
+        return;
+      }
+
+      const body = req.body as { keyword?: string; category?: string; text?: string };
+      const text = typeof body?.text === 'string' ? body.text.trim().slice(0, 500) : '';
+      const keyword = typeof body?.keyword === 'string' ? body.keyword.trim().slice(0, 100) : '';
+      const category = typeof body?.category === 'string' ? body.category.trim().slice(0, 80) : '';
+      if (!text && !keyword) {
+        res.status(400).json({ error: 'Enter a keyword, rule, or training sample.' });
+        return;
+      }
+
+      const result = await runPythonModel({
+        action: 'train',
+        eventType: 'teach',
+        keyword,
+        category,
+        text,
+        userLabel: caller.email,
+      });
+      const status = await runPythonModel({ action: 'status' });
+      res.json({ ok: true, result, status });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unable to train Python model.';
+      const code = msg.includes('Authentication') || msg.includes('Token') ? 401 : 400;
+      res.status(code).json({ error: msg });
+    }
+  });
 
   app.post('/api/agent/intake', async (req: Request, res: Response) => {
     try {

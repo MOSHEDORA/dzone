@@ -21,8 +21,9 @@ import {
   Tv,
   User as UserIcon,
 } from 'lucide-react';
-import { useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { formatINR, getDiscountPercent } from '../lib/format';
+import { logUserTrainingSignal } from '../lib/pyModelClient';
 import {
   CATEGORY_TILES,
   getCategoryMeta,
@@ -225,7 +226,48 @@ export function BuyerStorefront({
   const [sortBy, setSortBy] = useState<SortKey>('featured');
   const [addingId, setAddingId] = useState<string | null>(null);
   const [cardImageIndex, setCardImageIndex] = useState<Record<string, number>>({});
+  const [feedbackKind, setFeedbackKind] = useState<'suggestion' | 'feedback'>('suggestion');
+  const [feedbackText, setFeedbackText] = useState('');
+  const [feedbackRating, setFeedbackRating] = useState<number>(5);
+  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const heroRef = useRef<HTMLElement | null>(null);
+
+  // Auto-train internal Python model from customer search queries (debounced 1.2s)
+  useEffect(() => {
+    const clean = searchQuery.trim();
+    if (clean.length < 2) return;
+    const timer = window.setTimeout(() => {
+      void logUserTrainingSignal({
+        eventType: 'search',
+        text: clean,
+        category: activeCategory !== 'All' ? activeCategory : undefined,
+        userLabel: userProfile?.email || 'shopper',
+      });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, activeCategory, userProfile?.email]);
+
+  const handleSubmitCustomerSignal = async (e: FormEvent) => {
+    e.preventDefault();
+    const clean = feedbackText.trim();
+    if (clean.length < 3 || submittingFeedback) return;
+    setSubmittingFeedback(true);
+    try {
+      await logUserTrainingSignal({
+        eventType: feedbackKind,
+        text: clean,
+        category: activeCategory !== 'All' ? activeCategory : undefined,
+        rating: feedbackKind === 'feedback' ? feedbackRating : undefined,
+        userLabel: userProfile?.displayName || userProfile?.email || 'shopper',
+      });
+      setFeedbackText('');
+      setFeedbackSent(true);
+      window.setTimeout(() => setFeedbackSent(false), 4000);
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
 
   const { scrollYProgress: heroScroll } = useScroll({
     target: heroRef,
@@ -850,6 +892,106 @@ export function BuyerStorefront({
               <p className="text-sm text-[#57524C] leading-relaxed">{block.copy}</p>
             </motion.div>
           ))}
+        </div>
+      </section>
+
+      {/* Section 5: Customer Suggestions & Feedback (Feeds D-Zone Auto-Learning) */}
+      <section className="border-t border-[#E7E3DC] bg-[#FAF9F7]">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+          <div className="bg-white border border-[#E7E3DC] p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-5">
+              <p className="text-xs font-medium text-[#9E1B32]">Improve D-Zone</p>
+              <h3 className="font-editorial text-2xl font-semibold text-[#171514] mt-1">
+                Share a Product Suggestion or Feedback
+              </h3>
+              <p className="text-xs sm:text-sm text-[#57524C] mt-1.5 leading-relaxed">
+                Looking for a brand, category, or faster delivery slot? Tell us what you want to
+                see next on D-Zone.
+              </p>
+            </div>
+
+            <form
+              onSubmit={(e) => void handleSubmitCustomerSignal(e)}
+              className="lg:col-span-7 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex border border-[#DCD5CA] bg-[#FAF9F7] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setFeedbackKind('suggestion')}
+                    className={`px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      feedbackKind === 'suggestion'
+                        ? 'bg-[#171514] text-white'
+                        : 'text-[#4A453F] hover:text-[#171514]'
+                    }`}
+                  >
+                    Suggestion
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFeedbackKind('feedback')}
+                    className={`px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      feedbackKind === 'feedback'
+                        ? 'bg-[#171514] text-white'
+                        : 'text-[#4A453F] hover:text-[#171514]'
+                    }`}
+                  >
+                    Experience Feedback
+                  </button>
+                </div>
+
+                {feedbackKind === 'feedback' && (
+                  <div className="flex items-center gap-1 text-xs text-[#4A453F]">
+                    <span>Rating:</span>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setFeedbackRating(n)}
+                        className={`w-7 h-7 border text-xs font-mono tabular-nums cursor-pointer ${
+                          feedbackRating === n
+                            ? 'bg-[#9E1B32] text-white border-[#9E1B32]'
+                            : 'bg-white text-[#4A453F] border-[#DCD5CA]'
+                        }`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={400}
+                  value={feedbackText}
+                  onChange={(e) => setFeedbackText(e.target.value)}
+                  placeholder={
+                    feedbackKind === 'suggestion'
+                      ? 'Suggest a product, brand, or service you want on D-Zone...'
+                      : 'Share feedback about shopping, pricing, or delivery...'
+                  }
+                  className="flex-1 min-h-[42px] px-3.5 border border-[#DCD5CA] text-sm text-[#171514] focus:outline-none focus:border-[#171514]"
+                />
+                <button
+                  type="submit"
+                  disabled={submittingFeedback || feedbackText.trim().length < 3}
+                  className="gloss-btn min-h-[42px] px-5 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45"
+                >
+                  {submittingFeedback ? 'Sending...' : 'Submit'}
+                </button>
+              </div>
+
+              {feedbackSent && (
+                <p className="text-xs text-emerald-700 font-medium">
+                  Thank you! Your input has been recorded to improve D-Zone recommendations.
+                </p>
+              )}
+            </form>
+          </div>
         </div>
       </section>
 

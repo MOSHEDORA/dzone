@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BellRing,
+  Briefcase,
   LogOut,
   RefreshCw,
   ShieldCheck,
@@ -12,6 +13,7 @@ import {
   Store,
 } from 'lucide-react';
 import { useState } from 'react';
+import type { SyncedEmployeeRecord } from '../lib/pyModelClient';
 import type { SellerStore, ServiceProviderProfile, UserProfile, UserRole } from '../types';
 
 interface RoleSelectorScreenProps {
@@ -19,8 +21,10 @@ interface RoleSelectorScreenProps {
   userProfile: UserProfile | null;
   sellerStore: SellerStore | null;
   serviceProvider: ServiceProviderProfile | null;
+  employeeRecord: SyncedEmployeeRecord | null;
   newServiceAlertCount: number;
   canAccessAdmin: boolean;
+  canAccessEmployee: boolean;
   currentRole: UserRole | null;
   canDismiss: boolean;
   onSelectRole: (role: UserRole) => void;
@@ -46,8 +50,10 @@ export function RoleSelectorScreen({
   userProfile,
   sellerStore,
   serviceProvider,
+  employeeRecord,
   newServiceAlertCount,
   canAccessAdmin,
+  canAccessEmployee,
   currentRole,
   canDismiss,
   onSelectRole,
@@ -118,15 +124,32 @@ export function RoleSelectorScreen({
     },
   ];
 
+  if (canAccessEmployee) {
+    roleCards.push({
+      role: 'employee',
+      kicker: 'Restricted Staff Portal',
+      title: 'Continue as Employee',
+      description:
+        'Access your internal staff desk, monitor catalog & out-of-stock alerts, and run the internal Python AI model for URL updates.',
+      cta: 'Open Employee Portal',
+      meta: employeeRecord
+        ? `${employeeRecord.roleTitle} · ${employeeRecord.department}`
+        : 'Staff Operations · Catalog Monitor · Python AI Engine',
+      orbGradient: 'linear-gradient(135deg, #334155 0%, #64748B 100%)',
+      bubbleTint: 'rgba(51, 65, 85, 0.14)',
+      icon: Briefcase,
+    });
+  }
+
   if (canAccessAdmin) {
     roleCards.push({
       role: 'admin',
       kicker: 'Executive Control',
       title: 'Continue as Admin',
       description:
-        'Inspect earnings by buyer and seller, track losses and accounting ledger entries, approve payouts, and manage staff.',
+        'Inspect earnings, track losses, grant admin/employee access, manage payroll, and train the internal Python AI engine.',
       cta: 'Open Admin Console',
-      meta: 'Finance Ledger · Users · Payroll & Oversight',
+      meta: 'Finance Ledger · Access Control · Python AI Engine',
       orbGradient: 'linear-gradient(135deg, #171514 0%, #44403C 100%)',
       bubbleTint: 'rgba(23, 21, 20, 0.12)',
       icon: ShieldCheck,
