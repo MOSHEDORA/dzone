@@ -30,6 +30,7 @@ import {
   getFirstInStockSize,
   getProductImages,
   getProductSizeStock,
+  isSingleVariantProduct,
   normalizeCategory,
   type CategoryTileMeta,
   type GarmentSize,
@@ -667,6 +668,7 @@ export function BuyerStorefront({
                 const sizeStock = getProductSizeStock(product);
                 const defaultSize = getFirstInStockSize(product);
                 const defaultSizeQty = sizeStock[defaultSize] ?? 0;
+                const singleVariant = isSingleVariantProduct(product);
 
                 const stepCardImage = (delta: number) => {
                   if (images.length <= 1) return;
@@ -778,7 +780,9 @@ export function BuyerStorefront({
                                 ? 'Out of Stock'
                                 : addingId === product.productId
                                   ? 'Adding...'
-                                  : `Quick Add · ${defaultSize} (${defaultSizeQty} left)`}
+                                  : singleVariant && defaultSize === 'Standard'
+                                    ? `Quick Add (${defaultSizeQty} left)`
+                                    : `Quick Add · ${defaultSize} (${defaultSizeQty} left)`}
                             </span>
                           </motion.button>
                         </div>
@@ -814,20 +818,32 @@ export function BuyerStorefront({
 
                           {/* Per-Variant / Size Live Availability Breakdown */}
                           <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono tabular-nums text-[#57524C]">
-                            {product.sizes.map((sz, szIdx) => {
-                              const qty = sizeStock[sz] ?? 0;
-                              return (
-                                <span
-                                  key={`${product.productId}-${sz}`}
-                                  className={qty <= 0 ? 'text-[#A39A8E] line-through' : ''}
-                                >
-                                  {sz} ({qty})
-                                  {szIdx < product.sizes.length - 1 ? (
-                                    <span className="ml-2 text-[#D5CEC3] no-underline">·</span>
-                                  ) : null}
-                                </span>
-                              );
-                            })}
+                            {singleVariant ? (
+                              <span className={outOfStock ? 'text-[#A39A8E]' : ''}>
+                                {defaultSize === 'Free Size'
+                                  ? outOfStock
+                                    ? 'Free Size · Out of stock'
+                                    : `Free Size · ${defaultSizeQty} available`
+                                  : outOfStock
+                                    ? 'Out of stock'
+                                    : `In Stock · ${defaultSizeQty} available`}
+                              </span>
+                            ) : (
+                              product.sizes.map((sz, szIdx) => {
+                                const qty = sizeStock[sz] ?? 0;
+                                return (
+                                  <span
+                                    key={`${product.productId}-${sz}`}
+                                    className={qty <= 0 ? 'text-[#A39A8E] line-through' : ''}
+                                  >
+                                    {sz} ({qty})
+                                    {szIdx < product.sizes.length - 1 ? (
+                                      <span className="ml-2 text-[#D5CEC3] no-underline">·</span>
+                                    ) : null}
+                                  </span>
+                                );
+                              })
+                            )}
                           </div>
                         </div>
 

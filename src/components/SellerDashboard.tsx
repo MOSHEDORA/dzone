@@ -55,6 +55,8 @@ import {
   getCategoryMeta,
   getProductImages,
   getProductSizeStock,
+  inferDefaultVariantMode,
+  isSingleVariantOption,
   normalizeCategory,
   SCHEMA_LIMITS,
   VALID_CATEGORIES,
@@ -143,6 +145,7 @@ export function SellerDashboard({
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [productForm, setProductForm] = useState<ProductFormInput>(() => createInitialProductForm());
+  const [variantModeTouched, setVariantModeTouched] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
   const [productSaveError, setProductSaveError] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -175,6 +178,49 @@ export function SellerDashboard({
   );
   const [storeCity, setStoreCity] = useState('');
   const [savingStore, setSavingStore] = useState(false);
+
+  // Smart auto-detection: switch between Single Variant (Free Size / Standard) and Multi-Size
+  // as the seller enters a title, sub-category, or changes category on a new product.
+  useEffect(() => {
+    if (!showProductForm || editingProductId || variantModeTouched) return;
+    const inferred = inferDefaultVariantMode(
+      productForm.category,
+      productForm.title,
+      productForm.subCategory
+    );
+    setProductForm((prev) => {
+      const currentTotal = Math.max(
+        1,
+        prev.sizes.reduce((sum, sz) => sum + Math.max(0, Math.floor(Number(prev.sizeStock[sz]) || 0)), 0)
+      );
+      if (inferred.singleVariant) {
+        if (prev.sizes.length === 1 && prev.sizes[0] === inferred.defaultOption) {
+          return prev;
+        }
+        return {
+          ...prev,
+          sizes: [inferred.defaultOption],
+          sizeStock: { [inferred.defaultOption]: currentTotal },
+        };
+      }
+      // If switching back to a multi-variant category/item while still on auto single-variant default
+      if (prev.sizes.length === 1 && isSingleVariantOption(prev.sizes[0])) {
+        return {
+          ...prev,
+          sizes: [inferred.defaultOption],
+          sizeStock: { [inferred.defaultOption]: currentTotal },
+        };
+      }
+      return prev;
+    });
+  }, [
+    showProductForm,
+    editingProductId,
+    variantModeTouched,
+    productForm.category,
+    productForm.title,
+    productForm.subCategory,
+  ]);
 
   useEffect(() => {
     if (payoutAccount) {
@@ -321,6 +367,7 @@ export function SellerDashboard({
 
   const handleOpenCreateProduct = () => {
     setEditingProductId(null);
+    setVariantModeTouched(false);
     setUploadingProgress('');
     setImageUploadError('');
     setProductSaveError('');
@@ -330,6 +377,7 @@ export function SellerDashboard({
 
   const handleOpenEditProduct = (prod: Product) => {
     setEditingProductId(prod.productId);
+    setVariantModeTouched(true);
     setUploadingProgress('');
     setImageUploadError('');
     setProductSaveError('');
@@ -432,6 +480,18 @@ export function SellerDashboard({
   };
 
   const formCategoryMeta = getCategoryMeta(productForm.category);
+  const formVariantInference = inferDefaultVariantMode(
+    productForm.category,
+    productForm.title,
+    productForm.subCategory
+  );
+  const isFormSingleVariant =
+    productForm.sizes.length === 1 && isSingleVariantOption(productForm.sizes[0]);
+  const activeSingleVariantOption: GarmentSize = isFormSingleVariant
+    ? productForm.sizes[0]
+    : formVariantInference.defaultOption === 'Free Size'
+      ? 'Free Size'
+      : 'Standard';
   const formVariantOptions = Array.from(
     new Set<GarmentSize>([...formCategoryMeta.variants, ...productForm.sizes])
   );
@@ -482,13 +542,15 @@ export function SellerDashboard({
 
   const handleApplyAgentDraft = (rawDraft: ProductAgentDraft) => {
     const nextCategory = rawDraft.category || productForm.category || 'Apparel & Fashion';
-    const meta = getCategoryMeta(nextCategory);
+    const inferred = inferDefaultVariantMode(
+      nextCategory,
+      rawDraft.title ?? productForm.title,
+      rawDraft.subCategory ?? productForm.subCategory
+    );
     const nextSizes: GarmentSize[] =
       rawDraft.sizes && rawDraft.sizes.length > 0
         ? rawDraft.sizes
-        : productForm.sizes.length > 0
-          ? productForm.sizes
-          : [meta.variants[0] || 'Standard'];
+        : [inferred.defaultOption];
     const nextSizeStock: Record<string, number> = {};
     for (const sz of nextSizes) {
       nextSizeStock[sz] = rawDraft.sizeStock?.[sz] ?? productForm.sizeStock[sz] ?? 1;
@@ -501,6 +563,7 @@ export function SellerDashboard({
 
     setActiveTab('catalog');
     setEditingProductId(null);
+    setVariantModeTouched(Boolean(rawDraft.sizes && rawDraft.sizes.length > 0));
     setProductForm((prev) => ({
       ...prev,
       title: rawDraft.title ?? prev.title,
@@ -542,11 +605,11 @@ export function SellerDashboard({
     }
 
     const nextCategory = rawDraft.category || 'Apparel & Fashion';
-    const meta = getCategoryMeta(nextCategory);
+    const inferred = inferDefaultVariantMode(nextCategory, title, rawDraft.subCategory || '');
     const sizes: GarmentSize[] =
       rawDraft.sizes && rawDraft.sizes.length > 0
         ? rawDraft.sizes
-        : [meta.variants[0] || 'Standard'];
+        : [inferred.defaultOption];
 
     const sizeStock: Record<string, number> = {};
     let totalQty = 0;
@@ -589,7 +652,47 @@ export function SellerDashboard({
     }
   };
 
+  const switchToSingleVariantMode = (preferredOption?: 'Free Size' | 'Standard') => {
+    setVariantModeTouched(true);
+    setProductForm((prev) => {
+      const inferred = inferDefaultVariantMode(prev.category, prev.title, prev.subCategory);
+      const targetOption: GarmentSize =
+        preferredOption ||
+        (inferred.defaultOption === 'Free Size' || prev.category === 'Apparel & Fashion'
+          ? 'Free Size'
+          : 'Standard');
+      const currentTotal = Math.max(
+        1,
+        prev.sizes.reduce((sum, sz) => sum + Math.max(0, Math.floor(Number(prev.sizeStock[sz]) || 0)), 0)
+      );
+      return {
+        ...prev,
+        sizes: [targetOption],
+        sizeStock: { [targetOption]: currentTotal },
+      };
+    });
+  };
+
+  const switchToMultiVariantMode = () => {
+    setVariantModeTouched(true);
+    setProductForm((prev) => {
+      const meta = getCategoryMeta(prev.category);
+      const nonSingleChoices = meta.variants.filter((v) => !isSingleVariantOption(v));
+      const starter: GarmentSize = nonSingleChoices[0] || meta.variants[0] || 'Standard';
+      const currentTotal = Math.max(
+        1,
+        prev.sizes.reduce((sum, sz) => sum + Math.max(0, Math.floor(Number(prev.sizeStock[sz]) || 0)), 0)
+      );
+      return {
+        ...prev,
+        sizes: [starter],
+        sizeStock: { [starter]: currentTotal },
+      };
+    });
+  };
+
   const toggleFormSize = (sz: GarmentSize) => {
+    setVariantModeTouched(true);
     setProductForm((prev) => {
       const exists = prev.sizes.includes(sz);
       if (exists && prev.sizes.length === 1) return prev;
@@ -1374,19 +1477,32 @@ export function SellerDashboard({
                             value={productForm.category}
                             onChange={(e) => {
                               const nextCat = e.target.value as ProductCategory;
-                              const nextMeta = getCategoryMeta(nextCat);
                               setProductForm((prev) => {
                                 if (!editingProductId) {
-                                  const defaultVariant = nextMeta.variants[0];
+                                  const inferred = inferDefaultVariantMode(
+                                    nextCat,
+                                    prev.title,
+                                    prev.subCategory
+                                  );
+                                  const keepQty = Math.max(
+                                    1,
+                                    prev.sizes.reduce(
+                                      (s, sz) => s + Math.max(0, Math.floor(Number(prev.sizeStock[sz]) || 0)),
+                                      0
+                                    )
+                                  );
                                   return {
                                     ...prev,
                                     category: nextCat,
-                                    sizes: [defaultVariant],
-                                    sizeStock: { [defaultVariant]: 1 },
+                                    sizes: [inferred.defaultOption],
+                                    sizeStock: { [inferred.defaultOption]: keepQty },
                                   };
                                 }
                                 return { ...prev, category: nextCat };
                               });
+                              if (!editingProductId) {
+                                setVariantModeTouched(false);
+                              }
                             }}
                             className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none bg-white"
                           >
@@ -1502,16 +1618,26 @@ export function SellerDashboard({
                         </div>
                       </div>
 
-                      {/* Per-Option / Size Availability & Stock Quantity Matrix */}
+                      {/* Smart Single-Variant (Free Size / Standard) OR Multi-Option Stock Matrix */}
                       <div className="border border-[#E7E3DC] bg-[#FAF9F7] p-4 space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
-                            <label className="block text-xs font-semibold text-[#171514]">
-                              Available {formCategoryMeta.variantLabel} &amp; Stock Quantity *
-                            </label>
-                            <p className="text-xs text-[#6A625A] mt-0.5">
-                              Select the options you offer for {formCategoryMeta.shortTitle}, then
-                              set exact units available per option.
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label className="block text-xs font-semibold text-[#171514]">
+                                {isFormSingleVariant
+                                  ? 'Stock Quantity (No Sizes / Single Variant) *'
+                                  : `Available ${formCategoryMeta.variantLabel} & Stock Quantity *`}
+                              </label>
+                              <span className="text-[11px] font-medium px-2 py-0.5 bg-white border border-[#DCD5CA] text-[#4A453F]">
+                                {isFormSingleVariant
+                                  ? activeSingleVariantOption === 'Free Size'
+                                    ? 'Default: Free Size'
+                                    : 'Default: Standard (No Variants)'
+                                  : formVariantInference.badgeText}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#6A625A] mt-1">
+                              {formVariantInference.helperText}
                             </p>
                           </div>
                           <span className="text-xs font-mono tabular-nums font-semibold text-[#171514]">
@@ -1519,81 +1645,201 @@ export function SellerDashboard({
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap gap-2">
-                          {formVariantOptions.map((sz) => {
-                            const selected = productForm.sizes.includes(sz);
-                            return (
-                              <motion.button
-                                key={sz}
-                                type="button"
-                                whileTap={{ scale: 0.94 }}
-                                onClick={() => toggleFormSize(sz)}
-                                className={`min-w-[52px] min-h-[44px] px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
-                                  selected
-                                    ? 'bg-[#171514] text-white border-[#171514]'
-                                    : 'bg-white text-[#4A453F] border-[#DCD5CA] hover:border-[#171514]'
-                                }`}
-                              >
-                                {sz}
-                              </motion.button>
-                            );
-                          })}
+                        {/* Mode Switcher: No Sizes / Single Option vs Multiple Sizes / Variants */}
+                        <div className="flex flex-wrap items-center gap-2 border-b border-[#E7E3DC] pb-3">
+                          <button
+                            type="button"
+                            onClick={() => switchToSingleVariantMode()}
+                            className={`min-h-[38px] px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                              isFormSingleVariant
+                                ? 'bg-[#171514] text-white border-[#171514]'
+                                : 'bg-white text-[#4A453F] border-[#DCD5CA] hover:border-[#171514]'
+                            }`}
+                          >
+                            No Sizes / Single Option (
+                            {formVariantInference.defaultOption === 'Free Size' ||
+                            productForm.category === 'Apparel & Fashion'
+                              ? 'Free Size'
+                              : 'Standard'}
+                            )
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => switchToMultiVariantMode()}
+                            className={`min-h-[38px] px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                              !isFormSingleVariant
+                                ? 'bg-[#171514] text-white border-[#171514]'
+                                : 'bg-white text-[#4A453F] border-[#DCD5CA] hover:border-[#171514]'
+                            }`}
+                          >
+                            Multiple {formCategoryMeta.variantLabel}s
+                          </button>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
-                          {formVariantOptions
-                            .filter((sz) => productForm.sizes.includes(sz))
-                            .map((sz) => {
-                              const qty = productForm.sizeStock[sz] ?? 0;
-                              return (
-                                <div
-                                  key={`qty-${sz}`}
-                                  className="bg-white border border-[#DCD5CA] p-3 flex items-center justify-between gap-3"
-                                >
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-[#171514]">{sz}</p>
-                                    <p
-                                      className={`text-[11px] tabular-nums ${
-                                        qty === 0 ? 'text-[#DC2626]' : 'text-[#6A625A]'
-                                      }`}
-                                    >
-                                      {qty === 0 ? 'Out of stock' : `${qty} available`}
-                                    </p>
-                                  </div>
-                                  <div className="inline-flex items-center border border-[#DCD5CA] shrink-0">
-                                    <button
-                                      type="button"
-                                      aria-label={`Decrease stock for ${sz}`}
-                                      onClick={() => updateFormSizeStock(sz, qty - 1)}
-                                      disabled={qty <= 0}
-                                      className="min-w-[36px] min-h-[38px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] disabled:opacity-35 cursor-pointer"
-                                    >
-                                      <Minus className="w-3.5 h-3.5" />
-                                    </button>
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={100000}
-                                      aria-label={`Quantity available for ${sz}`}
-                                      value={qty}
-                                      onChange={(e) =>
-                                        updateFormSizeStock(sz, Number(e.target.value))
-                                      }
-                                      className="w-16 min-h-[38px] text-center text-xs font-mono tabular-nums text-[#171514] focus:outline-none"
-                                    />
-                                    <button
-                                      type="button"
-                                      aria-label={`Increase stock for ${sz}`}
-                                      onClick={() => updateFormSizeStock(sz, qty + 1)}
-                                      className="min-w-[36px] min-h-[38px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] cursor-pointer"
-                                    >
-                                      <Plus className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
+                        {isFormSingleVariant ? (
+                          <div className="bg-white border border-[#DCD5CA] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div className="space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-semibold text-[#171514]">
+                                  {activeSingleVariantOption === 'Free Size'
+                                    ? 'Free Size Stock'
+                                    : 'Available Units (No Variants)'}
+                                </span>
+                                <div className="inline-flex border border-[#E7E3DC] text-[11px]">
+                                  <button
+                                    type="button"
+                                    onClick={() => switchToSingleVariantMode('Free Size')}
+                                    className={`px-2 py-0.5 cursor-pointer transition-colors ${
+                                      activeSingleVariantOption === 'Free Size'
+                                        ? 'bg-[#171514] text-white font-medium'
+                                        : 'bg-[#FAF9F7] text-[#6A625A] hover:text-[#171514]'
+                                    }`}
+                                  >
+                                    Free Size
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => switchToSingleVariantMode('Standard')}
+                                    className={`px-2 py-0.5 cursor-pointer transition-colors ${
+                                      activeSingleVariantOption === 'Standard'
+                                        ? 'bg-[#171514] text-white font-medium'
+                                        : 'bg-[#FAF9F7] text-[#6A625A] hover:text-[#171514]'
+                                    }`}
+                                  >
+                                    Standard
+                                  </button>
                                 </div>
-                              );
-                            })}
-                        </div>
+                              </div>
+                              <p className="text-[11px] text-[#6A625A]">
+                                {activeSingleVariantOption === 'Free Size'
+                                  ? 'Saved automatically as Free Size — buyers can order directly without picking a size.'
+                                  : 'Saved as a single Standard item — buyers see live stock without unnecessary variant buttons.'}
+                              </p>
+                            </div>
+
+                            <div className="inline-flex items-center border border-[#DCD5CA] shrink-0 self-start sm:self-center">
+                              <button
+                                type="button"
+                                aria-label="Decrease available stock"
+                                onClick={() =>
+                                  updateFormSizeStock(
+                                    activeSingleVariantOption,
+                                    (productForm.sizeStock[activeSingleVariantOption] ?? 0) - 1
+                                  )
+                                }
+                                disabled={(productForm.sizeStock[activeSingleVariantOption] ?? 0) <= 0}
+                                className="min-w-[40px] min-h-[42px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] disabled:opacity-35 cursor-pointer"
+                              >
+                                <Minus className="w-4 h-4" />
+                              </button>
+                              <input
+                                type="number"
+                                min={0}
+                                max={100000}
+                                aria-label="Total available stock quantity"
+                                value={productForm.sizeStock[activeSingleVariantOption] ?? 0}
+                                onChange={(e) =>
+                                  updateFormSizeStock(
+                                    activeSingleVariantOption,
+                                    Number(e.target.value)
+                                  )
+                                }
+                                className="w-20 min-h-[42px] text-center text-sm font-mono tabular-nums font-semibold text-[#171514] focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                aria-label="Increase available stock"
+                                onClick={() =>
+                                  updateFormSizeStock(
+                                    activeSingleVariantOption,
+                                    (productForm.sizeStock[activeSingleVariantOption] ?? 0) + 1
+                                  )
+                                }
+                                className="min-w-[40px] min-h-[42px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] cursor-pointer"
+                              >
+                                <Plus className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap gap-2">
+                              {formVariantOptions.map((sz) => {
+                                const selected = productForm.sizes.includes(sz);
+                                return (
+                                  <motion.button
+                                    key={sz}
+                                    type="button"
+                                    whileTap={{ scale: 0.94 }}
+                                    onClick={() => toggleFormSize(sz)}
+                                    className={`min-w-[52px] min-h-[44px] px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                                      selected
+                                        ? 'bg-[#171514] text-white border-[#171514]'
+                                        : 'bg-white text-[#4A453F] border-[#DCD5CA] hover:border-[#171514]'
+                                    }`}
+                                  >
+                                    {sz}
+                                  </motion.button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-1">
+                              {formVariantOptions
+                                .filter((sz) => productForm.sizes.includes(sz))
+                                .map((sz) => {
+                                  const qty = productForm.sizeStock[sz] ?? 0;
+                                  return (
+                                    <div
+                                      key={`qty-${sz}`}
+                                      className="bg-white border border-[#DCD5CA] p-3 flex items-center justify-between gap-3"
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-[#171514]">{sz}</p>
+                                        <p
+                                          className={`text-[11px] tabular-nums ${
+                                            qty === 0 ? 'text-[#DC2626]' : 'text-[#6A625A]'
+                                          }`}
+                                        >
+                                          {qty === 0 ? 'Out of stock' : `${qty} available`}
+                                        </p>
+                                      </div>
+                                      <div className="inline-flex items-center border border-[#DCD5CA] shrink-0">
+                                        <button
+                                          type="button"
+                                          aria-label={`Decrease stock for ${sz}`}
+                                          onClick={() => updateFormSizeStock(sz, qty - 1)}
+                                          disabled={qty <= 0}
+                                          className="min-w-[36px] min-h-[38px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] disabled:opacity-35 cursor-pointer"
+                                        >
+                                          <Minus className="w-3.5 h-3.5" />
+                                        </button>
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          max={100000}
+                                          aria-label={`Quantity available for ${sz}`}
+                                          value={qty}
+                                          onChange={(e) =>
+                                            updateFormSizeStock(sz, Number(e.target.value))
+                                          }
+                                          className="w-16 min-h-[38px] text-center text-xs font-mono tabular-nums text-[#171514] focus:outline-none"
+                                        />
+                                        <button
+                                          type="button"
+                                          aria-label={`Increase stock for ${sz}`}
+                                          onClick={() => updateFormSizeStock(sz, qty + 1)}
+                                          className="min-w-[36px] min-h-[38px] flex items-center justify-center text-[#4A453F] hover:bg-[#F3EFEA] cursor-pointer"
+                                        >
+                                          <Plus className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                            </div>
+                          </>
+                        )}
                       </div>
 
                       {/* Attach Multiple Product Photographs (Real device uploads only — up to 6 photos) */}

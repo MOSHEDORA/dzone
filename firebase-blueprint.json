@@ -1083,6 +1083,60 @@
         "serviceTitle", "areaLabel", "distanceKm", "matchReason", "price",
         "providerNetAmount", "scheduledDate", "scheduledSlot", "status", "createdAt", "updatedAt"
       ]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support ticket with priority-based SLA deadlines, escalation state, and resolution audit records.",
+      "type": "object",
+      "properties": {
+        "ticketId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticketNumber": { "type": "string", "minLength": 5, "maxLength": 24, "pattern": "^TKT-[0-9A-Z]+$" },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Order Issue", "Refund / Return", "Payment / Billing", "Delivery Delay",
+            "Damaged / Wrong Item", "Home Service Issue", "Seller / Listing Help",
+            "Account & Access", "General Inquiry"
+          ]
+        },
+        "priority": { "type": "string", "enum": ["urgent", "high", "medium", "low"] },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_progress", "waiting_customer", "escalated", "resolved", "closed"]
+        },
+        "subject": { "type": "string", "minLength": 4, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "referenceType": { "type": "string", "enum": ["none", "order", "service_booking"] },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "referenceLabel": { "type": "string", "maxLength": 140 },
+        "assignedToEmail": { "type": "string", "maxLength": 160 },
+        "assignedToName": { "type": "string", "maxLength": 80 },
+        "firstResponseDueAt": { "type": "string", "format": "date-time" },
+        "firstRespondedAt": { "type": "string", "format": "date-time" },
+        "resolutionDueAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" },
+        "closedAt": { "type": "string", "format": "date-time" },
+        "slaBreachReason": { "type": "string", "maxLength": 400 },
+        "escalationReason": { "type": "string", "maxLength": 400 },
+        "resolutionSummary": { "type": "string", "maxLength": 1000 },
+        "reopenCount": { "type": "integer" },
+        "customerRating": { "type": "integer" },
+        "customerFeedback": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ticketId", "ticketNumber", "customerId", "customerName", "customerEmail",
+        "customerPhone", "category", "priority", "status", "subject", "description",
+        "referenceType", "referenceId", "referenceLabel", "assignedToEmail",
+        "assignedToName", "firstResponseDueAt", "resolutionDueAt", "slaBreachReason",
+        "escalationReason", "resolutionSummary", "reopenCount", "customerFeedback",
+        "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1149,6 +1203,10 @@
     "/serviceAlerts/{alertId}": {
       "schema": { "$ref": "#/entities/ServiceAlert" },
       "description": "Real-time nearby job alerts dispatched to surrounding online service owners."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer support tickets with SLA targets, violation flags, and resolution tracking."
     }
   }
 }

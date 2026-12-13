@@ -15,6 +15,7 @@ import {
   getFirstInStockSize,
   getProductImages,
   getProductSizeStock,
+  isSingleVariantProduct,
   normalizeCategory,
   type GarmentSize,
   type Product,
@@ -58,6 +59,7 @@ export function ProductDetailModal({
   const selectedSizeStock = sizeStock ? sizeStock[selectedSize] ?? 0 : 0;
   const cannotPurchase = outOfStock || selectedSizeStock <= 0;
   const catMeta = product ? getCategoryMeta(product.category) : null;
+  const singleVariant = product ? isSingleVariantProduct(product) : false;
 
   const stepGallery = (delta: number) => {
     if (images.length <= 1) return;
@@ -213,11 +215,11 @@ export function ProductDetailModal({
                   {product.description}
                 </p>
 
-                {/* Per-Variant / Size Quantity Selector */}
-                <div className="mb-5 sm:mb-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">
+                {/* Smart Availability Display (No Variant Grid for Free Size / Standard Items) */}
+                {singleVariant ? (
+                  <div className="mb-5 sm:mb-6 px-3.5 py-3 bg-[#FAF9F7] border border-[#E7E3DC] flex items-center justify-between gap-3 text-xs">
                     <span className="font-semibold text-[#171514]">
-                      Select {catMeta?.variantLabel || 'Option'} &amp; Live Stock
+                      {selectedSize === 'Free Size' ? 'Size: Free Size' : 'Availability'}
                     </span>
                     <span
                       className={`tabular-nums font-medium ${
@@ -228,65 +230,86 @@ export function ProductDetailModal({
                             : 'text-[#16A34A]'
                       }`}
                     >
-                      {outOfStock
+                      {outOfStock || selectedSizeStock <= 0
                         ? 'Currently Out of Stock'
-                        : selectedSizeStock <= 0
-                          ? `${selectedSize} · Out of Stock`
-                          : `${selectedSize} · ${selectedSizeStock} ${selectedSizeStock === 1 ? 'unit' : 'units'} available`}
+                        : `In Stock · ${selectedSizeStock} ${selectedSizeStock === 1 ? 'unit' : 'units'} available`}
                     </span>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {product.sizes.map((size) => {
-                      const qty = sizeStock ? sizeStock[size] ?? 0 : 0;
-                      const sizeUnavailable = qty <= 0;
-                      const active = selectedSize === size;
-                      return (
-                        <motion.button
-                          key={size}
-                          type="button"
-                          whileTap={sizeUnavailable ? undefined : { scale: 0.94 }}
-                          disabled={sizeUnavailable}
-                          onClick={() => setSelectedSize(size)}
-                          className={`relative min-w-[68px] min-h-[48px] px-3 py-1.5 border transition-colors flex flex-col items-center justify-center ${
-                            sizeUnavailable
-                              ? 'border-[#E7E3DC] bg-[#FAF9F7] text-[#A39A8E] cursor-not-allowed'
-                              : active
-                                ? 'border-[#171514] text-white cursor-pointer'
-                                : 'border-[#DCD5CA] bg-white text-[#171514] hover:border-[#171514] cursor-pointer'
-                          }`}
-                        >
-                          {active && !sizeUnavailable && (
-                            <motion.span
-                              layoutId="pdp-size-gloss"
-                              transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                              className="absolute inset-0 bg-[#171514]"
-                            />
-                          )}
-                          <span
-                            className={`relative z-10 text-xs font-semibold leading-tight ${
-                              sizeUnavailable ? 'line-through' : ''
-                            }`}
-                          >
-                            {size}
-                          </span>
-                          <span
-                            className={`relative z-10 text-[10px] font-mono tabular-nums mt-0.5 ${
+                ) : (
+                  <div className="mb-5 sm:mb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">
+                      <span className="font-semibold text-[#171514]">
+                        Select {catMeta?.variantLabel || 'Option'} &amp; Live Stock
+                      </span>
+                      <span
+                        className={`tabular-nums font-medium ${
+                          cannotPurchase
+                            ? 'text-[#DC2626]'
+                            : selectedSizeStock <= 3
+                              ? 'text-[#D97706]'
+                              : 'text-[#16A34A]'
+                        }`}
+                      >
+                        {outOfStock
+                          ? 'Currently Out of Stock'
+                          : selectedSizeStock <= 0
+                            ? `${selectedSize} · Out of Stock`
+                            : `${selectedSize} · ${selectedSizeStock} ${selectedSizeStock === 1 ? 'unit' : 'units'} available`}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {product.sizes.map((size) => {
+                        const qty = sizeStock ? sizeStock[size] ?? 0 : 0;
+                        const sizeUnavailable = qty <= 0;
+                        const active = selectedSize === size;
+                        return (
+                          <motion.button
+                            key={size}
+                            type="button"
+                            whileTap={sizeUnavailable ? undefined : { scale: 0.94 }}
+                            disabled={sizeUnavailable}
+                            onClick={() => setSelectedSize(size)}
+                            className={`relative min-w-[68px] min-h-[48px] px-3 py-1.5 border transition-colors flex flex-col items-center justify-center ${
                               sizeUnavailable
-                                ? 'text-[#B5ADA2]'
+                                ? 'border-[#E7E3DC] bg-[#FAF9F7] text-[#A39A8E] cursor-not-allowed'
                                 : active
-                                  ? 'text-[#E8D5B0]'
-                                  : qty <= 3
-                                    ? 'text-[#D97706]'
-                                    : 'text-[#6A625A]'
+                                  ? 'border-[#171514] text-white cursor-pointer'
+                                  : 'border-[#DCD5CA] bg-white text-[#171514] hover:border-[#171514] cursor-pointer'
                             }`}
                           >
-                            {sizeUnavailable ? 'Out' : `${qty} left`}
-                          </span>
-                        </motion.button>
-                      );
-                    })}
+                            {active && !sizeUnavailable && (
+                              <motion.span
+                                layoutId="pdp-size-gloss"
+                                transition={{ type: 'spring', stiffness: 450, damping: 32 }}
+                                className="absolute inset-0 bg-[#171514]"
+                              />
+                            )}
+                            <span
+                              className={`relative z-10 text-xs font-semibold leading-tight ${
+                                sizeUnavailable ? 'line-through' : ''
+                              }`}
+                            >
+                              {size}
+                            </span>
+                            <span
+                              className={`relative z-10 text-[10px] font-mono tabular-nums mt-0.5 ${
+                                sizeUnavailable
+                                  ? 'text-[#B5ADA2]'
+                                  : active
+                                    ? 'text-[#E8D5B0]'
+                                    : qty <= 3
+                                      ? 'text-[#D97706]'
+                                      : 'text-[#6A625A]'
+                              }`}
+                            >
+                              {sizeUnavailable ? 'Out' : `${qty} left`}
+                            </span>
+                          </motion.button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-y-2.5 text-xs border-t border-[#EFECE6] pt-4 mb-6">
                   <div>

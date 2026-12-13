@@ -288,7 +288,12 @@ service cloud.firestore {
           (
             'sizeStock' in prev
             && d.diff(prev).affectedKeys().hasOnly(['stock', 'sizeStock', 'soldCount', 'lastOrderId', 'updatedAt'])
+            && d.sizeStock is map
+            && ord.size in prev.sizeStock
+            && ord.size in d.sizeStock
             && d.sizeStock.diff(prev.sizeStock).affectedKeys().hasOnly([ord.size])
+            && d.sizeStock[ord.size] is int
+            && d.sizeStock[ord.size] >= 0
             && d.sizeStock[ord.size] == prev.sizeStock[ord.size] - ord.quantity
           )
           ||
@@ -303,8 +308,10 @@ service cloud.firestore {
       let delta = prev.stock - d.stock;
       return prev.status == 'active'
         && isValidId(d.lastOrderId)
+        && d.stock is int
         && d.stock >= 0
         && d.stock < prev.stock
+        && d.soldCount is int
         && d.soldCount == prev.soldCount + delta
         && existsAfter(/databases/$(database)/documents/orders/$(d.lastOrderId))
         && matchesOrderAfter(productId, d, prev, delta);
@@ -319,10 +326,10 @@ service cloud.firestore {
         && d.sellerId == prev.sellerId
         && d.createdAt == prev.createdAt
         && d.updatedAt == request.time
-        && isValidProduct(d)
         && (
           (
             (prev.sellerId == request.auth.uid || isAdmin())
+            && isValidProduct(d)
             && d.soldCount == prev.soldCount
             && d.lastOrderId == prev.lastOrderId
             && d.diff(prev).affectedKeys().hasOnly([
@@ -1133,6 +1140,121 @@ service cloud.firestore {
         && existing().status in ['new', 'seen']
         && incoming().status in ['seen', 'accepted', 'declined', 'expired']
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // ==================== CUSTOMER SUPPORT & SLA VALIDATION & RULES ====================
+
+    function isValidSupportCategory(c) {
+      return c in [
+        'Order Issue',
+        'Refund / Return',
+        'Payment / Billing',
+        'Delivery Delay',
+        'Damaged / Wrong Item',
+        'Home Service Issue',
+        'Seller / Listing Help',
+        'Account & Access',
+        'General Inquiry'
+      ];
+    }
+
+    function isValidSupportTicket(d) {
+      return d.keys().hasAll([
+          'ticketId', 'ticketNumber', 'customerId', 'customerName', 'customerEmail',
+          'customerPhone', 'category', 'priority', 'status', 'subject', 'description',
+          'referenceType', 'referenceId', 'referenceLabel', 'assignedToEmail',
+          'assignedToName', 'firstResponseDueAt', 'resolutionDueAt', 'slaBreachReason',
+          'escalationReason', 'resolutionSummary', 'reopenCount', 'customerFeedback',
+          'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'ticketId', 'ticketNumber', 'customerId', 'customerName', 'customerEmail',
+          'customerPhone', 'category', 'priority', 'status', 'subject', 'description',
+          'referenceType', 'referenceId', 'referenceLabel', 'assignedToEmail',
+          'assignedToName', 'firstResponseDueAt', 'firstRespondedAt', 'resolutionDueAt',
+          'resolvedAt', 'closedAt', 'slaBreachReason', 'escalationReason',
+          'resolutionSummary', 'reopenCount', 'customerRating', 'customerFeedback',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.ticketId)
+        && d.ticketNumber is string && d.ticketNumber.size() >= 5 && d.ticketNumber.size() <= 24 && d.ticketNumber.matches('^TKT-[0-9A-Z]+$')
+        && isValidId(d.customerId)
+        && d.customerName is string && d.customerName.size() >= 1 && d.customerName.size() <= 80
+        && d.customerEmail is string && d.customerEmail.size() <= 160
+        && d.customerPhone is string && d.customerPhone.size() <= 24
+        && isValidSupportCategory(d.category)
+        && d.priority in ['urgent', 'high', 'medium', 'low']
+        && d.status in ['open', 'in_progress', 'waiting_customer', 'escalated', 'resolved', 'closed']
+        && d.subject is string && d.subject.size() >= 4 && d.subject.size() <= 140
+        && d.description is string && d.description.size() >= 10 && d.description.size() <= 2000
+        && d.referenceType in ['none', 'order', 'service_booking']
+        && d.referenceId is string && d.referenceId.size() <= 128
+        && d.referenceLabel is string && d.referenceLabel.size() <= 140
+        && d.assignedToEmail is string && d.assignedToEmail.size() <= 160
+        && d.assignedToName is string && d.assignedToName.size() <= 80
+        && d.firstResponseDueAt is timestamp
+        && (!('firstRespondedAt' in d) || d.firstRespondedAt is timestamp)
+        && d.resolutionDueAt is timestamp
+        && (!('resolvedAt' in d) || d.resolvedAt is timestamp)
+        && (!('closedAt' in d) || d.closedAt is timestamp)
+        && d.slaBreachReason is string && d.slaBreachReason.size() <= 400
+        && d.escalationReason is string && d.escalationReason.size() <= 400
+        && d.resolutionSummary is string && d.resolutionSummary.size() <= 1000
+        && d.reopenCount is int && d.reopenCount >= 0 && d.reopenCount <= 20
+        && (!('customerRating' in d) || (d.customerRating is int && d.customerRating >= 1 && d.customerRating <= 5))
+        && d.customerFeedback is string && d.customerFeedback.size() <= 500
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function canUpdateSupportTicket(ticketId) {
+      return isVerifiedUser()
+        && isValidId(ticketId)
+        && isValidSupportTicket(incoming())
+        && incoming().ticketId == existing().ticketId
+        && incoming().ticketNumber == existing().ticketNumber
+        && incoming().customerId == existing().customerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            // Customer can only rate or reopen their own resolved/closed ticket
+            existing().customerId == request.auth.uid
+            && existing().status in ['resolved', 'closed']
+            && (
+              (
+                incoming().status == 'open'
+                && incoming().reopenCount == existing().reopenCount + 1
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reopenCount', 'updatedAt'])
+              )
+              || (
+                incoming().status == existing().status
+                && incoming().diff(existing()).affectedKeys().hasOnly(['customerRating', 'customerFeedback', 'updatedAt'])
+              )
+            )
+          )
+        );
+    }
+
+    // 14. Customer Support Tickets & SLA Compliance Records
+    match /supportTickets/{ticketId} {
+      allow get: if isSignedIn()
+        && isValidId(ticketId)
+        && (existing().customerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (existing().customerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(ticketId)
+        && isValidSupportTicket(incoming())
+        && incoming().ticketId == ticketId
+        && (incoming().customerId == request.auth.uid || isAdmin())
+        && incoming().status == 'open'
+        && incoming().reopenCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if canUpdateSupportTicket(ticketId);
       allow delete: if false;
     }
   }

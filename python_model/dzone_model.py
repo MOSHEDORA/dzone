@@ -10,6 +10,7 @@ Pure Python 3 standard-library implementation providing:
    catalog/stock audit, copy drafting, and direct rule teaching).
 """
 
+import base64
 import html
 import ipaddress
 import json
@@ -31,8 +32,9 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 STATE_PATH = os.path.join(DATA_DIR, "pymodel_state.json")
 
 MAX_FETCH_BYTES = 1_500_000
+MAX_IMAGE_BYTES = 1_200_000
 FETCH_TIMEOUT_SECS = 8
-MAX_REDIRECTS = 3
+MAX_REDIRECTS = 5
 
 PRODUCT_CATEGORIES = [
     "Groceries & Essentials",
@@ -339,26 +341,61 @@ class NoAutoRedirectHandler(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def safe_fetch_html(raw_url: str) -> Tuple[str, str, str]:
-    current_url = validate_public_url(raw_url)
+SOCIAL_OG_DOMAINS = (
+    "instagram.com",
+    "instagr.am",
+    "facebook.com",
+    "fb.com",
+    "fb.watch",
+    "threads.net",
+    "pinterest.com",
+    "pin.it",
+)
+
+BROWSER_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+)
+SOCIAL_OG_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
+WHATSAPP_UA = "WhatsApp/2.23.20.0"
+
+
+def is_social_og_host(host: str) -> bool:
+    h = (host or "").lower().strip(".")
+    return any(h == d or h.endswith("." + d) for d in SOCIAL_OG_DOMAINS)
+
+
+def normalize_input_url(raw_url: str) -> str:
+    url = (raw_url or "").strip()
+    if url and not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", url):
+        if re.match(r"^(?:www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:/|$)", url):
+            url = "https://" + url
+    return url
+
+
+def _fetch_bytes_with_ssrf_guard(
+    raw_url: str,
+    user_agent: str,
+    accept: str,
+    max_bytes: int,
+) -> Tuple[str, str, bytes]:
+    current_url = validate_public_url(normalize_input_url(raw_url))
     opener = urllib.request.build_opener(NoAutoRedirectHandler())
 
     for _ in range(MAX_REDIRECTS + 1):
         req = urllib.request.Request(
             current_url,
             headers={
-                "User-Agent": "Mozilla/5.0 (compatible; DZoneCatalogBot/1.0; +https://dzone.local)",
-                "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
-                "Accept-Language": "en-IN,en;q=0.9",
+                "User-Agent": user_agent,
+                "Accept": accept,
+                "Accept-Language": "en-IN,en-US;q=0.9,en;q=0.8",
             },
         )
         try:
             with opener.open(req, timeout=FETCH_TIMEOUT_SECS) as resp:
                 content_type = resp.headers.get("Content-Type", "")
-                raw_bytes = resp.read(MAX_FETCH_BYTES)
-                charset = resp.headers.get_content_charset() or "utf-8"
-                body = raw_bytes.decode(charset, errors="replace")
-                return current_url, content_type, body
+                raw_bytes = resp.read(max_bytes)
+                return current_url, content_type, raw_bytes
         except urllib.error.HTTPError as err:
             if err.code in (301, 302, 303, 307, 308):
                 loc = err.headers.get("Location")
@@ -372,6 +409,87 @@ def safe_fetch_html(raw_url: str) -> Tuple[str, str, str]:
             raise ValueError(f"Unable to reach URL: {err.reason}") from err
 
     raise ValueError("Too many redirects while fetching URL.")
+
+
+def safe_fetch_html(raw_url: str) -> Tuple[str, str, str]:
+    normalized = normalize_input_url(raw_url)
+    host = (urllib.parse.urlparse(normalized).hostname or "").lower()
+    ua_candidates = (
+        [SOCIAL_OG_UA, WHATSAPP_UA, BROWSER_UA]
+        if is_social_og_host(host)
+        else [BROWSER_UA, SOCIAL_OG_UA]
+    )
+
+    last_err: Optional[Exception] = None
+    best_result: Optional[Tuple[str, str, str]] = None
+
+    for idx, ua in enumerate(ua_candidates):
+        try:
+            final_url, content_type, raw_bytes = _fetch_bytes_with_ssrf_guard(
+                normalized,
+                user_agent=ua,
+                accept="text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+                max_bytes=MAX_FETCH_BYTES,
+            )
+            charset_match = re.search(r"charset=([a-zA-Z0-9_-]+)", content_type, re.IGNORECASE)
+            charset = charset_match.group(1) if charset_match else "utf-8"
+            body = raw_bytes.decode(charset, errors="replace")
+            best_result = (final_url, content_type, body)
+
+            # Check if we already received meaningful OpenGraph / product metadata
+            lower_body = body.lower()
+            has_og = 'property="og:title"' in lower_body or "property='og:title'" in lower_body
+            is_login_wall = (
+                "login &#x2022; instagram" in lower_body
+                or "login • instagram" in lower_body
+                or "/accounts/login" in final_url.lower()
+            )
+            if has_og and not is_login_wall:
+                return best_result
+            if idx == 0 and not is_social_og_host(host) and not is_login_wall and len(body) > 500:
+                return best_result
+        except Exception as exc:
+            last_err = exc
+            continue
+
+    if best_result is not None:
+        return best_result
+    if last_err is not None:
+        raise last_err
+    raise ValueError("Unable to fetch URL.")
+
+
+def safe_fetch_image_base64(image_url: str) -> Optional[Dict[str, str]]:
+    if not image_url or not image_url.startswith(("http://", "https://")):
+        return None
+    try:
+        _, content_type, raw_bytes = _fetch_bytes_with_ssrf_guard(
+            image_url,
+            user_agent=BROWSER_UA,
+            accept="image/jpeg,image/png,image/webp,image/*;q=0.8",
+            max_bytes=MAX_IMAGE_BYTES + 1,
+        )
+        if not raw_bytes or len(raw_bytes) > MAX_IMAGE_BYTES:
+            return None
+        mime = content_type.split(";")[0].strip().lower()
+        if mime == "image/jpg":
+            mime = "image/jpeg"
+        if mime not in ("image/jpeg", "image/png", "image/webp"):
+            # Inspect magic bytes in case CDN omitted exact image subtype
+            if raw_bytes.startswith(b"\xff\xd8\xff"):
+                mime = "image/jpeg"
+            elif raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+                mime = "image/png"
+            elif raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+                mime = "image/webp"
+            else:
+                return None
+        return {
+            "mimeType": mime,
+            "base64": base64.b64encode(raw_bytes).decode("ascii"),
+        }
+    except Exception:
+        return None
 
 
 class MetadataHTMLParser(HTMLParser):
@@ -508,12 +626,135 @@ def extract_from_jsonld(blocks: List[str]) -> Dict[str, Any]:
     return out
 
 
-def extract_url_details(state: Dict[str, Any], raw_url: str, target_type: str = "product") -> Dict[str, Any]:
+def parse_instagram_metadata(
+    meta: Dict[str, str], final_url: str
+) -> Dict[str, Any]:
+    """Parse Instagram OpenGraph tags (og:title, description, og:url, og:image) into clean product/post fields."""
+    og_title = html.unescape(meta.get("og:title") or "").strip()
+    og_desc = html.unescape(meta.get("og:description") or meta.get("description") or "").strip()
+    og_url = html.unescape(meta.get("og:url") or final_url).strip()
+
+    lower_title = og_title.lower()
+    if (
+        not og_title
+        or lower_title in ("instagram", "login • instagram", "login - instagram")
+        or "/accounts/login" in og_url.lower()
+    ):
+        return {"loginWall": True}
+
+    brand = ""
+    caption = ""
+
+    # Pattern 1: "Brand Name on Instagram: \"Full caption text...\""
+    m_title = re.match(r'^(.+?)\s+on\s+Instagram:\s*["“](.+?)["”]?\s*$', og_title, re.DOTALL)
+    if m_title:
+        brand = m_title.group(1).strip()
+        caption = m_title.group(2).strip()
+    else:
+        # Pattern 2: "Account Name (@handle) • Instagram photos and videos"
+        m_prof = re.match(r"^(.+?)\s*\(@([a-zA-Z0-9._]+)\)\s*[•\-|]\s*Instagram", og_title)
+        if m_prof:
+            brand = m_prof.group(1).strip() or m_prof.group(2).strip()
+        elif " on instagram" in lower_title:
+            brand = re.split(r"\s+on\s+instagram", og_title, flags=re.IGNORECASE)[0].strip()
+
+    # Check description for richer/longer caption & @handle:
+    # e.g. '60M likes, 4M comments - brand_handle on January 4, 2026: "Full caption..."'
+    m_desc = re.search(
+        r"-\s*([a-zA-Z0-9._]+)\s+on\s+[A-Za-z]+\s+\d{1,2},\s+\d{4}:\s*[\"“](.+?)[\"”]?\s*$",
+        og_desc,
+        re.DOTALL,
+    )
+    if m_desc:
+        handle = m_desc.group(1).strip()
+        desc_caption = m_desc.group(2).strip()
+        if not brand:
+            brand = handle
+        if len(desc_caption) > len(caption):
+            caption = desc_caption
+    elif not caption and og_desc and "welcome back to instagram" not in og_desc.lower():
+        caption = og_desc
+
+    # Fallback brand from canonical og:url (/username/p/SHORTCODE/)
+    if not brand:
+        m_handle = re.search(r"instagram\.com/([a-zA-Z0-9._]+)/(?:p|reel|reels|tv)/", og_url)
+        if m_handle and m_handle.group(1).lower() not in ("p", "reel", "reels", "tv", "share"):
+            brand = m_handle.group(1)
+
+    # Derive a clean product title from the first meaningful non-hashtag line of the caption
+    clean_title = ""
+    if caption:
+        caption_no_tags = re.sub(r"#[a-zA-Z0-9_]+", " ", caption)
+        first_line = ""
+        for line in re.split(r"[\n\r|•]+", caption_no_tags):
+            candidate = " ".join(line.split()).strip(" .,-:;!•|")
+            if len(candidate) >= 4:
+                first_line = candidate
+                break
+        if first_line:
+            # Trim overly long first sentence cleanly
+            if len(first_line) > 95:
+                sent = re.split(r"(?<=[.!?])\s+", first_line)[0]
+                clean_title = sent[:95].strip() if len(sent) >= 8 else first_line[:95].strip()
+            else:
+                clean_title = first_line
+
+    return {
+        "loginWall": False,
+        "brand": brand[:60],
+        "title": clean_title[:120],
+        "caption": caption[:1200],
+        "canonicalUrl": og_url,
+    }
+
+
+def extract_price_from_text(text: str) -> Tuple[Optional[int], Optional[int]]:
+    if not text:
+        return None, None
+    price: Optional[int] = None
+    mrp: Optional[int] = None
+
+    m_mrp = re.search(
+        r"\bMRP\b\s*[:\-]?\s*(?:₹|Rs\.?|INR)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)",
+        text,
+        re.IGNORECASE,
+    )
+    if m_mrp:
+        mrp = parse_price_number(m_mrp.group(1))
+
+    m_inr = re.search(
+        r"(?:₹|Rs\.?|INR|Price\s*[:\-])\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)",
+        text,
+        re.IGNORECASE,
+    )
+    if m_inr:
+        price = parse_price_number(m_inr.group(1))
+    else:
+        m_usd = re.search(r"\$\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)", text)
+        if m_usd:
+            usd = parse_price_number(m_usd.group(1))
+            if usd:
+                price = int(round(usd * 84))
+
+    if price and mrp and mrp < price:
+        mrp = price
+    return price, mrp
+
+
+def extract_url_details(
+    state: Dict[str, Any],
+    raw_url: str,
+    target_type: str = "product",
+    include_image_base64: bool = False,
+) -> Dict[str, Any]:
     final_url, content_type, body = safe_fetch_html(raw_url)
     host = urllib.parse.urlparse(final_url).hostname or ""
+    is_instagram = "instagram.com" in host.lower() or "instagr.am" in host.lower()
 
     extracted: Dict[str, Any] = {}
     plain_text = ""
+    login_wall = False
+    raw_caption = ""
 
     if "application/json" in content_type.lower():
         try:
@@ -536,27 +777,38 @@ def extract_url_details(state: Dict[str, Any], raw_url: str, target_type: str = 
         ld = extract_from_jsonld(parser.jsonld_blocks)
         meta = parser.meta
 
+        ig_info: Dict[str, Any] = {}
+        if is_instagram:
+            ig_info = parse_instagram_metadata(meta, final_url)
+            login_wall = bool(ig_info.get("loginWall"))
+            raw_caption = str(ig_info.get("caption") or "")
+
         title = (
-            ld.get("title")
+            (ig_info.get("title") if is_instagram and not login_wall else "")
+            or ld.get("title")
             or meta.get("og:title")
             or meta.get("twitter:title")
             or (" ".join(parser.h1_parts).strip())
             or (" ".join(parser.title_parts).strip())
         )
         description = (
-            ld.get("description")
+            (raw_caption if is_instagram and raw_caption else "")
+            or ld.get("description")
             or meta.get("og:description")
             or meta.get("description")
             or meta.get("twitter:description")
             or (" ".join(parser.text_snippets[:12]).strip())
         )
         brand = (
-            ld.get("brand")
+            (ig_info.get("brand") if is_instagram and ig_info.get("brand") else "")
+            or ld.get("brand")
             or meta.get("product:brand")
-            or meta.get("og:site_name")
+            or ("" if is_instagram else meta.get("og:site_name"))
             or host.replace("www.", "").split(".")[0].title()
         )
-        image_url = ld.get("imageUrl") or meta.get("og:image") or meta.get("twitter:image") or ""
+        image_url = html.unescape(
+            ld.get("imageUrl") or meta.get("og:image") or meta.get("twitter:image") or ""
+        ).strip()
         if image_url and not image_url.startswith(("http://", "https://")):
             image_url = urllib.parse.urljoin(final_url, image_url)
         if not image_url.startswith(("http://", "https://")):
@@ -567,47 +819,51 @@ def extract_url_details(state: Dict[str, Any], raw_url: str, target_type: str = 
             or parse_price_number(meta.get("product:price:amount"))
             or parse_price_number(meta.get("og:price:amount"))
         )
+        mrp = ld.get("mrp")
         if not price:
-            joined_text = " ".join(parser.text_snippets[:45])
-            m_inr = re.search(r"(?:₹|Rs\.?|INR)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)", joined_text, re.IGNORECASE)
-            if m_inr:
-                price = parse_price_number(m_inr.group(1))
-            else:
-                m_usd = re.search(r"\$\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)", joined_text)
-                if m_usd:
-                    usd = parse_price_number(m_usd.group(1))
-                    if usd:
-                        price = int(round(usd * 84))
+            search_corpus = " ".join([
+                raw_caption,
+                description or "",
+                title or "",
+                " ".join(parser.text_snippets[:45]),
+            ])
+            found_price, found_mrp = extract_price_from_text(search_corpus)
+            if found_price:
+                price = found_price
+            if found_mrp and not mrp:
+                mrp = found_mrp
 
-        mrp = ld.get("mrp") or (int(round(price * 1.15)) if price else None)
+        if not mrp and price:
+            mrp = int(round(price * 1.15))
 
         extracted = {
-            "title": html.unescape(title or "").strip()[:120],
-            "brand": html.unescape(brand or "").strip()[:60],
-            "description": html.unescape(description or "").strip()[:900],
-            "price": price,
-            "mrp": mrp if (mrp and price and mrp >= price) else price,
+            "title": "" if login_wall else html.unescape(title or "").strip()[:120],
+            "brand": "" if login_wall else html.unescape(brand or "").strip()[:60],
+            "description": "" if login_wall else html.unescape(description or "").strip()[:900],
+            "price": None if login_wall else price,
+            "mrp": None if login_wall else (mrp if (mrp and price and mrp >= price) else price),
             "color": html.unescape(ld.get("color") or "").strip()[:40],
             "fabric": html.unescape(ld.get("fabric") or "").strip()[:60],
-            "imageUrl": image_url[:500],
+            "imageUrl": "" if login_wall else image_url[:800],
         }
         plain_text = " ".join([
             extracted["title"],
             extracted["brand"],
             extracted["description"],
-            " ".join(parser.text_snippets[:20]),
+            raw_caption,
+            "" if login_wall else " ".join(parser.text_snippets[:20]),
         ])
 
-    if not extracted.get("title"):
-        extracted["title"] = host.replace("www.", "").split(".")[0].title() + " Item"
-    if not extracted.get("description") or len(extracted["description"]) < 10:
-        extracted["description"] = f"Extracted product details from {host}: {extracted['title']}."
+    if not login_wall:
+        if not extracted.get("title"):
+            extracted["title"] = host.replace("www.", "").split(".")[0].title() + " Item"
+        if not extracted.get("description") or len(extracted["description"]) < 10:
+            extracted["description"] = f"Extracted details from {host}: {extracted['title']}."
 
     allowed = SERVICE_CATEGORIES if target_type == "service" else PRODUCT_CATEGORIES
     predicted_category, confidence, top_preds = classify_text(state, plain_text, allowed)
 
-    # Derive sub-category from strongest distinctive keyword
-    toks = [t for t in tokenize(extracted["title"]) if len(t) >= 3]
+    toks = [t for t in tokenize(extracted.get("title") or "") if len(t) >= 3]
     sub_category = " ".join(toks[:2]).title() if toks else "General"
 
     extracted["category"] = predicted_category
@@ -616,23 +872,38 @@ def extract_url_details(state: Dict[str, Any], raw_url: str, target_type: str = 
     extracted["topPredictions"] = [{"category": c, "confidence": p} for c, p in top_preds]
     extracted["sourceUrl"] = final_url
     extracted["sourceDomain"] = host
+    extracted["loginWall"] = login_wall
+    if raw_caption:
+        extracted["rawCaption"] = raw_caption[:1200]
 
-    # Auto-train on extracted content so the model gets smarter with every URL imported
-    train_nb_document(state, predicted_category, f"{extracted['title']} {extracted['description']}", weight=1)
-    state["total_events"] = int(state.get("total_events", 0)) + 1
-    state["trained_epochs"] = int(state.get("trained_epochs", 1)) + 1
-    state["last_trained_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    hist = state.setdefault("url_history", [])
-    hist.append({
-        "url": final_url,
-        "domain": host,
-        "title": extracted["title"],
-        "category": predicted_category,
-        "price": extracted.get("price"),
-        "at": state["last_trained_at"],
-    })
-    state["url_history"] = hist[-30:]
-    save_state(state)
+    if include_image_base64 and not login_wall and extracted.get("imageUrl"):
+        fetched_img = safe_fetch_image_base64(extracted["imageUrl"])
+        if fetched_img:
+            extracted["imageBase64"] = fetched_img["base64"]
+            extracted["imageMimeType"] = fetched_img["mimeType"]
+
+    # Auto-train on extracted content when real metadata was retrieved
+    if not login_wall and extracted.get("title"):
+        train_nb_document(
+            state,
+            predicted_category,
+            f"{extracted['title']} {extracted['description']}",
+            weight=1,
+        )
+        state["total_events"] = int(state.get("total_events", 0)) + 1
+        state["trained_epochs"] = int(state.get("trained_epochs", 1)) + 1
+        state["last_trained_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        hist = state.setdefault("url_history", [])
+        hist.append({
+            "url": final_url,
+            "domain": host,
+            "title": extracted["title"],
+            "category": predicted_category,
+            "price": extracted.get("price"),
+            "at": state["last_trained_at"],
+        })
+        state["url_history"] = hist[-30:]
+        save_state(state)
 
     return extracted
 
@@ -779,11 +1050,27 @@ def handle_ask(state: Dict[str, Any], prompt: str, snapshot: Dict[str, Any]) -> 
     lower = clean_prompt.lower()
 
     # 1. URL Detection -> Fetch & Extract immediately!
-    url_match = re.search(r"https?://[^\s<>\"')]+", clean_prompt, re.IGNORECASE)
+    url_match = re.search(
+        r"(?:https?://[^\s<>\"')]+|(?:www\.)?(?:instagram\.com|instagr\.am|facebook\.com|amazon\.in|amazon\.com|flipkart\.com|myntra\.com|ajio\.com|urbancompany\.com)/[^\s<>\"')]+)",
+        clean_prompt,
+        re.IGNORECASE,
+    )
     if url_match:
-        found_url = url_match.group(0).rstrip(".,;:")
+        found_url = normalize_input_url(url_match.group(0).rstrip(".,;:"))
         target_type = "service" if "service" in lower else "product"
         extracted = extract_url_details(state, found_url, target_type=target_type)
+        if extracted.get("loginWall"):
+            reply = (
+                f"Reached {extracted['sourceDomain']}, but this link is behind a login wall or private account "
+                f"(Instagram profiles and private posts require sign-in; public /p/ or /reel/ post links work directly). "
+                f"Try pasting a public post/reel link or the post caption text instead."
+            )
+            return {
+                "reply": reply,
+                "intent": "url_extract_login_wall",
+                "extractedData": extracted,
+                "metrics": build_status_summary(state),
+            }
         price_str = f"₹{extracted['price']:,}" if extracted.get("price") else "not listed on page"
         reply = (
             f"Fetched live details from {extracted['sourceDomain']}.\n"
@@ -959,7 +1246,13 @@ def main() -> None:
         elif action == "extract_url":
             url = str(req.get("url") or "").strip()
             target_type = str(req.get("targetType") or "product").strip().lower()
-            result = extract_url_details(state, url, target_type=target_type)
+            include_img = bool(req.get("includeImageBase64", False))
+            result = extract_url_details(
+                state,
+                url,
+                target_type=target_type,
+                include_image_base64=include_img,
+            )
         elif action == "train":
             result = ingest_training_event(state, req)
         elif action == "ask":

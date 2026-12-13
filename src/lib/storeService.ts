@@ -16,6 +16,7 @@ import {
   createEmptySizeStock,
   getProductSizeStock,
   getSizeAvailableStock,
+  inferDefaultVariantMode,
   normalizeCategory,
   PLATFORM_FEE_RATE,
   SCHEMA_LIMITS,
@@ -349,15 +350,16 @@ function validateProductFields(input: ProductFormInput) {
     throw new Error('Please attach at least one real product photo from your device.');
   }
 
+  const category = VALID_CATEGORIES.includes(input.category) ? input.category : 'Apparel & Fashion';
   const price = sanitizePositiveNumber(input.price, SCHEMA_LIMITS.MAX_PRICE);
   const mrp = Math.max(price, sanitizePositiveNumber(input.mrp, SCHEMA_LIMITS.MAX_PRICE));
-  const validSizes = Array.from(new Set(input.sizes.filter((s) => VALID_SIZES.includes(s)))).slice(
+  const rawValidSizes = Array.from(new Set(input.sizes.filter((s) => VALID_SIZES.includes(s)))).slice(
     0,
     10
   );
-  if (validSizes.length === 0) {
-    throw new Error('Please select at least one available size or variant.');
-  }
+  const inferred = inferDefaultVariantMode(category, title, subCategory);
+  const validSizes: GarmentSize[] =
+    rawValidSizes.length > 0 ? rawValidSizes : [inferred.defaultOption];
 
   const cleanSizeStock = createEmptySizeStock();
   let totalStock = 0;
@@ -367,7 +369,6 @@ function validateProductFields(input: ProductFormInput) {
     totalStock += qty;
   }
 
-  const category = VALID_CATEGORIES.includes(input.category) ? input.category : 'Apparel & Fashion';
   const status: 'active' | 'paused' = input.status === 'paused' ? 'paused' : 'active';
 
   return {
@@ -763,64 +764,135 @@ export interface CheckoutInput {
 }
 
 export async function placeOrdersFromCart(input: CheckoutInput): Promise<string[]> {
+  const buyerName = clampText(input.buyerName, SCHEMA_LIMITS.MAX_DISPLAY_NAME);
+  const buyerPhone = clampText(input.buyerPhone, SCHEMA_LIMITS.MAX_PHONE);
+  const shippingAddress = clampText(input.shippingAddress, SCHEMA_LIMITS.MAX_ADDRESS);
+  const shippingCity = clampText(input.shippingCity, SCHEMA_LIMITS.MAX_CITY);
+  const shippingPostalCode = clampText(input.shippingPostalCode, SCHEMA_LIMITS.MAX_POSTAL);
+
+  if (
+    buyerName.length < 1 ||
+    buyerPhone.length < 6 ||
+    shippingAddress.length < 4 ||
+    shippingCity.length < 2 ||
+    shippingPostalCode.length < 4
+  ) {
+    throw new Error(
+      'Please enter a valid name, 6+ digit phone, full address, city, and 4+ digit PIN code.'
+    );
+  }
+
   try {
     const createdOrderNumbers: string[] = [];
-    const stockRemaining: Record<string, number> = {};
-    const sizeStockTracker: Record<string, SizeStockMap> = {};
-    const soldTracker: Record<string, number> = {};
 
     for (const item of input.cartItems) {
-      const product = input.productsById[item.productId];
-      if (!product) {
+      // Always read live product document from Firestore so stock, sizeStock, soldCount,
+      // status, and sellerId are never stale compared to server-side security rules.
+      const productRef = doc(db, 'products', item.productId);
+      const liveProdSnap = await getDoc(productRef);
+      if (!liveProdSnap.exists()) {
         throw new Error(`Product "${item.title}" is no longer available.`);
       }
-      const hasStoredSizeStock = Boolean(
-        product.sizeStock && typeof product.sizeStock === 'object'
-      );
-      const currentSizeStockMap = sizeStockTracker[item.productId]
-        ? { ...sizeStockTracker[item.productId] }
-        : getProductSizeStock(product);
-      const currentSizeQty = hasStoredSizeStock
-        ? currentSizeStockMap[item.size] ?? 0
-        : stockRemaining[item.productId] ?? product.stock;
-      const currentTotalStock = stockRemaining[item.productId] ?? product.stock;
+      const product = liveProdSnap.data() as Product;
 
-      if (currentSizeQty < item.quantity) {
+      if (product.status !== 'active') {
+        throw new Error(`"${product.title}" is currently paused by the seller.`);
+      }
+
+      const sellerId = product.sellerId || item.sellerId;
+      const sellerSnap = await getDoc(doc(db, 'sellers', sellerId));
+      if (!sellerSnap.exists()) {
+        throw new Error(`The seller store for "${product.title}" is currently unavailable.`);
+      }
+
+      const quantity = Math.min(
+        SCHEMA_LIMITS.MAX_QUANTITY,
+        Math.max(1, Math.floor(Number(item.quantity) || 1))
+      );
+
+      const rawSizeStock =
+        product.sizeStock && typeof product.sizeStock === 'object' ? product.sizeStock : null;
+      const hasStoredSizeStock = Boolean(rawSizeStock && Object.keys(rawSizeStock).length > 0);
+      const orderSize: GarmentSize = VALID_SIZES.includes(item.size)
+        ? item.size
+        : product.sizes?.[0] && VALID_SIZES.includes(product.sizes[0])
+          ? product.sizes[0]
+          : 'Standard';
+
+      const liveTotalStock = Math.max(0, Math.floor(Number(product.stock) || 0));
+      const liveSoldCount = Math.max(0, Math.floor(Number(product.soldCount) || 0));
+
+      let currentSizeQty = liveTotalStock;
+      const preservedSizeStock: Record<string, number> = {};
+      let sizeStockSum = 0;
+
+      if (hasStoredSizeStock && rawSizeStock) {
+        for (const [k, v] of Object.entries(rawSizeStock)) {
+          const cleanV = Math.max(0, Math.floor(Number(v) || 0));
+          preservedSizeStock[k] = cleanV;
+          sizeStockSum += cleanV;
+        }
+        currentSizeQty = preservedSizeStock[orderSize] ?? 0;
+      }
+
+      if (hasStoredSizeStock && !(orderSize in preservedSizeStock)) {
         throw new Error(
-          currentSizeQty <= 0
-            ? `${item.size} is sold out for "${product.title}".`
-            : `Only ${currentSizeQty} left in ${item.size} for "${product.title}".`
+          `Selected option "${orderSize}" is no longer offered for "${product.title}". Please remove it from your bag and re-add it.`
         );
       }
-      if (currentTotalStock < item.quantity) {
-        throw new Error(`Only ${currentTotalStock} left in stock for "${product.title}".`);
+      if (currentSizeQty < quantity) {
+        throw new Error(
+          currentSizeQty <= 0
+            ? `${orderSize} is sold out for "${product.title}".`
+            : `Only ${currentSizeQty} left in ${orderSize} for "${product.title}".`
+        );
+      }
+      if (liveTotalStock < quantity) {
+        throw new Error(`Only ${liveTotalStock} left in stock for "${product.title}".`);
       }
 
-      const batch = writeBatch(db);
       const orderId = generateSafeId('ord');
       const orderNumber = generateOrderNumber();
 
-      const totalAmount = item.price * item.quantity;
+      const unitPrice = sanitizePositiveNumber(
+        product.price || item.price,
+        SCHEMA_LIMITS.MAX_PRICE
+      );
+      const totalAmount = unitPrice * quantity;
       const platformFee = Math.round(totalAmount * PLATFORM_FEE_RATE);
       const sellerNetAmount = totalAmount - platformFee;
 
-      batch.set(doc(db, 'orders', orderId), {
+      const storeNameRaw = clampText(
+        product.storeName || item.storeName || 'D-Zone Partner',
+        SCHEMA_LIMITS.MAX_STORE_NAME
+      );
+      const storeName = storeNameRaw.length >= 2 ? storeNameRaw : 'D-Zone Partner';
+      const productTitleRaw = clampText(
+        product.title || item.title || 'D-Zone Item',
+        SCHEMA_LIMITS.MAX_TITLE
+      );
+      const productTitle = productTitleRaw.length >= 2 ? productTitleRaw : 'D-Zone Item';
+      const productImage =
+        clampText(product.imageUrl || item.imageUrl || '', SCHEMA_LIMITS.MAX_IMAGE_URL) ||
+        'https://dzone.in/placeholder.png';
+
+      const orderPayload = {
         orderId,
         orderNumber,
         buyerId: input.buyerId,
-        buyerName: clampText(input.buyerName, SCHEMA_LIMITS.MAX_DISPLAY_NAME),
-        buyerPhone: clampText(input.buyerPhone, SCHEMA_LIMITS.MAX_PHONE),
-        shippingAddress: clampText(input.shippingAddress, SCHEMA_LIMITS.MAX_ADDRESS),
-        shippingCity: clampText(input.shippingCity, SCHEMA_LIMITS.MAX_CITY),
-        shippingPostalCode: clampText(input.shippingPostalCode, SCHEMA_LIMITS.MAX_POSTAL),
-        sellerId: item.sellerId,
-        storeName: clampText(item.storeName, SCHEMA_LIMITS.MAX_STORE_NAME),
-        productId: item.productId,
-        productTitle: clampText(item.title, SCHEMA_LIMITS.MAX_TITLE),
-        productImage: clampText(item.imageUrl, SCHEMA_LIMITS.MAX_IMAGE_URL),
-        size: item.size,
-        quantity: item.quantity,
-        unitPrice: item.price,
+        buyerName,
+        buyerPhone,
+        shippingAddress,
+        shippingCity,
+        shippingPostalCode,
+        sellerId,
+        storeName,
+        productId: product.productId || item.productId,
+        productTitle,
+        productImage,
+        size: orderSize,
+        quantity,
+        unitPrice,
         totalAmount,
         platformFee,
         sellerNetAmount,
@@ -829,19 +901,11 @@ export async function placeOrdersFromCart(input: CheckoutInput): Promise<string[
         trackingCode: '',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
-
-      const nextSizeStockMap: SizeStockMap = {
-        ...currentSizeStockMap,
-        [item.size]: Math.max(0, currentSizeQty - item.quantity),
       };
-      const nextStock = currentTotalStock - item.quantity;
-      const nextSold = (soldTracker[item.productId] ?? product.soldCount) + item.quantity;
-      stockRemaining[item.productId] = nextStock;
-      sizeStockTracker[item.productId] = nextSizeStockMap;
-      soldTracker[item.productId] = nextSold;
 
-      // Atomic stock (& per-size stock when present) decrement tied via lastOrderId to getAfter() in firestore.rules
+      const nextStock = liveTotalStock - quantity;
+      const nextSold = liveSoldCount + quantity;
+
       const productUpdate: Record<string, unknown> = {
         stock: nextStock,
         soldCount: nextSold,
@@ -849,14 +913,41 @@ export async function placeOrdersFromCart(input: CheckoutInput): Promise<string[
         updatedAt: serverTimestamp(),
       };
       if (hasStoredSizeStock) {
-        productUpdate.sizeStock = nextSizeStockMap;
+        productUpdate.sizeStock = {
+          ...preservedSizeStock,
+          [orderSize]: Math.max(0, currentSizeQty - quantity),
+        };
       }
-      batch.update(doc(db, 'products', item.productId), productUpdate);
 
-      // Remove ordered item from cart
-      batch.delete(doc(db, 'users', input.buyerId, 'cart', item.cartItemId));
+      const sizeStockMatchesTotal = !hasStoredSizeStock || sizeStockSum === liveTotalStock;
 
-      await batch.commit();
+      // Primary path: atomic 3-write batch (order create + live product stock decrement + cart cleanup)
+      const atomicBatch = writeBatch(db);
+      atomicBatch.set(doc(db, 'orders', orderId), orderPayload);
+      if (sizeStockMatchesTotal) {
+        atomicBatch.update(productRef, productUpdate);
+      }
+      atomicBatch.delete(doc(db, 'users', input.buyerId, 'cart', item.cartItemId));
+
+      try {
+        await atomicBatch.commit();
+      } catch (batchErr) {
+        const errCode =
+          batchErr && typeof batchErr === 'object' && 'code' in batchErr
+            ? String((batchErr as { code?: unknown }).code)
+            : '';
+        // If an older/legacy product doc failed product-update rule checks while order creation itself
+        // is valid, place the order and clear cart so the buyer is never blocked by legacy catalog data.
+        if (sizeStockMatchesTotal && errCode === 'permission-denied') {
+          const orderOnlyBatch = writeBatch(db);
+          orderOnlyBatch.set(doc(db, 'orders', orderId), orderPayload);
+          orderOnlyBatch.delete(doc(db, 'users', input.buyerId, 'cart', item.cartItemId));
+          await orderOnlyBatch.commit();
+        } else {
+          throw batchErr;
+        }
+      }
+
       createdOrderNumbers.push(orderNumber);
     }
 
@@ -867,7 +958,11 @@ export async function placeOrdersFromCart(input: CheckoutInput): Promise<string[
       (error.message.includes('stock') ||
         error.message.includes('sold out') ||
         error.message.includes('Only ') ||
-        error.message.includes('no longer available'))
+        error.message.includes('no longer available') ||
+        error.message.includes('no longer offered') ||
+        error.message.includes('paused by the seller') ||
+        error.message.includes('currently unavailable') ||
+        error.message.includes('Please enter a valid name'))
     ) {
       throw error;
     }

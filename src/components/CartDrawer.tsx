@@ -283,7 +283,11 @@ export function CartDrawer({
                                     {item.title}
                                   </h4>
                                   <p className="text-xs text-[#6A625A] mt-0.5 tabular-nums">
-                                    Option: {item.size} · {item.color} ·{' '}
+                                    {item.size === 'Standard'
+                                      ? `${item.color} · `
+                                      : item.size === 'Free Size'
+                                        ? `Free Size · ${item.color} · `
+                                        : `Option: ${item.size} · ${item.color} · `}
                                     <span
                                       className={
                                         sizeStockAvailable <= 0

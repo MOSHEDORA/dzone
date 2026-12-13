@@ -71,12 +71,18 @@ export type AnyAgentDraft =
   | EmployeeAgentDraft
   | FinanceAgentDraft;
 
+export interface FetchedAgentImage {
+  mimeType: string;
+  base64: string;
+}
+
 export interface AgentIntakeResponse<TDraft extends AnyAgentDraft = AnyAgentDraft> {
   assistantMessage: string;
   quickReplies: string[];
   draft: TDraft;
   missingFields: string[];
   readyToApply: boolean;
+  fetchedImage?: FetchedAgentImage;
 }
 
 export async function runIntakeAgent<TDraft extends AnyAgentDraft>(params: {
@@ -110,5 +116,11 @@ export async function runIntakeAgent<TDraft extends AnyAgentDraft>(params: {
     draft: (data.draft || {}) as TDraft,
     missingFields: Array.isArray(data.missingFields) ? data.missingFields : [],
     readyToApply: Boolean(data.readyToApply),
+    fetchedImage:
+      data.fetchedImage &&
+      typeof data.fetchedImage.base64 === 'string' &&
+      typeof data.fetchedImage.mimeType === 'string'
+        ? data.fetchedImage
+        : undefined,
   };
 }

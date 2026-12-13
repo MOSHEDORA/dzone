@@ -72,14 +72,14 @@ const MODE_META: Record<
     eyebrow: 'D-Zone Catalog Agent',
     title: 'Add Product with Agent',
     subtitle:
-      'Chat naturally and attach your product photo right here. I will ask for everything needed, categorize it, and publish it directly.',
+      'Chat naturally, paste a public Instagram or product link, or attach photos right here. I will fill everything in and publish directly.',
     openingPrompt:
-      'What product would you like to add or restock today? Tell me what you are selling (name, brand, price, sizes/stock) — and you can attach your product photo right here in chat whenever ready.',
+      'What product would you like to add or restock today? Tell me what you are selling, or paste a public Instagram post/reel link or product URL — I will fetch the details and photo automatically!',
     starterSuggestions: [
+      'Kanjeevaram silk saree, ₹3,499',
+      'HP Pavilion 15 Laptop, ₹54,999',
       'Men’s navy cotton kurta, ₹1,299',
       '1 kg organic basmati rice, ₹240',
-      'Wireless ANC earbuds, ₹2,499',
-      '5G smartphone 128 GB, ₹18,999',
     ],
     publishLabel: 'Publish Product Now',
     publishingLabel: 'Publishing Product...',
@@ -164,10 +164,21 @@ function buildPreviewRows(mode: AgentIntakeMode, draft: AnyAgentDraft): PreviewR
       rows.push({ label: 'Price', value: `${formatINR(d.price)}${mrpPart}` });
     }
     if (d.sizes && d.sizes.length > 0) {
-      const summary = d.sizes
-        .map((sz) => `${sz}: ${d.sizeStock?.[sz] ?? 0}`)
-        .join(' · ');
-      rows.push({ label: 'Variants & Stock', value: summary });
+      if (d.sizes.length === 1 && (d.sizes[0] === 'Free Size' || d.sizes[0] === 'Standard')) {
+        const qty = d.sizeStock?.[d.sizes[0]] ?? 0;
+        rows.push({
+          label: 'Stock',
+          value:
+            d.sizes[0] === 'Free Size'
+              ? `Free Size · ${qty} ${qty === 1 ? 'unit' : 'units'}`
+              : `${qty} ${qty === 1 ? 'unit' : 'units'} (Standard · No Variants)`,
+        });
+      } else {
+        const summary = d.sizes
+          .map((sz) => `${sz}: ${d.sizeStock?.[sz] ?? 0}`)
+          .join(' · ');
+        rows.push({ label: 'Variants & Stock', value: summary });
+      }
     }
     if (d.color) rows.push({ label: 'Colour / Variant', value: d.color });
     if (d.fabric) rows.push({ label: 'Specs / Material', value: d.fabric });
@@ -288,16 +299,28 @@ export function AddWithAgentModal({
   const toApiMessages = (list: ChatDisplayMessage[]): AgentChatMessage[] =>
     list.map(({ role, content }) => ({ role, content }));
 
+  const base64ToImageFile = (base64: string, mimeType: string): File => {
+    const cleanMime =
+      mimeType === 'image/png' || mimeType === 'image/webp' ? mimeType : 'image/jpeg';
+    const ext = cleanMime === 'image/png' ? 'png' : cleanMime === 'image/webp' ? 'webp' : 'jpg';
+    const binary = window.atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new File([bytes], `imported-link-photo.${ext}`, { type: cleanMime });
+  };
+
   const runAgentTurn = async (
     nextMessages: ChatDisplayMessage[],
     baseDraft: AnyAgentDraft,
-    photoCount: number
+    currentPhotos: UploadedPhotoItem[]
   ) => {
     setLoading(true);
     try {
       const mergedContext: Record<string, unknown> = {
         ...(context || {}),
-        ...(mode === 'product' ? { photoCount } : {}),
+        ...(mode === 'product' ? { photoCount: currentPhotos.length } : {}),
       };
 
       const res = await runIntakeAgent({
@@ -307,16 +330,62 @@ export function AddWithAgentModal({
         context: mergedContext,
       });
 
-      const mergedDraft = {
-        ...baseDraft,
-        ...res.draft,
-      } as AnyAgentDraft;
+      let nextPhotos = currentPhotos;
+      let autoPhotoPreview: string | null = null;
+      let nextMissing = res.missingFields;
+      let nextReady = res.readyToApply;
+
+      if (
+        res.fetchedImage &&
+        canAttachPhotos &&
+        sellerId &&
+        currentPhotos.length < MAX_AGENT_PHOTOS
+      ) {
+        try {
+          const imgFile = base64ToImageFile(
+            res.fetchedImage.base64,
+            res.fetchedImage.mimeType
+          );
+          const uploaded = await uploadAttachedProductImage(sellerId, imgFile);
+          nextPhotos = [
+            ...currentPhotos,
+            {
+              imageRef: uploaded.imageRef,
+              previewDataUrl: uploaded.previewDataUrl,
+            },
+          ];
+          setUploadedPhotos(nextPhotos);
+          autoPhotoPreview = uploaded.previewDataUrl;
+        } catch {
+          if (currentPhotos.length === 0) {
+            nextMissing = nextMissing.includes('Product Photo')
+              ? nextMissing
+              : [...nextMissing, 'Product Photo'];
+            nextReady = false;
+          }
+        }
+      }
+
+      const mergedDraft = buildFinalDraft(
+        {
+          ...baseDraft,
+          ...res.draft,
+        } as AnyAgentDraft,
+        nextPhotos
+      );
 
       setDraft(mergedDraft);
-      setMessages((prev) => [...prev, { role: 'assistant', content: res.assistantMessage }]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: res.assistantMessage,
+          ...(autoPhotoPreview ? { photoPreviews: [autoPhotoPreview] } : {}),
+        },
+      ]);
       setQuickReplies(res.quickReplies);
-      setMissingFields(res.missingFields);
-      setReadyToApply(res.readyToApply);
+      setMissingFields(nextMissing);
+      setReadyToApply(nextReady);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Unable to reach the Agent right now.';
@@ -338,7 +407,7 @@ export function AddWithAgentModal({
     setInput('');
     setErrorMsg(null);
 
-    await runAgentTurn(nextMessages, buildFinalDraft(), uploadedPhotos.length);
+    await runAgentTurn(nextMessages, buildFinalDraft(), uploadedPhotos);
   };
 
   const handlePhotoSelect = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -387,7 +456,7 @@ export function AddWithAgentModal({
       setMessages(nextMessages);
       setUploadingPhoto(false);
 
-      await runAgentTurn(nextMessages, nextDraft, nextPhotos.length);
+      await runAgentTurn(nextMessages, nextDraft, nextPhotos);
     } catch (err) {
       setUploadingPhoto(false);
       setErrorMsg(
@@ -680,7 +749,9 @@ export function AddWithAgentModal({
                     placeholder={
                       needsPhotoNow
                         ? 'Attach a photo or type a message...'
-                        : 'Type your answer...'
+                        : mode === 'product'
+                          ? 'Describe product or paste Instagram / product link...'
+                          : 'Type your answer or paste a link...'
                     }
                     className="flex-1 min-w-0 min-h-[44px] px-3.5 border border-[#DCD5CA] text-sm text-[#171514] focus:outline-none focus:border-[#171514] disabled:bg-[#FAF9F7]"
                   />

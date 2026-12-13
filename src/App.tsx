@@ -18,6 +18,7 @@ import { AuthModal } from './components/AuthModal';
 import { BuyerAccountView } from './components/BuyerAccountView';
 import { BuyerStorefront } from './components/BuyerStorefront';
 import { CartDrawer } from './components/CartDrawer';
+import { CustomerSupportView } from './components/CustomerSupportView';
 import { EmployeePortal } from './components/EmployeePortal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlossyViewTransition } from './components/GlossySurface';
@@ -960,6 +961,12 @@ function DivineFashionsApp() {
       return;
     }
 
+    if (view === 'support') {
+      setActiveView('support');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (userRole === 'seller') {
       setActiveView('seller');
     } else if (
@@ -1095,7 +1102,7 @@ function DivineFashionsApp() {
               </GlossyViewTransition>
             )}
 
-            {userRole === 'seller' && (
+            {userRole === 'seller' && activeView !== 'support' && (
               <GlossyViewTransition key="view-seller">
                 <SellerDashboard
                   firebaseUser={firebaseUser}
@@ -1209,6 +1216,19 @@ function DivineFashionsApp() {
                   onOpenRolePicker={handleOpenRolePicker}
                   onSwitchAccount={handleGlobalSwitchAccount}
                   onSignOut={handleGlobalSignOut}
+                  onNotify={showToast}
+                />
+              </GlossyViewTransition>
+            )}
+
+            {(isMarketplaceUser || userRole === 'seller') && activeView === 'support' && (
+              <GlossyViewTransition key="view-support">
+                <CustomerSupportView
+                  firebaseUser={firebaseUser}
+                  userProfile={userProfile}
+                  orders={userRole === 'seller' ? sellerOrders : buyerOrders}
+                  serviceBookings={buyerServiceBookings}
+                  onOpenAuth={() => openAuthForMode(userRole === 'seller' ? 'seller' : 'buyer')}
                   onNotify={showToast}
                 />
               </GlossyViewTransition>

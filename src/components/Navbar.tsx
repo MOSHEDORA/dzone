@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   BellRing,
   Briefcase,
+  Headphones,
   LogOut,
   Menu,
   ShieldCheck,
@@ -87,6 +88,13 @@ export function Navbar({
       active: activeView === 'orders',
       badge: 0,
       action: () => onNavigateView('orders'),
+    },
+    {
+      id: 'support',
+      label: 'Support',
+      active: activeView === 'support',
+      badge: 0,
+      action: () => onNavigateView('support'),
     },
     // Top-level Employee & Admin tabs are rendered ONLY for verified staff/admin accounts
     ...(canAccessEmployee
@@ -180,10 +188,34 @@ export function Navbar({
         )}
 
         {isSeller && (
-          <div className="hidden md:flex items-center gap-2 text-sm font-medium text-[#9E1B32] whitespace-nowrap shrink-0">
-            <Store className="w-4 h-4 shrink-0" />
-            <span>D-Zone Seller Hub</span>
-          </div>
+          <nav aria-label="Seller navigation" className="hidden md:flex items-center gap-6">
+            <button
+              type="button"
+              onClick={() => onNavigateView('seller')}
+              className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+                activeView !== 'support' ? 'text-[#9E1B32]' : 'text-[#4A453F] hover:text-[#171514]'
+              }`}
+            >
+              <Store className="w-4 h-4 shrink-0" />
+              <span>D-Zone Seller Hub</span>
+              {activeView !== 'support' && (
+                <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[#9E1B32]" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateView('support')}
+              className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
+                activeView === 'support' ? 'text-[#9E1B32]' : 'text-[#4A453F] hover:text-[#171514]'
+              }`}
+            >
+              <Headphones className="w-4 h-4 shrink-0" />
+              <span>Support</span>
+              {activeView === 'support' && (
+                <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[#9E1B32]" />
+              )}
+            </button>
+          </nav>
         )}
 
         {(isAdminView || isEmployeeView) && (
@@ -348,6 +380,10 @@ export function Navbar({
               {
                 label: 'My Orders & Profile',
                 action: () => onNavigateView('orders'),
+              },
+              {
+                label: 'Customer Support & Tickets',
+                action: () => onNavigateView('support'),
               },
               ...(canAccessEmployee
                 ? [

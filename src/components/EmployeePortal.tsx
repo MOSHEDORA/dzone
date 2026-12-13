@@ -1,23 +1,44 @@
 import type { User } from 'firebase/auth';
 import { motion } from 'motion/react';
 import {
+  AlertOctagon,
   ArrowLeftRight,
   Briefcase,
   Cpu,
+  Headphones,
   LayoutDashboard,
   LogOut,
   Package,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatINR } from '../lib/format';
 import type { SyncedEmployeeRecord } from '../lib/pyModelClient';
-import type { Order, Product } from '../types';
+import { fetchSupportTickets } from '../lib/supportClient';
+import type { Order, Product, SupportSlaSummary, SupportTicket } from '../types';
+import { EmployeeSupportDesk } from './EmployeeSupportDesk';
 import { GlossyViewTransition } from './GlossySurface';
 import { InternalPythonModelPanel } from './InternalPythonModelPanel';
 
-type EmployeeTab = 'desk' | 'catalog' | 'pymodel';
+type EmployeeTab = 'desk' | 'support' | 'catalog' | 'pymodel';
+
+const EMPTY_SLA_SUMMARY: SupportSlaSummary = {
+  totalTickets: 0,
+  openCount: 0,
+  inProgressCount: 0,
+  waitingCustomerCount: 0,
+  escalatedCount: 0,
+  resolvedCount: 0,
+  closedCount: 0,
+  activeBreachedCount: 0,
+  totalViolationsCount: 0,
+  firstResponseViolations: 0,
+  resolutionViolations: 0,
+  atRiskCount: 0,
+  slaComplianceRate: 100,
+  avgResolutionMinutes: 0,
+};
 
 interface EmployeePortalProps {
   firebaseUser: User;
@@ -49,6 +70,32 @@ export function EmployeePortal({
   const [catalogSearch, setCatalogSearch] = useState('');
   const [switchingAccount, setSwitchingAccount] = useState(false);
 
+  // Support Desk & SLA live state
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [slaSummary, setSlaSummary] = useState<SupportSlaSummary>(EMPTY_SLA_SUMMARY);
+  const [staffRoster, setStaffRoster] = useState<
+    Array<{ email: string; name: string; department: string }>
+  >([]);
+  const [loadingSupport, setLoadingSupport] = useState(false);
+
+  const loadSupportDesk = useCallback(async () => {
+    setLoadingSupport(true);
+    try {
+      const data = await fetchSupportTickets('all');
+      setSupportTickets(data.tickets);
+      setSlaSummary(data.slaSummary);
+      setStaffRoster(data.staffRoster);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to load support desk.');
+    } finally {
+      setLoadingSupport(false);
+    }
+  }, [onNotify]);
+
+  useEffect(() => {
+    void loadSupportDesk();
+  }, [loadSupportDesk]);
+
   const staffName =
     employeeRecord?.fullName ||
     firebaseUser.displayName ||
@@ -65,14 +112,20 @@ export function EmployeePortal({
     const activeOrdersCount = orders.filter(
       (o) => o.status !== 'delivered' && o.status !== 'cancelled'
     ).length;
+    const activeSupportCount =
+      slaSummary.openCount +
+      slaSummary.inProgressCount +
+      slaSummary.waitingCustomerCount +
+      slaSummary.escalatedCount;
     return {
       totalProducts: products.length,
       inStockCount,
       outOfStockCount,
       lowStockCount,
       activeOrdersCount,
+      activeSupportCount,
     };
-  }, [products, orders]);
+  }, [products, orders, slaSummary]);
 
   const filteredProducts = useMemo(() => {
     const q = catalogSearch.trim().toLowerCase();
@@ -93,6 +146,12 @@ export function EmployeePortal({
 
   const navItems: { id: EmployeeTab; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
     { id: 'desk', label: 'My Desk & Overview', icon: LayoutDashboard },
+    {
+      id: 'support',
+      label: 'Support & SLA Desk',
+      icon: Headphones,
+      count: stats.activeSupportCount,
+    },
     { id: 'catalog', label: 'Catalog Monitor', icon: Package, count: stats.outOfStockCount },
     { id: 'pymodel', label: 'Python AI Engine', icon: Cpu },
   ];
@@ -104,6 +163,16 @@ export function EmployeePortal({
     } finally {
       setSwitchingAccount(false);
     }
+  };
+
+  const handleTicketUpdated = (updated: SupportTicket) => {
+    setSupportTickets((prev) => prev.map((t) => (t.ticketId === updated.ticketId ? updated : t)));
+    void loadSupportDesk();
+  };
+
+  const handleTicketCreated = (created: SupportTicket) => {
+    setSupportTickets((prev) => [created, ...prev]);
+    void loadSupportDesk();
   };
 
   return (
@@ -222,14 +291,24 @@ export function EmployeePortal({
                       {employeeRecord?.joinedDate ? ` · Joined ${employeeRecord.joinedDate}` : ''}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('pymodel')}
-                    className="gloss-btn min-h-[42px] px-4 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Cpu className="w-4 h-4" />
-                    <span>Open Python AI Engine</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('support')}
+                      className="min-h-[42px] px-4 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Headphones className="w-4 h-4" />
+                      <span>Open Support &amp; SLA Desk</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('pymodel')}
+                      className="gloss-btn min-h-[42px] px-4 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Cpu className="w-4 h-4" />
+                      <span>Python AI Engine</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Operational KPI Strip */}
@@ -261,6 +340,65 @@ export function EmployeePortal({
                 </div>
               </div>
 
+              {/* Customer Support & SLA Snapshot */}
+              <div className="bg-white border border-[#E7E3DC] p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EFECE6]">
+                  <div>
+                    <h3 className="text-base font-semibold text-[#171514]">
+                      Customer Support &amp; SLA Health
+                    </h3>
+                    <p className="text-xs text-[#57524C] mt-0.5">
+                      Live ticket queue, SLA breaches, and first-response/resolution compliance.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('support')}
+                    className="text-xs font-semibold text-[#9E1B32] hover:underline cursor-pointer"
+                  >
+                    Manage All Tickets →
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
+                  <div className="border-r border-[#EFECE6] pr-3">
+                    <p className="text-xs text-[#6A625A]">Active Support Tickets</p>
+                    <p className="text-2xl font-mono font-semibold tabular-nums text-[#171514] mt-1">
+                      {stats.activeSupportCount}
+                    </p>
+                  </div>
+                  <div className="border-r border-[#EFECE6] pr-3">
+                    <p className="text-xs text-[#DC2626] font-medium inline-flex items-center gap-1">
+                      <AlertOctagon className="w-3.5 h-3.5" />
+                      Active SLA Violations
+                    </p>
+                    <p className="text-2xl font-mono font-semibold tabular-nums text-[#DC2626] mt-1">
+                      {slaSummary.activeBreachedCount}
+                    </p>
+                  </div>
+                  <div className="border-r border-[#EFECE6] pr-3">
+                    <p className="text-xs text-[#D97706] font-medium">At Risk (&lt;25% SLA)</p>
+                    <p className="text-2xl font-mono font-semibold tabular-nums text-[#D97706] mt-1">
+                      {slaSummary.atRiskCount}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-[#6A625A]">SLA Compliance</p>
+                    <p
+                      className={`text-2xl font-mono font-semibold tabular-nums mt-1 ${
+                        slaSummary.slaComplianceRate >= 90
+                          ? 'text-emerald-700'
+                          : slaSummary.slaComplianceRate >= 75
+                            ? 'text-amber-700'
+                            : 'text-[#DC2626]'
+                      }`}
+                    >
+                      {slaSummary.slaComplianceRate}%
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               {employeeRecord?.notes && (
                 <div className="bg-white border border-[#E7E3DC] p-5">
                   <h3 className="text-sm font-semibold text-[#171514]">
@@ -286,11 +424,29 @@ export function EmployeePortal({
                   </button>
                 </div>
                 <p className="text-xs text-[#57524C]">
-                  Use the <strong>Python AI Engine</strong> to paste any product or service URL,
-                  extract structured details automatically, analyze customer searches &amp;
-                  feedback, or teach new categorization rules.
+                  Use <strong>Support &amp; SLA Desk</strong> to raise customer tickets, update
+                  statuses, reply or add internal notes, and resolve SLA violations. Use the{' '}
+                  <strong>Python AI Engine</strong> to extract product URLs and train category rules.
                 </p>
               </div>
+            </GlossyViewTransition>
+          )}
+
+          {activeTab === 'support' && (
+            <GlossyViewTransition key="emp-support" sweep={false}>
+              <EmployeeSupportDesk
+                firebaseUser={firebaseUser}
+                staffName={staffName}
+                tickets={supportTickets}
+                slaSummary={slaSummary}
+                staffRoster={staffRoster}
+                orders={orders}
+                loading={loadingSupport}
+                onRefresh={loadSupportDesk}
+                onTicketUpdated={handleTicketUpdated}
+                onTicketCreated={handleTicketCreated}
+                onNotify={onNotify}
+              />
             </GlossyViewTransition>
           )}
 

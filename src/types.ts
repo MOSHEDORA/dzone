@@ -167,7 +167,7 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     colorLabel: 'Flavour / Type',
     colorPlaceholder: 'Classic, Whole Grain, Organic...',
     subCategoryPlaceholder: 'Atta & Rice, Oil, Dairy, Snacks...',
-    variants: ['250g', '500g', '1 kg', '5 kg', '500 ml', '1 L', 'Pack of 2', 'Pack of 4'],
+    variants: ['Standard', '250g', '500g', '1 kg', '5 kg', '500 ml', '1 L', 'Pack of 2', 'Pack of 4'],
     orbGradient: 'from-[#059669] to-[#34D399]',
     bubbleTint: 'rgba(16, 185, 129, 0.16)',
     accentHex: '#047857',
@@ -177,13 +177,13 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     shortTitle: 'Mobiles & Tablets',
     subtitle: '5G Phones, iPads & Cases',
     deliveryNote: 'Exchange & Warranty',
-    variantLabel: 'Storage / RAM',
+    variantLabel: 'Storage / Model',
     specLabel: 'Processor / Warranty',
     specPlaceholder: '1 Yr Brand Warranty, 5G, AMOLED...',
     colorLabel: 'Colour / Finish',
     colorPlaceholder: 'Titanium Black, Glacier Blue...',
-    subCategoryPlaceholder: '5G Smartphone, Tablet, Power Bank...',
-    variants: ['64 GB', '128 GB', '256 GB', '512 GB', 'Standard'],
+    subCategoryPlaceholder: '5G Smartphone, Tablet, Case, Charger...',
+    variants: ['Standard', '64 GB', '128 GB', '256 GB', '512 GB'],
     orbGradient: 'from-[#2563EB] to-[#60A5FA]',
     bubbleTint: 'rgba(37, 99, 235, 0.15)',
     accentHex: '#1D4ED8',
@@ -198,8 +198,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     specPlaceholder: 'Pure Silk, Cotton, Linen, Denim...',
     colorLabel: 'Colour',
     colorPlaceholder: 'Ivory, Crimson, Indigo...',
-    subCategoryPlaceholder: 'Kurta, Saree, Dress, Blazer, Shoes...',
-    variants: ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'],
+    subCategoryPlaceholder: 'Saree, Kurta, Dress, Handbag, Watch...',
+    variants: ['Free Size', 'XS', 'S', 'M', 'L', 'XL', 'XXL'],
     orbGradient: 'from-[#9E1B32] to-[#E11D48]',
     bubbleTint: 'rgba(158, 27, 50, 0.14)',
     accentHex: '#9E1B32',
@@ -211,10 +211,10 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     deliveryNote: 'Brand Warranty',
     variantLabel: 'Edition / Storage',
     specLabel: 'Key Specs & Warranty',
-    specPlaceholder: '1 Yr Warranty, USB-C, 40h Battery...',
+    specPlaceholder: '1 Yr Warranty, USB-C, 16GB RAM / 512GB SSD...',
     colorLabel: 'Finish / Colour',
     colorPlaceholder: 'Matte Black, Silver, Graphite...',
-    subCategoryPlaceholder: 'Laptop, Earbuds, Smartwatch, Speaker...',
+    subCategoryPlaceholder: 'Laptop, Earbuds, Monitor, Camera, Speaker...',
     variants: ['Standard', '128 GB', '256 GB', '512 GB', 'Pack of 2'],
     orbGradient: 'from-[#4F46E5] to-[#818CF8]',
     bubbleTint: 'rgba(79, 70, 229, 0.15)',
@@ -225,13 +225,13 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     shortTitle: 'TVs & Appliances',
     subtitle: 'Smart TVs, ACs & Fridges',
     deliveryNote: 'Free Installation',
-    variantLabel: 'Model / Capacity',
+    variantLabel: 'Model / Pack',
     specLabel: 'Energy Rating & Warranty',
     specPlaceholder: '5 Star Inverter, 4K QLED, 2 Yr Warranty...',
     colorLabel: 'Finish',
     colorPlaceholder: 'Brushed Steel, Obsidian, Pearl White...',
     subCategoryPlaceholder: '4K Smart TV, Split AC, Washing Machine...',
-    variants: ['Standard', 'S', 'M', 'L', 'XL'],
+    variants: ['Standard', 'Pack of 2'],
     orbGradient: 'from-[#0891B2] to-[#38BDF8]',
     bubbleTint: 'rgba(8, 145, 178, 0.15)',
     accentHex: '#0E7490',
@@ -247,7 +247,7 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     colorLabel: 'Colour / Finish',
     colorPlaceholder: 'Brushed Steel, Warm Copper, Ivory...',
     subCategoryPlaceholder: 'Air Fryer, Cookware, Mixer, Bedsheet...',
-    variants: ['Standard', 'S', 'M', 'L', 'Pack of 2', 'Pack of 4'],
+    variants: ['Standard', 'Free Size', 'Pack of 2', 'Pack of 4', '500 ml', '1 L'],
     orbGradient: 'from-[#D97706] to-[#FBBF24]',
     bubbleTint: 'rgba(217, 119, 6, 0.15)',
     accentHex: '#B45309',
@@ -273,13 +273,13 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     shortTitle: 'Furniture & Decor',
     subtitle: 'Sofas, Desks & Mattresses',
     deliveryNote: 'Scheduled Delivery',
-    variantLabel: 'Size / Edition',
+    variantLabel: 'Edition / Pack',
     specLabel: 'Wood / Build Material',
     specPlaceholder: 'Solid Sheesham, Memory Foam, Engineered Wood...',
     colorLabel: 'Wood / Finish',
     colorPlaceholder: 'Walnut, Natural Teak, Warm Grey...',
     subCategoryPlaceholder: 'Office Chair, Study Table, Sofa, Mattress...',
-    variants: ['Standard', 'S', 'M', 'L', 'XL'],
+    variants: ['Standard', 'Free Size', 'Pack of 2', 'Pack of 4'],
     orbGradient: 'from-[#92400E] to-[#D97706]',
     bubbleTint: 'rgba(146, 64, 14, 0.14)',
     accentHex: '#92400E',
@@ -295,7 +295,7 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     colorLabel: 'Colour',
     colorPlaceholder: 'Charcoal, Crimson, Neon Volt...',
     subCategoryPlaceholder: 'Dumbbells, Yoga Mat, Cricket Bat, Cycle...',
-    variants: ['Standard', 'S', 'M', 'L', 'XL', 'Pack of 2'],
+    variants: ['Standard', 'Free Size', 'S', 'M', 'L', 'XL', 'Pack of 2'],
     orbGradient: 'from-[#15803D] to-[#4ADE80]',
     bubbleTint: 'rgba(21, 128, 61, 0.15)',
     accentHex: '#15803D',
@@ -310,8 +310,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     specPlaceholder: 'BPA-Free, 3+ Years, Soft Cotton...',
     colorLabel: 'Colour / Theme',
     colorPlaceholder: 'Pastel Blue, Multi-Colour, Peach...',
-    subCategoryPlaceholder: 'Diapers, Building Blocks, Stroller, Bag...',
-    variants: ['Standard', 'S', 'M', 'L', 'XL', 'Pack of 2', 'Pack of 4'],
+    subCategoryPlaceholder: 'Building Blocks, Stroller, Diapers, Bag...',
+    variants: ['Standard', 'Free Size', 'S', 'M', 'L', 'XL', 'Pack of 2', 'Pack of 4'],
     orbGradient: 'from-[#0284C7] to-[#38BDF8]',
     bubbleTint: 'rgba(2, 132, 199, 0.15)',
     accentHex: '#0369A1',
@@ -326,8 +326,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     specPlaceholder: 'FSSAI Certified, Sugar-Free, Clinically Tested...',
     colorLabel: 'Flavour / Variant',
     colorPlaceholder: 'Unflavoured, Chocolate, Herbal...',
-    subCategoryPlaceholder: 'Whey Protein, Vitamins, BP Monitor, First Aid...',
-    variants: ['250g', '500g', '1 kg', '500 ml', 'Pack of 2', 'Standard'],
+    subCategoryPlaceholder: 'BP Monitor, Whey Protein, Vitamins, First Aid...',
+    variants: ['Standard', 'Free Size', '250g', '500g', '1 kg', '500 ml', 'Pack of 2'],
     orbGradient: 'from-[#0F766E] to-[#2DD4BF]',
     bubbleTint: 'rgba(15, 118, 110, 0.15)',
     accentHex: '#0F766E',
@@ -343,7 +343,7 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     colorLabel: 'Edition / Finish',
     colorPlaceholder: 'Paperback, Matte Black, Classic...',
     subCategoryPlaceholder: 'Bestseller Books, Notebook, Car Vacuum, Helmet...',
-    variants: ['Standard', 'Pack of 2', 'Pack of 4', '500 ml', '1 L'],
+    variants: ['Standard', 'Free Size', 'Pack of 2', 'Pack of 4', '500 ml', '1 L'],
     orbGradient: 'from-[#7C3AED] to-[#A78BFA]',
     bubbleTint: 'rgba(124, 58, 237, 0.15)',
     accentHex: '#6D28D9',
@@ -362,6 +362,248 @@ export function normalizeCategory(category?: string | null): ProductCategory {
 export function getCategoryMeta(category?: string | null): CategoryTileMeta {
   const normalized = normalizeCategory(category);
   return CATEGORY_TILES.find((c) => c.id === normalized) || CATEGORY_TILES[0];
+}
+
+export interface VariantModeInference {
+  singleVariant: boolean;
+  defaultOption: GarmentSize;
+  badgeText: string;
+  helperText: string;
+}
+
+const FREE_SIZE_APPAREL_PATTERN =
+  /\b(saree|sari|sarees|dupatta|shawl|stole|scarf|muffler|dhoti|lungi|gamcha|unstitched|handbag|tote|sling\s*bag|clutch|wallet|purse|backpack|bag|belt|tie|necktie|bow\s*tie|cap|hat|beanie|turban|sunglass|sunglasses|eyewear|goggles|spectacle|watch|watches|jewel|jewellery|jewelry|necklace|earring|earrings|bangle|bangles|bracelet|anklet|mangalsutra|pendant|brooch|nose\s*pin|hairband|scrunchie|hair\s*clip|handkerchief|umbrella|socks|stocking|potli|batua)\b/i;
+
+const STORAGE_VARIANT_ELECTRONICS_PATTERN =
+  /\b(ssd|hard\s*disk|hard\s*drive|hdd|pendrive|pen\s*drive|flash\s*drive|sd\s*card|memory\s*card|microsd)\b/i;
+
+const MOBILE_ACCESSORY_PATTERN =
+  /\b(case|cover|back\s*cover|tempered|screen\s*guard|protector|charger|cable|adapter|stand|holder|mount|stylus|pencil|ring\s*light|pop\s*socket|selfie|power\s*bank|powerbank|skin|pouch)\b/i;
+
+const SIZED_SPORTS_PATTERN =
+  /\b(jersey|t-?shirt|tee|tracksuit|track\s*pant|shorts|legging|activewear|sportswear|shoe|shoes|sneaker|boot|cleat|glove|gloves|helmet|guard|pad|vest|hoodie)\b/i;
+
+const SIZED_BABY_PATTERN =
+  /\b(diaper|diapers|pampers|pull-?up|romper|onesie|frock|dress|t-?shirt|shirt|pant|shorts|bootie|shoe|shoes|kurta|set|wear|clothing)\b/i;
+
+const WEIGHTED_HEALTH_PATTERN =
+  /\b(protein|whey|mass\s*gainer|creatine|powder|syrup|juice|oil|honey|chyawanprash|ashwagandha|capsule|tablet|gummies|supplement|shilajit|electrolyte|drink)\b/i;
+
+const FREE_SIZE_HEALTH_PATTERN =
+  /\b(belt|brace|support|band|knee\s*cap|wrist\s*wrap|posture|mask|eye\s*mask)\b/i;
+
+const MULTI_PACK_GROCERY_PATTERN =
+  /\b(rice|atta|flour|dal|lentil|oil|ghee|milk|sugar|salt|tea|coffee|spice|masala|almond|cashew|nut|dry\s*fruit|oats|honey|sauce|ketchup|detergent|shampoo|soap|wash|paneer|butter|curd|juice|water|biscuit|chip|snack|noodle|pasta)\b/i;
+
+export function isSingleVariantOption(size: GarmentSize | string): boolean {
+  return size === 'Free Size' || size === 'Standard';
+}
+
+export function isSingleVariantProduct(product: Pick<Product, 'sizes'>): boolean {
+  return (
+    Array.isArray(product.sizes) &&
+    product.sizes.length === 1 &&
+    isSingleVariantOption(product.sizes[0])
+  );
+}
+
+/**
+ * Infers whether a product naturally has no sizes/variants (defaulting to 'Free Size'
+ * for free-size apparel/accessories like Sarees, or 'Standard' for single-model items
+ * like Laptops, TVs, Appliances, Furniture, Books, Toys, etc.) across all 12 categories.
+ */
+export function inferDefaultVariantMode(
+  category: ProductCategory | string,
+  title = '',
+  subCategory = ''
+): VariantModeInference {
+  const cat = normalizeCategory(category);
+  const text = `${title} ${subCategory}`.trim();
+
+  if (cat === 'Apparel & Fashion') {
+    if (FREE_SIZE_APPAREL_PATTERN.test(text)) {
+      return {
+        singleVariant: true,
+        defaultOption: 'Free Size',
+        badgeText: 'Auto: Free Size',
+        helperText:
+          'Items like sarees, dupattas, shawls, bags, watches & jewellery default to Free Size — just enter total stock.',
+      };
+    }
+    return {
+      singleVariant: false,
+      defaultOption: 'M',
+      badgeText: 'Garment Sizes',
+      helperText:
+        'Select available apparel sizes (or switch to Single Variant / Free Size for sarees & accessories).',
+    };
+  }
+
+  if (cat === 'Electronics & Audio') {
+    if (STORAGE_VARIANT_ELECTRONICS_PATTERN.test(text)) {
+      return {
+        singleVariant: false,
+        defaultOption: '256 GB',
+        badgeText: 'Storage Variants',
+        helperText: 'Select storage capacities you stock, or switch to Single Variant if selling one config.',
+      };
+    }
+    return {
+      singleVariant: true,
+      defaultOption: 'Standard',
+      badgeText: 'No Variants (Standard)',
+      helperText:
+        'Laptops, monitors, audio gear, cameras & accessories default to a single Standard unit — just enter stock quantity.',
+    };
+  }
+
+  if (cat === 'Mobiles & Tablets') {
+    if (MOBILE_ACCESSORY_PATTERN.test(text)) {
+      return {
+        singleVariant: true,
+        defaultOption: 'Standard',
+        badgeText: 'No Variants (Standard)',
+        helperText:
+          'Cases, chargers, cables & mobile accessories default to Standard — just enter available stock.',
+      };
+    }
+    return {
+      singleVariant: false,
+      defaultOption: '128 GB',
+      badgeText: 'Storage Options',
+      helperText:
+        'Pick available storage options (64 GB–512 GB), or switch to Single Variant if you stock one model only.',
+    };
+  }
+
+  if (cat === 'TVs & Appliances') {
+    return {
+      singleVariant: true,
+      defaultOption: 'Standard',
+      badgeText: 'No Variants (Standard)',
+      helperText:
+        'TVs, ACs, fridges & home appliances have no sizes — automatically saved as Standard with your stock count.',
+    };
+  }
+
+  if (cat === 'Home & Kitchen') {
+    return {
+      singleVariant: true,
+      defaultOption: 'Standard',
+      badgeText: 'No Variants (Standard)',
+      helperText:
+        'Cookware, appliances & home items default to Standard — switch to Multiple Options only if selling pack sizes.',
+    };
+  }
+
+  if (cat === 'Beauty & Personal Care') {
+    return {
+      singleVariant: true,
+      defaultOption: 'Standard',
+      badgeText: 'Single Unit (Standard)',
+      helperText:
+        'Skincare, makeup, perfumes & trimmers default to Standard — switch to Multiple Options if offering pack/volume sizes.',
+    };
+  }
+
+  if (cat === 'Furniture & Decor') {
+    return {
+      singleVariant: true,
+      defaultOption: 'Standard',
+      badgeText: 'No Variants (Standard)',
+      helperText:
+        'Chairs, desks, sofas & decor default to Standard — just enter available units in stock.',
+    };
+  }
+
+  if (cat === 'Sports & Mobility') {
+    if (SIZED_SPORTS_PATTERN.test(text)) {
+      return {
+        singleVariant: false,
+        defaultOption: 'M',
+        badgeText: 'Wearable Sizes',
+        helperText: 'Select available sizes for activewear/gloves/helmets, or use Single Variant.',
+      };
+    }
+    return {
+      singleVariant: true,
+      defaultOption: 'Standard',
+      badgeText: 'No Variants (Standard)',
+      helperText:
+        'Cycles, yoga mats, bats, dumbbells & equipment default to Standard — switch to Multiple Sizes only for wearables.',
+    };
+  }
+
+  if (cat === 'Toys & Baby Care') {
+    if (SIZED_BABY_PATTERN.test(text)) {
+      return {
+        singleVariant: false,
+        defaultOption: 'M',
+        badgeText: 'Size / Pack Options',
+        helperText: 'Select diaper or baby clothing sizes, or switch to Single Variant for toys & gear.',
+      };
+    }
+    return {
+      singleVariant: true,
+      defaultOption: 'Standard',
+      badgeText: 'No Variants (Standard)',
+      helperText:
+        'Toys, puzzles, strollers & baby gear default to Standard — switch to Multiple Sizes only for diapers or clothing.',
+    };
+  }
+
+  if (cat === 'Health & Wellness') {
+    if (FREE_SIZE_HEALTH_PATTERN.test(text)) {
+      return {
+        singleVariant: true,
+        defaultOption: 'Free Size',
+        badgeText: 'Auto: Free Size',
+        helperText: 'Support belts, braces & masks default to Free Size — just enter available stock.',
+      };
+    }
+    if (WEIGHTED_HEALTH_PATTERN.test(text)) {
+      return {
+        singleVariant: false,
+        defaultOption: '500g',
+        badgeText: 'Pack / Weight Options',
+        helperText: 'Select weight or pack sizes for supplements, or switch to Single Variant.',
+      };
+    }
+    return {
+      singleVariant: true,
+      defaultOption: 'Standard',
+      badgeText: 'No Variants (Standard)',
+      helperText:
+        'Health devices, thermometers, monitors & kits default to Standard — just enter available stock.',
+    };
+  }
+
+  if (cat === 'Groceries & Essentials') {
+    if (text.length === 0 || MULTI_PACK_GROCERY_PATTERN.test(text)) {
+      return {
+        singleVariant: false,
+        defaultOption: '1 kg',
+        badgeText: 'Pack / Weight',
+        helperText:
+          'Select available pack weights/volumes, or switch to Single Variant if selling one fixed pack.',
+      };
+    }
+    return {
+      singleVariant: true,
+      defaultOption: 'Standard',
+      badgeText: 'Single Pack (Standard)',
+      helperText: 'Enter stock count for this single pack, or switch to Multiple Options for weights.',
+    };
+  }
+
+  // Books, Stationery & Auto
+  return {
+    singleVariant: true,
+    defaultOption: 'Standard',
+    badgeText: 'No Variants (Standard)',
+    helperText:
+      'Books, stationery & car/bike accessories default to Standard — just enter available stock.',
+  };
 }
 
 export const PLATFORM_FEE_RATE = 0.08;
@@ -895,11 +1137,264 @@ export interface ServiceAlert {
   updatedAt: Timestamp;
 }
 
+// ==================== CUSTOMER SUPPORT & SLA TRACKING ====================
+
+export type SupportTicketCategory =
+  | 'Order Issue'
+  | 'Refund / Return'
+  | 'Payment / Billing'
+  | 'Delivery Delay'
+  | 'Damaged / Wrong Item'
+  | 'Home Service Issue'
+  | 'Seller / Listing Help'
+  | 'Account & Access'
+  | 'General Inquiry';
+
+export const VALID_SUPPORT_CATEGORIES: readonly SupportTicketCategory[] = [
+  'Order Issue',
+  'Refund / Return',
+  'Payment / Billing',
+  'Delivery Delay',
+  'Damaged / Wrong Item',
+  'Home Service Issue',
+  'Seller / Listing Help',
+  'Account & Access',
+  'General Inquiry',
+];
+
+export type SupportTicketPriority = 'urgent' | 'high' | 'medium' | 'low';
+
+export const VALID_SUPPORT_PRIORITIES: readonly SupportTicketPriority[] = [
+  'urgent',
+  'high',
+  'medium',
+  'low',
+];
+
+export type SupportTicketStatus =
+  | 'open'
+  | 'in_progress'
+  | 'waiting_customer'
+  | 'escalated'
+  | 'resolved'
+  | 'closed';
+
+export const VALID_SUPPORT_STATUSES: readonly SupportTicketStatus[] = [
+  'open',
+  'in_progress',
+  'waiting_customer',
+  'escalated',
+  'resolved',
+  'closed',
+];
+
+export interface SupportSlaPolicy {
+  priority: SupportTicketPriority;
+  label: string;
+  firstResponseMins: number;
+  resolutionMins: number;
+}
+
+export const SUPPORT_SLA_POLICIES: Record<SupportTicketPriority, SupportSlaPolicy> = {
+  urgent: {
+    priority: 'urgent',
+    label: 'Urgent',
+    firstResponseMins: 15,
+    resolutionMins: 120,
+  },
+  high: {
+    priority: 'high',
+    label: 'High',
+    firstResponseMins: 60,
+    resolutionMins: 360,
+  },
+  medium: {
+    priority: 'medium',
+    label: 'Medium',
+    firstResponseMins: 240,
+    resolutionMins: 1440,
+  },
+  low: {
+    priority: 'low',
+    label: 'Low',
+    firstResponseMins: 480,
+    resolutionMins: 2880,
+  },
+};
+
+export type SupportSlaState = 'on_track' | 'at_risk' | 'breached' | 'met';
+export type SupportViolationType = 'none' | 'first_response' | 'resolution' | 'both';
+
+export interface SupportTicketMessage {
+  messageId: string;
+  senderId: string;
+  senderName: string;
+  senderEmail: string;
+  senderRole: 'customer' | 'employee' | 'admin';
+  body: string;
+  isInternal: boolean;
+  createdAt: string;
+}
+
+export interface SupportAuditEntry {
+  at: string;
+  actorName: string;
+  actorRole: 'customer' | 'employee' | 'admin' | 'system';
+  action: string;
+  note: string;
+}
+
+export interface SupportTicket {
+  ticketId: string;
+  ticketNumber: string;
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  category: SupportTicketCategory;
+  priority: SupportTicketPriority;
+  status: SupportTicketStatus;
+  subject: string;
+  description: string;
+  referenceType: 'none' | 'order' | 'service_booking';
+  referenceId: string;
+  referenceLabel: string;
+  createdByRole: 'customer' | 'employee' | 'admin';
+  assignedToEmail: string;
+  assignedToName: string;
+  firstResponseDueAt: string;
+  firstRespondedAt: string | null;
+  resolutionDueAt: string;
+  resolvedAt: string | null;
+  closedAt: string | null;
+  slaBreachReason: string;
+  escalationReason: string;
+  resolutionSummary: string;
+  reopenCount: number;
+  customerRating: number | null;
+  customerFeedback: string;
+  messages: SupportTicketMessage[];
+  auditLog: SupportAuditEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EvaluatedTicketSla {
+  state: SupportSlaState;
+  violationType: SupportViolationType;
+  firstResponseBreached: boolean;
+  resolutionBreached: boolean;
+  anyBreached: boolean;
+  firstResponseRemainingMs: number;
+  resolutionRemainingMs: number;
+  overdueMs: number;
+  activeTargetLabel: 'First Response' | 'Resolution';
+  activeRemainingMs: number;
+}
+
+export interface SupportSlaSummary {
+  totalTickets: number;
+  openCount: number;
+  inProgressCount: number;
+  waitingCustomerCount: number;
+  escalatedCount: number;
+  resolvedCount: number;
+  closedCount: number;
+  activeBreachedCount: number;
+  totalViolationsCount: number;
+  firstResponseViolations: number;
+  resolutionViolations: number;
+  atRiskCount: number;
+  slaComplianceRate: number;
+  avgResolutionMinutes: number;
+}
+
+export function evaluateTicketSla(
+  ticket: Pick<
+    SupportTicket,
+    'priority' | 'status' | 'createdAt' | 'firstResponseDueAt' | 'firstRespondedAt' | 'resolutionDueAt' | 'resolvedAt'
+  >,
+  nowMs: number = Date.now()
+): EvaluatedTicketSla {
+  const policy = SUPPORT_SLA_POLICIES[ticket.priority] || SUPPORT_SLA_POLICIES.medium;
+  const firstDueMs = Date.parse(ticket.firstResponseDueAt) || nowMs;
+  const resDueMs = Date.parse(ticket.resolutionDueAt) || nowMs;
+  const firstCheckMs = ticket.firstRespondedAt ? Date.parse(ticket.firstRespondedAt) : nowMs;
+  const resCheckMs = ticket.resolvedAt ? Date.parse(ticket.resolvedAt) : nowMs;
+
+  const firstResponseRemainingMs = firstDueMs - firstCheckMs;
+  const resolutionRemainingMs = resDueMs - resCheckMs;
+
+  const firstResponseBreached = firstResponseRemainingMs < 0;
+  const resolutionBreached = resolutionRemainingMs < 0;
+  const anyBreached = firstResponseBreached || resolutionBreached;
+
+  const violationType: SupportViolationType =
+    firstResponseBreached && resolutionBreached
+      ? 'both'
+      : firstResponseBreached
+        ? 'first_response'
+        : resolutionBreached
+          ? 'resolution'
+          : 'none';
+
+  const overdueMs = Math.max(
+    0,
+    firstResponseBreached ? Math.abs(firstResponseRemainingMs) : 0,
+    resolutionBreached ? Math.abs(resolutionRemainingMs) : 0
+  );
+
+  const isTerminal = ticket.status === 'resolved' || ticket.status === 'closed';
+  const activeTargetLabel: 'First Response' | 'Resolution' =
+    !ticket.firstRespondedAt && !isTerminal ? 'First Response' : 'Resolution';
+  const activeRemainingMs =
+    activeTargetLabel === 'First Response' ? firstResponseRemainingMs : resolutionRemainingMs;
+  const activeWindowMs =
+    (activeTargetLabel === 'First Response' ? policy.firstResponseMins : policy.resolutionMins) *
+    60_000;
+
+  let state: SupportSlaState;
+  if (isTerminal) {
+    state = anyBreached ? 'breached' : 'met';
+  } else if (anyBreached) {
+    state = 'breached';
+  } else if (activeRemainingMs <= activeWindowMs * 0.25) {
+    state = 'at_risk';
+  } else {
+    state = 'on_track';
+  }
+
+  return {
+    state,
+    violationType,
+    firstResponseBreached,
+    resolutionBreached,
+    anyBreached,
+    firstResponseRemainingMs,
+    resolutionRemainingMs,
+    overdueMs,
+    activeTargetLabel,
+    activeRemainingMs,
+  };
+}
+
+export function formatSlaDuration(ms: number): string {
+  const abs = Math.abs(ms);
+  const totalMins = Math.max(1, Math.round(abs / 60_000));
+  const days = Math.floor(totalMins / 1440);
+  const hours = Math.floor((totalMins % 1440) / 60);
+  const mins = totalMins % 60;
+  if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  if (hours > 0) return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  return `${mins}m`;
+}
+
 export type AppView =
   | 'shop'
   | 'services'
   | 'service_supplier'
   | 'orders'
+  | 'support'
   | 'seller'
   | 'employee'
   | 'admin';
