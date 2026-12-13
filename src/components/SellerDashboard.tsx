@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   Settings,
+  Sparkles,
   Star,
   Store,
   Trash2,
@@ -70,6 +71,8 @@ import {
   type SellerStore,
   type SettlementCycle,
 } from '../types';
+import type { ProductAgentDraft } from '../lib/agentClient';
+import { AddWithAgentModal } from './AddWithAgentModal';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
 import { SmartImage } from './SmartImage';
 
@@ -146,6 +149,7 @@ export function SellerDashboard({
   const [uploadingProgress, setUploadingProgress] = useState('');
   const [imageUploadError, setImageUploadError] = useState('');
   const [dragActive, setDragActive] = useState(false);
+  const [showAgentModal, setShowAgentModal] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Payout account & withdrawal state (real user data only)
@@ -476,6 +480,115 @@ export function SellerDashboard({
     }
   };
 
+  const handleApplyAgentDraft = (rawDraft: ProductAgentDraft) => {
+    const nextCategory = rawDraft.category || productForm.category || 'Apparel & Fashion';
+    const meta = getCategoryMeta(nextCategory);
+    const nextSizes: GarmentSize[] =
+      rawDraft.sizes && rawDraft.sizes.length > 0
+        ? rawDraft.sizes
+        : productForm.sizes.length > 0
+          ? productForm.sizes
+          : [meta.variants[0] || 'Standard'];
+    const nextSizeStock: Record<string, number> = {};
+    for (const sz of nextSizes) {
+      nextSizeStock[sz] = rawDraft.sizeStock?.[sz] ?? productForm.sizeStock[sz] ?? 1;
+    }
+
+    const nextImages =
+      rawDraft.imageUrls && rawDraft.imageUrls.length > 0
+        ? rawDraft.imageUrls
+        : productForm.imageUrls;
+
+    setActiveTab('catalog');
+    setEditingProductId(null);
+    setProductForm((prev) => ({
+      ...prev,
+      title: rawDraft.title ?? prev.title,
+      brand: rawDraft.brand ?? (prev.brand || sellerStore?.storeName || ''),
+      category: nextCategory,
+      subCategory: rawDraft.subCategory ?? prev.subCategory,
+      description: rawDraft.description ?? prev.description,
+      price: rawDraft.price ?? prev.price,
+      mrp: rawDraft.mrp ?? rawDraft.price ?? prev.mrp,
+      color: rawDraft.color ?? prev.color,
+      fabric: rawDraft.fabric ?? prev.fabric,
+      sizes: nextSizes,
+      sizeStock: nextSizeStock,
+      imageUrls: nextImages,
+      status: 'active',
+    }));
+    setProductSaveError('');
+    setImageUploadError('');
+    setShowProductForm(true);
+    onNotify(
+      nextImages.length > 0
+        ? 'Agent filled your product form with photos — review and publish!'
+        : 'Agent categorized and filled your product form — attach a product photo and publish!'
+    );
+  };
+
+  const handlePublishAgentProduct = async (rawDraft: ProductAgentDraft) => {
+    const imageUrls = Array.isArray(rawDraft.imageUrls)
+      ? rawDraft.imageUrls.filter((u) => typeof u === 'string' && u.trim().length > 0)
+      : [];
+    if (imageUrls.length === 0) {
+      throw new Error('Please attach at least one product photo in the chat before publishing.');
+    }
+
+    const title = (rawDraft.title || '').trim();
+    const price = Number(rawDraft.price);
+    if (!title || !Number.isFinite(price) || price <= 0) {
+      throw new Error('Product title and a valid selling price are required before publishing.');
+    }
+
+    const nextCategory = rawDraft.category || 'Apparel & Fashion';
+    const meta = getCategoryMeta(nextCategory);
+    const sizes: GarmentSize[] =
+      rawDraft.sizes && rawDraft.sizes.length > 0
+        ? rawDraft.sizes
+        : [meta.variants[0] || 'Standard'];
+
+    const sizeStock: Record<string, number> = {};
+    let totalQty = 0;
+    for (const sz of sizes) {
+      const qty = Math.max(0, Math.floor(Number(rawDraft.sizeStock?.[sz]) || 0));
+      sizeStock[sz] = qty;
+      totalQty += qty;
+    }
+    if (totalQty <= 0) {
+      throw new Error('Please specify available stock quantity (at least 1 unit).');
+    }
+
+    const mrpCandidate = Number(rawDraft.mrp);
+    const payload: ProductFormInput = {
+      title,
+      brand: (rawDraft.brand || sellerStore.storeName || '').trim() || sellerStore.storeName,
+      category: nextCategory,
+      subCategory: (rawDraft.subCategory || 'General').trim(),
+      description: (rawDraft.description || '').trim(),
+      price,
+      mrp: Number.isFinite(mrpCandidate) && mrpCandidate >= price ? mrpCandidate : price,
+      color: (rawDraft.color || 'Standard').trim(),
+      fabric: (rawDraft.fabric || 'Standard').trim(),
+      sizes,
+      sizeStock,
+      imageUrls,
+      status: 'active',
+    };
+
+    const result = await createProductListing(firebaseUser.uid, sellerStore.storeName, payload);
+    setActiveTab('catalog');
+    setShowProductForm(false);
+    setEditingProductId(null);
+    if (result.restocked) {
+      onNotify(
+        `Restocked existing "${payload.title}" — total stock increased to ${result.totalStock}.`
+      );
+    } else {
+      onNotify(`Published "${payload.title}" live on D-Zone.`);
+    }
+  };
+
   const toggleFormSize = (sz: GarmentSize) => {
     setProductForm((prev) => {
       const exists = prev.sizes.includes(sz);
@@ -754,6 +867,15 @@ export function SellerDashboard({
                   <span>Sales CSV</span>
                 </motion.button>
               )}
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setShowAgentModal(true)}
+                className="gloss-btn min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium bg-[#171514] hover:bg-[#2F2A27] text-white whitespace-nowrap cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 shrink-0 text-[#F4B8C2]" />
+                <span>Add with Agent</span>
+              </motion.button>
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.97 }}
@@ -1182,17 +1304,29 @@ export function SellerDashboard({
                       onSubmit={handleSaveProduct}
                       className="bg-white border border-[#171514] p-4 sm:p-6 space-y-5 shadow-md"
                     >
-                      <div className="flex items-center justify-between pb-3 border-b border-[#EFECE6]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EFECE6]">
                         <h3 className="font-editorial text-2xl font-semibold text-[#171514]">
                           {editingProductId ? 'Edit Product Listing' : 'Publish New Product'}
                         </h3>
-                        <button
-                          type="button"
-                          onClick={() => setShowProductForm(false)}
-                          className="min-h-[40px] px-3 text-xs font-medium text-[#6A625A] hover:text-[#171514] cursor-pointer"
-                        >
-                          Close
-                        </button>
+                        <div className="flex items-center gap-2">
+                          {!editingProductId && (
+                            <button
+                              type="button"
+                              onClick={() => setShowAgentModal(true)}
+                              className="min-h-[38px] px-3 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <Sparkles className="w-3.5 h-3.5 text-[#F4B8C2]" />
+                              <span>Fill with Agent</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setShowProductForm(false)}
+                            className="min-h-[40px] px-3 text-xs font-medium text-[#6A625A] hover:text-[#171514] cursor-pointer"
+                          >
+                            Close
+                          </button>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2371,6 +2505,16 @@ export function SellerDashboard({
           </AnimatePresence>
         </section>
       </div>
+
+      <AddWithAgentModal
+        open={showAgentModal}
+        mode="product"
+        sellerId={firebaseUser.uid}
+        context={{ storeName: sellerStore.storeName }}
+        onClose={() => setShowAgentModal(false)}
+        onApplyDraft={(draft) => handleApplyAgentDraft(draft as ProductAgentDraft)}
+        onPublishDraft={(draft) => handlePublishAgentProduct(draft as ProductAgentDraft)}
+      />
     </div>
   );
 }

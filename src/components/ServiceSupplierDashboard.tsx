@@ -19,11 +19,13 @@ import {
   Power,
   Radio,
   Settings,
+  Sparkles,
   Trash2,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { ServiceAgentDraft } from '../lib/agentClient';
 import { formatAuthError } from '../lib/firebase';
 import { formatINR, formatTimestamp } from '../lib/format';
 import {
@@ -50,6 +52,7 @@ import {
   type ServiceProviderProfile,
   type UserProfile,
 } from '../types';
+import { AddWithAgentModal } from './AddWithAgentModal';
 
 interface ServiceSupplierDashboardProps {
   firebaseUser: User | null;
@@ -124,6 +127,7 @@ export function ServiceSupplierDashboard({
   const [offStock, setOffStock] = useState('');
   const [savingOffering, setSavingOffering] = useState(false);
   const [offeringError, setOfferingError] = useState<string | null>(null);
+  const [showAgentModal, setShowAgentModal] = useState(false);
 
   useEffect(() => {
     if (providerProfile) {
@@ -380,6 +384,70 @@ export function ServiceSupplierDashboard({
       setOfferingError(formatAuthError(err));
     } finally {
       setSavingOffering(false);
+    }
+  };
+
+  const handleApplyAgentDraft = (draft: ServiceAgentDraft) => {
+    if (draft.category) setOffCategory(draft.category);
+    if (draft.title) setOffTitle(draft.title);
+    if (draft.description) setOffDescription(draft.description);
+    if (draft.durationMins !== undefined) setOffDuration(String(draft.durationMins));
+    if (draft.price !== undefined) setOffPrice(String(draft.price));
+    if (draft.mrp !== undefined) {
+      setOffMrp(String(draft.mrp));
+    } else if (draft.price !== undefined) {
+      setOffMrp(String(draft.price));
+    }
+    if (draft.warrantyDays !== undefined) setOffWarranty(String(draft.warrantyDays));
+    if (draft.stock !== undefined) setOffStock(String(draft.stock));
+    setOfferingError(null);
+    setActiveTab('menu');
+    onNotify('Agent categorized and filled your service form — review and publish!');
+  };
+
+  const handlePublishAgentService = async (draft: ServiceAgentDraft) => {
+    if (!providerProfile) {
+      throw new Error('Please set up your service supplier profile first.');
+    }
+    const title = (draft.title || '').trim();
+    const category = draft.category || offCategory;
+    const description = (draft.description || '').trim();
+    const price = Number(draft.price);
+    const mrpCandidate = Number(draft.mrp);
+    const durationMins = Number(draft.durationMins);
+    const stock = Math.floor(Number(draft.stock));
+    const warrantyDays = Math.max(0, Math.floor(Number(draft.warrantyDays) || 0));
+
+    if (!title || title.length < 2) {
+      throw new Error('Service title is required before publishing.');
+    }
+    if (!Number.isFinite(price) || price <= 0) {
+      throw new Error('Enter a valid service price.');
+    }
+    if (!Number.isFinite(durationMins) || durationMins < 15 || durationMins > 480) {
+      throw new Error('Service duration must be between 15 and 480 minutes.');
+    }
+    if (!Number.isFinite(stock) || stock < 1 || stock > 100000) {
+      throw new Error('Available stock / slots must be at least 1.');
+    }
+
+    const result = await createServiceOffering(providerProfile, {
+      category,
+      title,
+      description,
+      durationMins,
+      price,
+      mrp: Number.isFinite(mrpCandidate) && mrpCandidate >= price ? mrpCandidate : price,
+      warrantyDays,
+      stock,
+    });
+    setActiveTab('menu');
+    if (result.restocked) {
+      onNotify(
+        `Restocked existing "${title}" — available stock increased to ${result.newStock}.`
+      );
+    } else {
+      onNotify(`Published "${title}" live with ${result.newStock} in stock!`);
     }
   };
 
@@ -1028,9 +1096,19 @@ export function ServiceSupplierDashboard({
             onSubmit={(e) => void handleCreateOffering(e)}
             className="lg:col-span-5 bg-white border border-[#E7E3DC] p-5 sm:p-6 space-y-4 h-fit"
           >
-            <div className="flex items-center gap-2 pb-3 border-b border-[#EFECE6]">
-              <Plus className="w-4 h-4 text-[#9E1B32]" />
-              <h2 className="text-base font-semibold text-[#171514]">Publish Custom Service</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EFECE6]">
+              <div className="flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[#9E1B32]" />
+                <h2 className="text-base font-semibold text-[#171514]">Publish Custom Service</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAgentModal(true)}
+                className="min-h-[36px] px-3 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#F4B8C2]" />
+                <span>Add with Agent</span>
+              </button>
             </div>
 
             <div>
@@ -1421,6 +1499,19 @@ export function ServiceSupplierDashboard({
           </button>
         </form>
       )}
+
+      <AddWithAgentModal
+        open={showAgentModal}
+        mode="service"
+        context={{
+          businessName: providerProfile.businessName,
+          categories: providerProfile.categories,
+          city: providerProfile.city,
+        }}
+        onClose={() => setShowAgentModal(false)}
+        onApplyDraft={(draft) => handleApplyAgentDraft(draft as ServiceAgentDraft)}
+        onPublishDraft={(draft) => handlePublishAgentService(draft as ServiceAgentDraft)}
+      />
     </main>
   );
 }

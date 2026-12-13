@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
   Store,
   Trash2,
   TrendingDown,
@@ -67,6 +68,8 @@ import {
   type SellerStore,
   type UserProfile,
 } from '../types';
+import type { EmployeeAgentDraft, FinanceAgentDraft } from '../lib/agentClient';
+import { AddWithAgentModal } from './AddWithAgentModal';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
 
 type AdminTab = 'overview' | 'earnings' | 'ledger' | 'users' | 'employees';
@@ -173,6 +176,7 @@ export function AdminDashboard({
     createInitialEmployeeForm()
   );
   const [savingEmployee, setSavingEmployee] = useState(false);
+  const [agentModalMode, setAgentModalMode] = useState<'employee' | 'finance' | null>(null);
   const [empSearch, setEmpSearch] = useState('');
   const [empDeptFilter, setEmpDeptFilter] = useState<'all' | EmployeeDepartment>('all');
   const [empStatusFilter, setEmpStatusFilter] = useState<'all' | EmployeeStatus>('all');
@@ -603,6 +607,95 @@ export function AdminDashboard({
     setShowEmployeeForm(true);
   };
 
+  const handleApplyEmployeeAgentDraft = (draft: EmployeeAgentDraft) => {
+    setEditingEmployeeId(null);
+    setEmployeeForm((prev) => ({
+      ...prev,
+      fullName: draft.fullName ?? prev.fullName,
+      email: draft.email ?? prev.email,
+      phone: draft.phone ?? prev.phone,
+      roleTitle: draft.roleTitle ?? prev.roleTitle,
+      department: draft.department ?? prev.department,
+      monthlySalary: draft.monthlySalary ?? prev.monthlySalary,
+      status: draft.status ?? prev.status,
+      joinedDate: draft.joinedDate ?? prev.joinedDate,
+      notes: draft.notes ?? prev.notes,
+    }));
+    setActiveTab('employees');
+    setShowEmployeeForm(true);
+    onNotify('Agent filled the employee details — review and click Add Employee.');
+  };
+
+  const handleApplyFinanceAgentDraft = (draft: FinanceAgentDraft) => {
+    setLedgerForm((prev) => ({
+      ...prev,
+      type: draft.type ?? prev.type,
+      category: draft.category ?? prev.category,
+      amount: draft.amount ?? prev.amount,
+      accountName: draft.accountName ?? prev.accountName,
+      counterparty: draft.counterparty ?? prev.counterparty,
+      entryDate: draft.entryDate ?? prev.entryDate,
+      notes: draft.notes ?? prev.notes,
+    }));
+    setActiveTab('ledger');
+    setShowLedgerForm(true);
+    onNotify('Agent classified your ledger entry — review and save.');
+  };
+
+  const handlePublishEmployeeAgentDraft = async (draft: EmployeeAgentDraft) => {
+    const base = createInitialEmployeeForm();
+    const fullName = (draft.fullName || '').trim();
+    const roleTitle = (draft.roleTitle || '').trim();
+    const email = (draft.email || '').trim();
+    const monthlySalary = Number(draft.monthlySalary);
+
+    if (!fullName || !roleTitle || !email) {
+      throw new Error('Employee full name, role title, and email are required.');
+    }
+    if (!Number.isFinite(monthlySalary) || monthlySalary < 0) {
+      throw new Error('Enter a valid monthly salary.');
+    }
+
+    await createEmployee({
+      ...base,
+      fullName,
+      email,
+      phone: (draft.phone || '').trim(),
+      roleTitle,
+      department: draft.department || base.department,
+      monthlySalary,
+      status: draft.status || base.status,
+      joinedDate: draft.joinedDate || base.joinedDate,
+      notes: (draft.notes || '').trim(),
+    });
+    setActiveTab('employees');
+    setShowEmployeeForm(false);
+    setEditingEmployeeId(null);
+    onNotify(`Added ${fullName} to the employee directory.`);
+  };
+
+  const handlePublishFinanceAgentDraft = async (draft: FinanceAgentDraft) => {
+    const base = createInitialFinanceForm();
+    const amount = Number(draft.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error('Enter a valid transaction amount greater than 0.');
+    }
+
+    await createFinanceEntry({
+      ...base,
+      type: draft.type || base.type,
+      category: draft.category || base.category,
+      amount,
+      accountName: draft.accountName || base.accountName,
+      counterparty: (draft.counterparty || '').trim(),
+      entryDate: draft.entryDate || base.entryDate,
+      notes: (draft.notes || '').trim(),
+    });
+    setActiveTab('ledger');
+    setShowLedgerForm(false);
+    onNotify('Finance entry recorded and synced to Firebase.');
+  };
+
   const handleSaveEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingEmployee(true);
@@ -909,6 +1002,15 @@ export function AdminDashboard({
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.97 }}
+                    onClick={() => setAgentModalMode('finance')}
+                    className="gloss-btn min-h-[44px] inline-flex items-center gap-2 px-4 bg-[#171514] hover:bg-[#2F2A27] text-white text-xs sm:text-sm font-medium cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4 text-[#F4B8C2]" />
+                    <span>Add with Agent</span>
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
                     onClick={() => setShowLedgerForm((v) => !v)}
                     className="gloss-btn min-h-[44px] inline-flex items-center gap-2 px-4 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs sm:text-sm font-medium cursor-pointer"
                   >
@@ -928,6 +1030,15 @@ export function AdminDashboard({
                   >
                     <Download className="w-4 h-4" />
                     <span>Export Payroll</span>
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => setAgentModalMode('employee')}
+                    className="gloss-btn min-h-[44px] inline-flex items-center gap-2 px-4 bg-[#171514] hover:bg-[#2F2A27] text-white text-xs sm:text-sm font-medium cursor-pointer"
+                  >
+                    <Sparkles className="w-4 h-4 text-[#F4B8C2]" />
+                    <span>Add with Agent</span>
                   </motion.button>
                   <motion.button
                     type="button"
@@ -2361,6 +2472,26 @@ export function AdminDashboard({
           </AnimatePresence>
         </section>
       </div>
+
+      <AddWithAgentModal
+        open={agentModalMode !== null}
+        mode={agentModalMode || 'finance'}
+        onClose={() => setAgentModalMode(null)}
+        onApplyDraft={(draft) => {
+          if (agentModalMode === 'employee') {
+            handleApplyEmployeeAgentDraft(draft as EmployeeAgentDraft);
+          } else {
+            handleApplyFinanceAgentDraft(draft as FinanceAgentDraft);
+          }
+        }}
+        onPublishDraft={async (draft) => {
+          if (agentModalMode === 'employee') {
+            await handlePublishEmployeeAgentDraft(draft as EmployeeAgentDraft);
+          } else {
+            await handlePublishFinanceAgentDraft(draft as FinanceAgentDraft);
+          }
+        }}
+      />
     </main>
   );
 }
