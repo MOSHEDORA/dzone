@@ -5,6 +5,9 @@ import {
   Clock,
   Headphones,
   MessageSquare,
+  PackageCheck,
+  Paperclip,
+  PhoneCall,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -13,12 +16,14 @@ import {
   Star,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatINR } from '../lib/format';
 import {
   createSupportTicket,
   fetchSupportTickets,
   postSupportTicketMessage,
   updateSupportTicket,
 } from '../lib/supportClient';
+import { SupportAttachmentViewer } from './SupportAttachmentViewer';
 import {
   evaluateTicketSla,
   formatSlaDuration,
@@ -40,6 +45,7 @@ interface CustomerSupportViewProps {
   orders: Order[];
   serviceBookings: ServiceBooking[];
   onOpenAuth: () => void;
+  onOpenAttachmentOrder: (desk: 'medicines' | 'kirana') => void;
   onNotify: (message: string) => void;
 }
 
@@ -70,6 +76,7 @@ export function CustomerSupportView({
   orders,
   serviceBookings,
   onOpenAuth,
+  onOpenAttachmentOrder,
   onNotify,
 }: CustomerSupportViewProps) {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -308,7 +315,7 @@ export function CustomerSupportView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => void loadTickets()}
@@ -320,11 +327,19 @@ export function CustomerSupportView({
           </button>
           <button
             type="button"
+            onClick={() => onOpenAttachmentOrder('medicines')}
+            className="px-3.5 min-h-[40px] border border-[#171514] bg-white hover:bg-[#171514] hover:text-white text-[#171514] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <Paperclip className="w-3.5 h-3.5" />
+            Upload Medicine / Kirana List
+          </button>
+          <button
+            type="button"
             onClick={() => setShowCreateForm((v) => !v)}
             className="px-4 min-h-[40px] bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs font-semibold uppercase tracking-[0.12em] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            {showCreateForm ? 'Close Form' : 'Raise Support Ticket'}
+            {showCreateForm ? 'Close Form' : 'Raise Ticket'}
           </button>
         </div>
       </div>
@@ -707,6 +722,67 @@ export function CustomerSupportView({
                   <div className="mt-3 p-3 bg-[#F4FBF6] border border-[#BBF7D0] text-xs text-[#14532D]">
                     <span className="font-semibold">Resolution Summary: </span>
                     {selectedTicket.resolutionSummary}
+                  </div>
+                )}
+
+                {selectedTicket.attachments && selectedTicket.attachments.length > 0 && (
+                  <div className="mt-4 pt-3.5 border-t border-[#EFECE6]">
+                    <SupportAttachmentViewer attachments={selectedTicket.attachments} compact />
+                  </div>
+                )}
+
+                {selectedTicket.callConfirmation &&
+                  selectedTicket.callConfirmation.status !== 'not_required' && (
+                    <div className="mt-3 p-3 bg-[#FAF6F0] border border-[#E7E3DC] flex items-start gap-2 text-xs">
+                      <PhoneCall className="w-4 h-4 text-[#9E1B32] shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold text-[#171514]">
+                          {selectedTicket.routedDeskLabel || 'Specialist Desk'} ·{' '}
+                          {selectedTicket.callConfirmation.status === 'confirmed'
+                            ? 'Phone Confirmation Complete'
+                            : selectedTicket.callConfirmation.status === 'called_no_answer'
+                              ? 'Callback Needed (Missed Call)'
+                              : selectedTicket.callConfirmation.status === 'cancelled_by_customer'
+                                ? 'Cancelled on Call'
+                                : 'Awaiting Confirmation Call from Specialist'}
+                        </p>
+                        {selectedTicket.callConfirmation.callNotes && (
+                          <p className="text-[#57524C] mt-0.5">
+                            {selectedTicket.callConfirmation.callNotes}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                {selectedTicket.assistedOrder && (
+                  <div className="mt-3 p-3.5 bg-[#F4FBF6] border border-[#BBF7D0] space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-semibold text-[#14532D] inline-flex items-center gap-1.5">
+                        <PackageCheck className="w-4 h-4" />
+                        Order Placed: {selectedTicket.assistedOrder.orderNumber} (
+                        {selectedTicket.assistedOrder.status.replace(/_/g, ' ').toUpperCase()})
+                      </p>
+                      <span className="font-mono font-bold tabular-nums text-[#171514]">
+                        {formatINR(selectedTicket.assistedOrder.totalAmount)} ·{' '}
+                        {selectedTicket.assistedOrder.paymentMethod}
+                      </span>
+                    </div>
+                    <ul className="space-y-0.5 text-[#14532D]/90">
+                      {selectedTicket.assistedOrder.items.map((it) => (
+                        <li key={it.itemId} className="flex justify-between gap-2">
+                          <span>
+                            {it.title} ({it.brandOrPack}) × {it.quantity}
+                          </span>
+                          <span className="font-mono tabular-nums">{formatINR(it.lineTotal)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {selectedTicket.assistedOrder.trackingCode && (
+                      <p className="font-mono text-[11px] text-[#14532D]">
+                        Delivery / Tracking Ref: {selectedTicket.assistedOrder.trackingCode}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

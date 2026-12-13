@@ -1147,6 +1147,8 @@ service cloud.firestore {
 
     function isValidSupportCategory(c) {
       return c in [
+        'Medicine Prescription Order',
+        'Kirana Item List Order',
         'Order Issue',
         'Refund / Return',
         'Payment / Billing',

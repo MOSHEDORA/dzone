@@ -1140,6 +1140,8 @@ export interface ServiceAlert {
 // ==================== CUSTOMER SUPPORT & SLA TRACKING ====================
 
 export type SupportTicketCategory =
+  | 'Medicine Prescription Order'
+  | 'Kirana Item List Order'
   | 'Order Issue'
   | 'Refund / Return'
   | 'Payment / Billing'
@@ -1151,6 +1153,8 @@ export type SupportTicketCategory =
   | 'General Inquiry';
 
 export const VALID_SUPPORT_CATEGORIES: readonly SupportTicketCategory[] = [
+  'Medicine Prescription Order',
+  'Kirana Item List Order',
   'Order Issue',
   'Refund / Return',
   'Payment / Billing',
@@ -1161,6 +1165,94 @@ export const VALID_SUPPORT_CATEGORIES: readonly SupportTicketCategory[] = [
   'Account & Access',
   'General Inquiry',
 ];
+
+export type SupportOrderDesk = 'general' | 'medicines' | 'kirana';
+
+export interface SupportAttachment {
+  attachmentId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
+export interface SupportDeliveryDetails {
+  phone: string;
+  addressLine: string;
+  city: string;
+  postalCode: string;
+  preferredPayment: PaymentMethod;
+}
+
+export type SupportCallConfirmationStatus =
+  | 'not_required'
+  | 'pending_call'
+  | 'called_no_answer'
+  | 'confirmed'
+  | 'cancelled_by_customer';
+
+export interface SupportCallConfirmation {
+  status: SupportCallConfirmationStatus;
+  attemptCount: number;
+  lastCallAt: string | null;
+  confirmedAt: string | null;
+  confirmedByName: string;
+  callNotes: string;
+}
+
+export interface AssistedOrderItem {
+  itemId: string;
+  productId?: string;
+  title: string;
+  brandOrPack: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export type AssistedOrderStatus =
+  | 'placed'
+  | 'confirmed'
+  | 'packed'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled';
+
+export const VALID_ASSISTED_ORDER_STATUSES: readonly AssistedOrderStatus[] = [
+  'placed',
+  'confirmed',
+  'packed',
+  'out_for_delivery',
+  'delivered',
+  'cancelled',
+];
+
+export interface AssistedOrderRecord {
+  orderId: string;
+  orderNumber: string;
+  ticketId: string;
+  ticketNumber: string;
+  desk: 'medicines' | 'kirana';
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  shippingAddress: string;
+  shippingCity: string;
+  shippingPostalCode: string;
+  paymentMethod: PaymentMethod;
+  items: AssistedOrderItem[];
+  subtotal: number;
+  deliveryFee: number;
+  totalAmount: number;
+  status: AssistedOrderStatus;
+  trackingCode: string;
+  fulfillmentNotes: string;
+  placedByEmail: string;
+  placedByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export type SupportTicketPriority = 'urgent' | 'high' | 'medium' | 'low';
 
@@ -1273,6 +1365,12 @@ export interface SupportTicket {
   reopenCount: number;
   customerRating: number | null;
   customerFeedback: string;
+  orderDesk?: SupportOrderDesk;
+  routedDeskLabel?: string;
+  attachments?: SupportAttachment[];
+  deliveryDetails?: SupportDeliveryDetails;
+  callConfirmation?: SupportCallConfirmation;
+  assistedOrder?: AssistedOrderRecord | null;
   messages: SupportTicketMessage[];
   auditLog: SupportAuditEntry[];
   createdAt: string;
@@ -1398,3 +1496,152 @@ export type AppView =
   | 'seller'
   | 'employee'
   | 'admin';
+
+// ==================== DELIVERY BOY, CANCELLATIONS, REVIEWS & RETURNS ====================
+
+export type DeliveryDispatchStage =
+  | 'ready_for_pickup'
+  | 'picked'
+  | 'taken'
+  | 'delivered';
+
+export type DeliveryDispatchSource = 'marketplace' | 'assisted' | 'replacement' | 'return_pickup';
+
+export interface DeliveryDispatchRecord {
+  dispatchId: string;
+  sourceType: DeliveryDispatchSource;
+  orderId: string;
+  orderNumber: string;
+  returnRequestId?: string;
+  sellerId: string;
+  storeName: string;
+  pickupCity: string;
+  buyerId: string;
+  buyerName: string;
+  buyerPhone: string;
+  shippingAddress: string;
+  shippingCity: string;
+  shippingPostalCode: string;
+  productId: string;
+  productTitle: string;
+  productImage: string;
+  itemSummary: string;
+  paymentMethod: PaymentMethod;
+  totalAmount: number;
+  stage: DeliveryDispatchStage;
+  trackingCode: string;
+  deliveryBoyEmail: string;
+  deliveryBoyName: string;
+  packedAt: string;
+  pickedAt: string | null;
+  takenAt: string | null;
+  deliveredAt: string | null;
+  deliveryNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderCancellationRecord {
+  cancellationId: string;
+  orderId: string;
+  orderNumber: string;
+  productId: string;
+  productTitle: string;
+  sellerId: string;
+  storeName: string;
+  buyerId: string;
+  buyerName: string;
+  cancelledBy: 'buyer' | 'seller';
+  reasonCategory: string;
+  reasonDetail: string;
+  cancelledAt: string;
+}
+
+export interface ReviewCommentEntry {
+  commentId: string;
+  authorRole: 'auto_system' | 'seller' | 'buyer' | 'support';
+  authorName: string;
+  body: string;
+  isAutoReply: boolean;
+  cancellationReasonUsed?: string;
+  createdAt: string;
+}
+
+export interface CustomerReview {
+  reviewId: string;
+  orderId: string;
+  orderNumber: string;
+  productId: string;
+  productTitle: string;
+  sellerId: string;
+  storeName: string;
+  buyerId: string;
+  buyerName: string;
+  rating: number;
+  title: string;
+  comment: string;
+  orderOutcome: 'delivered' | 'cancelled';
+  cancellationReason?: string;
+  cancelledBy?: 'buyer' | 'seller';
+  comments: ReviewCommentEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SellerScoreSummary {
+  sellerId: string;
+  storeName: string;
+  averageRating: number;
+  totalReviews: number;
+  positiveReviews: number;
+  positiveRate: number;
+  sellerScore: number;
+  tier: 'Top Rated' | 'Trusted Seller' | 'Growing Seller' | 'Needs Attention' | 'New Seller';
+  ratingBreakdown: Record<1 | 2 | 3 | 4 | 5, number>;
+  sellerCancelledCount: number;
+}
+
+export type ReturnRequestType = 'refund' | 'replacement';
+
+export type ReturnRequestStatus =
+  | 'requested'
+  | 'approved'
+  | 'pickup_scheduled'
+  | 'picked_up'
+  | 'replacement_packed'
+  | 'replacement_out_for_delivery'
+  | 'completed'
+  | 'rejected';
+
+export interface ReturnReplacementRequest {
+  requestId: string;
+  requestNumber: string;
+  type: ReturnRequestType;
+  orderSource: 'marketplace' | 'assisted';
+  orderId: string;
+  orderNumber: string;
+  productId: string;
+  productTitle: string;
+  productImage: string;
+  size: string;
+  replacementSize: string;
+  quantity: number;
+  refundAmount: number;
+  refundMethod: string;
+  sellerId: string;
+  storeName: string;
+  buyerId: string;
+  buyerName: string;
+  buyerPhone: string;
+  shippingAddress: string;
+  shippingCity: string;
+  shippingPostalCode: string;
+  reasonCategory: string;
+  reasonDetail: string;
+  status: ReturnRequestStatus;
+  resolutionNote: string;
+  dispatchId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+

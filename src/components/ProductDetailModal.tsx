@@ -3,12 +3,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Heart,
+  MessageSquare,
   ShieldCheck,
   ShoppingBag,
+  Star,
   Truck,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { fetchReviews, fetchSellerScores } from '../lib/commerceOpsClient';
 import { formatINR, getDiscountPercent } from '../lib/format';
 import {
   getCategoryMeta,
@@ -17,8 +20,10 @@ import {
   getProductSizeStock,
   isSingleVariantProduct,
   normalizeCategory,
+  type CustomerReview,
   type GarmentSize,
   type Product,
+  type SellerScoreSummary,
 } from '../types';
 import { SmartImage } from './SmartImage';
 
@@ -42,13 +47,39 @@ export function ProductDetailModal({
   const [selectedSize, setSelectedSize] = useState<GarmentSize>('M');
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [busyAction, setBusyAction] = useState<'bag' | 'buy' | null>(null);
+  const [reviews, setReviews] = useState<CustomerReview[]>([]);
+  const [sellerScore, setSellerScore] = useState<SellerScoreSummary | null>(null);
+  const [loadingReviews, setLoadingReviews] = useState(false);
 
   useEffect(() => {
-    if (product) {
-      setSelectedSize(getFirstInStockSize(product));
-      setActiveImageIdx(0);
+    if (!product) {
+      setReviews([]);
+      setSellerScore(null);
+      return;
     }
-  }, [product?.productId]);
+    setSelectedSize(getFirstInStockSize(product));
+    setActiveImageIdx(0);
+    let cancelled = false;
+    setLoadingReviews(true);
+    void Promise.all([
+      fetchReviews({ productId: product.productId }).catch(() => [] as CustomerReview[]),
+      fetchSellerScores().catch(() => ({} as Record<string, SellerScoreSummary>)),
+    ]).then(([revList, scores]) => {
+      if (cancelled) return;
+      setReviews(revList);
+      setSellerScore(scores[product.sellerId] || null);
+      setLoadingReviews(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.productId, product?.sellerId]);
+
+  const productAvgRating = useMemo(() => {
+    if (reviews.length === 0) return 0;
+    const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
+    return Number((sum / reviews.length).toFixed(1));
+  }, [reviews]);
 
   const discount = product ? getDiscountPercent(product.price, product.mrp) : 0;
   const outOfStock = product ? product.stock <= 0 : false;
@@ -191,9 +222,30 @@ export function ProductDetailModal({
                   <span>{product.subCategory}</span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-semibold text-[#171514] leading-tight mb-3">
+                <h2 className="text-2xl sm:text-3xl font-semibold text-[#171514] leading-tight mb-2">
                   {product.title}
                 </h2>
+
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#6A625A] mb-3">
+                  {reviews.length > 0 ? (
+                    <span className="inline-flex items-center gap-1 font-medium text-[#171514] font-mono tabular-nums">
+                      <Star className="w-3.5 h-3.5 text-[#D97706] fill-current" />
+                      {productAvgRating} ({reviews.length}{' '}
+                      {reviews.length === 1 ? 'review' : 'reviews'})
+                    </span>
+                  ) : (
+                    <span>No product reviews yet</span>
+                  )}
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Seller Score:{' '}
+                    <strong className="text-[#171514] font-mono tabular-nums">
+                      {sellerScore && sellerScore.totalReviews > 0
+                        ? `${sellerScore.sellerScore}/100 (${sellerScore.tier})`
+                        : 'New Seller'}
+                    </strong>
+                  </span>
+                </div>
 
                 <div className="flex items-baseline gap-3 pb-4 sm:pb-5 border-b border-[#EFECE6]">
                   <span className="text-xl sm:text-2xl font-semibold text-[#171514] font-mono tabular-nums">
@@ -403,6 +455,88 @@ export function ProductDetailModal({
                   </span>
                 </div>
               </div>
+            </div>
+
+            {/* Full-Width Verified Customer Reviews & Auto-Reply Comments Section */}
+            <div className="md:col-span-2 border-t border-[#EFECE6] bg-[#FAF9F7] p-5 sm:p-7 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-semibold text-[#171514] inline-flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-[#9E1B32]" />
+                    <span>Customer Reviews &amp; Comments ({reviews.length})</span>
+                  </h3>
+                  <p className="text-xs text-[#6A625A] mt-0.5">
+                    {sellerScore && sellerScore.totalReviews > 0
+                      ? `${product.storeName} Seller Score: ${sellerScore.sellerScore}/100 · ${sellerScore.averageRating}★ across ${sellerScore.totalReviews} customer reviews (${sellerScore.positiveRate}% positive)`
+                      : `Verified buyer reviews for ${product.storeName} directly compute their Seller Score.`}
+                  </p>
+                </div>
+              </div>
+
+              {loadingReviews ? (
+                <p className="text-xs text-[#6A625A]">Loading verified customer reviews...</p>
+              ) : reviews.length === 0 ? (
+                <p className="text-xs text-[#6A625A]">
+                  No reviews yet. Customers can rate this product from their Orders tab after
+                  delivery or cancellation.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {reviews.map((rev) => (
+                    <div
+                      key={rev.reviewId}
+                      className="bg-white border border-[#E7E3DC] p-4 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-semibold text-[#D97706]">
+                            {'★'.repeat(rev.rating)}
+                            {'☆'.repeat(5 - rev.rating)}
+                          </span>
+                          <span className="font-semibold text-[#171514]">{rev.title}</span>
+                          <span className="text-[#6A625A]">· {rev.buyerName}</span>
+                          {rev.orderOutcome === 'cancelled' && (
+                            <span className="text-[#DC2626] font-medium">· Cancelled Order</span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-[#8A8178]">
+                          {new Date(rev.createdAt).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </span>
+                      </div>
+
+                      <p className="text-xs sm:text-sm text-[#4A453F] leading-relaxed">
+                        {rev.comment}
+                      </p>
+
+                      {rev.comments.length > 0 && (
+                        <div className="pt-2 border-t border-[#F2EFE9] space-y-2">
+                          {rev.comments.map((cmt) => (
+                            <div
+                              key={cmt.commentId}
+                              className="bg-[#FAF9F7] border border-[#EAE5DD] px-3 py-2 text-xs"
+                            >
+                              <p className="font-semibold text-[#171514]">
+                                {cmt.authorName}
+                                {cmt.isAutoReply && (
+                                  <span className="text-[#9E1B32] font-medium">
+                                    {' '}
+                                    · Auto-Reply (Cancellation Reason)
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-[#4A453F] mt-0.5 leading-relaxed">{cmt.body}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </motion.div>
         </div>

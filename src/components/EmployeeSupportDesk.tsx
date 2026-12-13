@@ -5,35 +5,53 @@ import {
   CheckCircle2,
   Clock,
   Flame,
+  HeartPulse,
   Lock,
+  PackageCheck,
+  Paperclip,
+  PhoneCall,
+  PhoneOff,
   Plus,
   RefreshCw,
   Search,
   Send,
   ShieldAlert,
+  ShoppingBasket,
+  Trash2,
+  Truck,
   UserCheck,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { formatINR } from '../lib/format';
 import {
   createSupportTicket,
+  placeAssistedOrderFromSupport,
   postSupportTicketMessage,
+  updateAssistedOrderStatus,
+  updateCallConfirmation,
   updateSupportTicket,
 } from '../lib/supportClient';
 import {
   evaluateTicketSla,
   formatSlaDuration,
   SUPPORT_SLA_POLICIES,
+  VALID_ASSISTED_ORDER_STATUSES,
   VALID_SUPPORT_CATEGORIES,
   VALID_SUPPORT_PRIORITIES,
   VALID_SUPPORT_STATUSES,
+  type AssistedOrderStatus,
   type Order,
+  type PaymentMethod,
+  type Product,
+  type SupportOrderDesk,
   type SupportSlaSummary,
   type SupportTicket,
   type SupportTicketCategory,
   type SupportTicketPriority,
   type SupportTicketStatus,
 } from '../types';
+import { SupportAttachmentViewer } from './SupportAttachmentViewer';
 
 interface EmployeeSupportDeskProps {
   firebaseUser: User;
@@ -42,11 +60,21 @@ interface EmployeeSupportDeskProps {
   slaSummary: SupportSlaSummary;
   staffRoster: Array<{ email: string; name: string; department: string }>;
   orders: Order[];
+  products: Product[];
   loading: boolean;
   onRefresh: () => Promise<void>;
   onTicketUpdated: (ticket: SupportTicket) => void;
   onTicketCreated: (ticket: SupportTicket) => void;
   onNotify: (message: string) => void;
+}
+
+interface DraftOrderLine {
+  key: string;
+  productId?: string;
+  title: string;
+  brandOrPack: string;
+  quantity: number;
+  unitPrice: number;
 }
 
 const STATUS_LABELS: Record<SupportTicketStatus, string> = {
@@ -58,7 +86,16 @@ const STATUS_LABELS: Record<SupportTicketStatus, string> = {
   closed: 'Closed',
 };
 
-function formatDateTime(iso: string | null): string {
+const ASSISTED_STATUS_LABELS: Record<AssistedOrderStatus, string> = {
+  placed: 'Order Placed',
+  confirmed: 'Confirmed',
+  packed: 'Packed & Checked',
+  out_for_delivery: 'Out for Delivery',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+};
+
+function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
@@ -77,6 +114,7 @@ export function EmployeeSupportDesk({
   slaSummary,
   staffRoster,
   orders,
+  products,
   loading,
   onRefresh,
   onTicketUpdated,
@@ -85,6 +123,7 @@ export function EmployeeSupportDesk({
 }: EmployeeSupportDeskProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [subMode, setSubMode] = useState<'queue' | 'violations'>('queue');
+  const [deskFilter, setDeskFilter] = useState<'all' | SupportOrderDesk>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | SupportTicketStatus>('all');
   const [slaFilter, setSlaFilter] = useState<'all' | 'breached' | 'at_risk' | 'on_track'>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | SupportTicketPriority>('all');
@@ -114,6 +153,28 @@ export function EmployeeSupportDesk({
   const [savingUpdate, setSavingUpdate] = useState(false);
   const [sendingMsg, setSendingMsg] = useState(false);
 
+  // Medicine / Kirana Call Confirmation & Support Order Builder Drafts
+  const [callNotesDraft, setCallNotesDraft] = useState('');
+  const [orderLines, setOrderLines] = useState<DraftOrderLine[]>([
+    { key: 'line-1', title: '', brandOrPack: 'Standard', quantity: 1, unitPrice: 0 },
+  ]);
+  const [catalogPickId, setCatalogPickId] = useState('');
+  const [orderDeliveryFee, setOrderDeliveryFee] = useState('0');
+  const [orderPhone, setOrderPhone] = useState('');
+  const [orderAddress, setOrderAddress] = useState('');
+  const [orderCity, setOrderCity] = useState('');
+  const [orderPin, setOrderPin] = useState('');
+  const [orderPayment, setOrderPayment] = useState<PaymentMethod>('COD');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [placingOrder, setPlacingOrder] = useState(false);
+
+  // Fulfillment update drafts for placed assisted orders
+  const [fulfillmentStatusDraft, setFulfillmentStatusDraft] =
+    useState<AssistedOrderStatus>('confirmed');
+  const [trackingDraft, setTrackingDraft] = useState('');
+  const [fulfillmentNoteDraft, setFulfillmentNoteDraft] = useState('');
+  const [updatingFulfillment, setUpdatingFulfillment] = useState(false);
+
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
     return () => window.clearInterval(id);
@@ -137,18 +198,55 @@ export function EmployeeSupportDesk({
       setResolutionDraft(selectedTicket.resolutionSummary || '');
       setBreachReasonDraft(selectedTicket.slaBreachReason || '');
       setEscalationDraft(selectedTicket.escalationReason || '');
+      setCallNotesDraft(selectedTicket.callConfirmation?.callNotes || '');
+      setOrderPhone(selectedTicket.deliveryDetails?.phone || selectedTicket.customerPhone || '');
+      setOrderAddress(selectedTicket.deliveryDetails?.addressLine || '');
+      setOrderCity(selectedTicket.deliveryDetails?.city || '');
+      setOrderPin(selectedTicket.deliveryDetails?.postalCode || '');
+      setOrderPayment(selectedTicket.deliveryDetails?.preferredPayment || 'COD');
+      setOrderLines([
+        { key: `line-${Date.now()}`, title: '', brandOrPack: 'Standard', quantity: 1, unitPrice: 0 },
+      ]);
+      setOrderDeliveryFee('0');
+      setOrderNotes('');
+      if (selectedTicket.assistedOrder) {
+        setFulfillmentStatusDraft(selectedTicket.assistedOrder.status);
+        setTrackingDraft(selectedTicket.assistedOrder.trackingCode || '');
+        setFulfillmentNoteDraft(selectedTicket.assistedOrder.fulfillmentNotes || '');
+      }
     }
   }, [
     selectedTicket?.ticketId,
     selectedTicket?.resolutionSummary,
     selectedTicket?.slaBreachReason,
     selectedTicket?.escalationReason,
+    selectedTicket?.assistedOrder?.status,
+    selectedTicket?.assistedOrder?.trackingCode,
   ]);
 
   const ticketsWithSla = useMemo(
     () => tickets.map((t) => ({ ticket: t, sla: evaluateTicketSla(t, nowMs) })),
     [tickets, nowMs]
   );
+
+  const deskCounts = useMemo(() => {
+    let medicines = 0;
+    let kirana = 0;
+    let general = 0;
+    for (const t of tickets) {
+      const d =
+        t.orderDesk ||
+        (t.category === 'Medicine Prescription Order'
+          ? 'medicines'
+          : t.category === 'Kirana Item List Order'
+            ? 'kirana'
+            : 'general');
+      if (d === 'medicines') medicines += 1;
+      else if (d === 'kirana') kirana += 1;
+      else general += 1;
+    }
+    return { medicines, kirana, general };
+  }, [tickets]);
 
   const activeViolations = useMemo(
     () =>
@@ -172,6 +270,14 @@ export function EmployeeSupportDesk({
   const filteredQueue = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return ticketsWithSla.filter(({ ticket, sla }) => {
+      const ticketDesk: SupportOrderDesk =
+        ticket.orderDesk ||
+        (ticket.category === 'Medicine Prescription Order'
+          ? 'medicines'
+          : ticket.category === 'Kirana Item List Order'
+            ? 'kirana'
+            : 'general');
+      if (deskFilter !== 'all' && ticketDesk !== deskFilter) return false;
       if (statusFilter !== 'all' && ticket.status !== statusFilter) return false;
       if (priorityFilter !== 'all' && ticket.priority !== priorityFilter) return false;
       if (slaFilter === 'breached' && !sla.anyBreached) return false;
@@ -187,11 +293,34 @@ export function EmployeeSupportDesk({
         ticket.category.toLowerCase().includes(q)
       );
     });
-  }, [ticketsWithSla, statusFilter, priorityFilter, slaFilter, searchQuery]);
+  }, [ticketsWithSla, deskFilter, statusFilter, priorityFilter, slaFilter, searchQuery]);
 
   const selectedSla = useMemo(
     () => (selectedTicket ? evaluateTicketSla(selectedTicket, nowMs) : null),
     [selectedTicket, nowMs]
+  );
+
+  const isSelectedAssistedDesk =
+    selectedTicket &&
+    (selectedTicket.orderDesk === 'medicines' ||
+      selectedTicket.orderDesk === 'kirana' ||
+      selectedTicket.category === 'Medicine Prescription Order' ||
+      selectedTicket.category === 'Kirana Item List Order' ||
+      (selectedTicket.attachments && selectedTicket.attachments.length > 0));
+
+  const orderSubtotal = useMemo(
+    () =>
+      orderLines.reduce(
+        (sum, line) =>
+          sum + Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.unitPrice) || 0),
+        0
+      ),
+    [orderLines]
+  );
+
+  const orderGrandTotal = useMemo(
+    () => orderSubtotal + Math.max(0, Number(orderDeliveryFee) || 0),
+    [orderSubtotal, orderDeliveryFee]
   );
 
   const handlePatchTicket = async (
@@ -208,6 +337,116 @@ export function EmployeeSupportDesk({
       onNotify(err instanceof Error ? err.message : 'Unable to update ticket.');
     } finally {
       setSavingUpdate(false);
+    }
+  };
+
+  const handleCallConfirmationAction = async (
+    nextStatus: 'called_no_answer' | 'confirmed' | 'cancelled_by_customer'
+  ) => {
+    if (!selectedTicket) return;
+    setSavingUpdate(true);
+    try {
+      const updated = await updateCallConfirmation(selectedTicket.ticketId, {
+        status: nextStatus,
+        callNotes: callNotesDraft.trim(),
+      });
+      onTicketUpdated(updated);
+      onNotify(
+        nextStatus === 'confirmed'
+          ? 'Customer call confirmed! You can now place the order below.'
+          : nextStatus === 'called_no_answer'
+            ? 'Logged no-answer call attempt and notified customer.'
+            : 'Marked cancelled per customer phone call.'
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to update call confirmation.');
+    } finally {
+      setSavingUpdate(false);
+    }
+  };
+
+  const handleAddCatalogProductLine = () => {
+    if (!catalogPickId) return;
+    const prod = products.find((p) => p.productId === catalogPickId);
+    if (!prod) return;
+    setOrderLines((prev) => {
+      const nonEmpty = prev.filter((l) => l.title.trim().length > 0 || l.unitPrice > 0);
+      return [
+        ...nonEmpty,
+        {
+          key: `cat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          productId: prod.productId,
+          title: prod.title,
+          brandOrPack: prod.brand || 'Standard',
+          quantity: 1,
+          unitPrice: prod.price,
+        },
+      ];
+    });
+    setCatalogPickId('');
+  };
+
+  const handlePlaceOrderFromSupport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicket) return;
+    const validLines = orderLines.filter(
+      (l) => l.title.trim().length >= 2 && Number(l.quantity) >= 1 && Number(l.unitPrice) > 0
+    );
+    if (validLines.length === 0) {
+      onNotify('Add at least one confirmed item with name, quantity, and unit price.');
+      return;
+    }
+    setPlacingOrder(true);
+    try {
+      const { ticket, order } = await placeAssistedOrderFromSupport(selectedTicket.ticketId, {
+        items: validLines.map((l) => ({
+          productId: l.productId,
+          title: l.title.trim(),
+          brandOrPack: l.brandOrPack.trim() || 'Standard',
+          quantity: Math.round(Number(l.quantity)),
+          unitPrice: Number(l.unitPrice),
+        })),
+        deliveryFee: Math.max(0, Number(orderDeliveryFee) || 0),
+        shippingAddress: orderAddress.trim(),
+        shippingCity: orderCity.trim(),
+        shippingPostalCode: orderPin.trim(),
+        customerPhone: orderPhone.trim(),
+        paymentMethod: orderPayment,
+        fulfillmentNotes: orderNotes.trim(),
+      });
+      onTicketUpdated(ticket);
+      onNotify(
+        `Order ${order.orderNumber} placed for ${ticket.customerName} (${formatINR(order.totalAmount)}) and sent to fulfillment!`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to place order.');
+    } finally {
+      setPlacingOrder(false);
+    }
+  };
+
+  const handleUpdateFulfillment = async () => {
+    if (!selectedTicket?.assistedOrder) return;
+    setUpdatingFulfillment(true);
+    try {
+      const { order, ticket } = await updateAssistedOrderStatus(
+        selectedTicket.assistedOrder.orderId,
+        {
+          status: fulfillmentStatusDraft,
+          trackingCode: trackingDraft.trim(),
+          fulfillmentNotes: fulfillmentNoteDraft.trim(),
+        }
+      );
+      if (ticket) {
+        onTicketUpdated(ticket);
+      }
+      onNotify(
+        `Order ${order.orderNumber} updated to ${ASSISTED_STATUS_LABELS[order.status]}.`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to update fulfillment status.');
+    } finally {
+      setUpdatingFulfillment(false);
     }
   };
 
@@ -292,14 +531,14 @@ export function EmployeeSupportDesk({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9E1B32]">
-            Customer Support Operations · SLA Monitor
+            Customer Support Operations · Assisted Orders &amp; SLA Monitor
           </p>
           <h1 className="font-editorial text-2xl sm:text-3xl text-[#171514] mt-0.5">
-            Support Desk &amp; SLA Violations
+            Support Desk, Medicine/Kirana Orders &amp; SLA
           </h1>
           <p className="text-xs text-[#57524C] mt-1">
-            Raise customer tickets, manage triage &amp; resolution status, and track First-Response
-            and Resolution SLA compliance in real time.
+            Review attached prescriptions &amp; kirana lists, call to confirm with customers, place
+            confirmed orders from support, and monitor SLA compliance.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -331,7 +570,7 @@ export function EmployeeSupportDesk({
             {openQueueTotal}
           </p>
           <p className="text-[11px] text-[#78716A] mt-0.5 tabular-nums">
-            Open {slaSummary.openCount} · Escalated {slaSummary.escalatedCount}
+            Med {deskCounts.medicines} · Kirana {deskCounts.kirana}
           </p>
         </div>
 
@@ -470,51 +709,77 @@ export function EmployeeSupportDesk({
         </div>
       )}
 
-      {/* Sub-mode switcher + SLA Policy Reference */}
+      {/* Mode Switcher + Specialist Desk Routing Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex border border-[#D8D1C5] bg-white">
-          <button
-            type="button"
-            onClick={() => setSubMode('queue')}
-            className={`px-4 py-2 text-xs font-semibold cursor-pointer ${
-              subMode === 'queue'
-                ? 'bg-[#171514] text-white'
-                : 'text-[#57524C] hover:text-[#171514]'
-            }`}
-          >
-            Ticket Workbench ({tickets.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubMode('violations')}
-            className={`px-4 py-2 text-xs font-semibold cursor-pointer ${
-              subMode === 'violations'
-                ? 'bg-[#9E1B32] text-white'
-                : 'text-[#57524C] hover:text-[#171514]'
-            }`}
-          >
-            SLA Violations Ledger ({allViolations.length})
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex border border-[#D8D1C5] bg-white">
+            <button
+              type="button"
+              onClick={() => setSubMode('queue')}
+              className={`px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                subMode === 'queue'
+                  ? 'bg-[#171514] text-white'
+                  : 'text-[#57524C] hover:text-[#171514]'
+              }`}
+            >
+              Ticket Workbench ({tickets.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubMode('violations')}
+              className={`px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                subMode === 'violations'
+                  ? 'bg-[#9E1B32] text-white'
+                  : 'text-[#57524C] hover:text-[#171514]'
+              }`}
+            >
+              SLA Violations ({allViolations.length})
+            </button>
+          </div>
+
+          {subMode === 'queue' && (
+            <div className="inline-flex border border-[#D8D1C5] bg-white overflow-x-auto">
+              {(
+                [
+                  { id: 'all', label: `All Desks (${tickets.length})` },
+                  { id: 'medicines', label: `Medicines (${deskCounts.medicines})` },
+                  { id: 'kirana', label: `Kirana (${deskCounts.kirana})` },
+                  { id: 'general', label: `General (${deskCounts.general})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setDeskFilter(tab.id)}
+                  className={`px-3 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                    deskFilter === tab.id
+                      ? 'bg-[#9E1B32] text-white'
+                      : 'text-[#57524C] hover:text-[#171514]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <p className="text-[11px] text-[#57524C] font-mono tabular-nums">
-          SLA Targets: Urgent 15m/2h · High 1h/6h · Medium 4h/24h · Low 8h/48h
+          SLA: Urgent 15m/2h · High 1h/6h · Med 4h/24h · Low 8h/48h
         </p>
       </div>
 
       {subMode === 'violations' ? (
         /* SLA Violations Audit Table */
         <section className="bg-white border border-[#E7E3DC] overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#E7E3DC] flex items-center justify-between">
-            <div>
-              <h2 className="font-semibold text-sm text-[#171514]">
-                SLA Violation &amp; Breach Audit Log
-              </h2>
-              <p className="text-xs text-[#57524C]">
-                Every ticket that missed its First-Response or Resolution SLA target, with overdue
-                duration and documented breach reason.
-              </p>
-            </div>
+          <div className="px-5 py-3.5 border-b border-[#E7E3DC]">
+            <h2 className="font-semibold text-sm text-[#171514]">
+              SLA Violation &amp; Breach Audit Log
+            </h2>
+            <p className="text-xs text-[#57524C]">
+              Every ticket that missed its First-Response or Resolution SLA target, with overdue
+              duration and documented breach reason.
+            </p>
           </div>
 
           {allViolations.length === 0 ? (
@@ -671,14 +936,15 @@ export function EmployeeSupportDesk({
                   <p className="text-sm font-semibold text-[#171514]">No matching tickets</p>
                   <p className="text-xs text-[#57524C] mt-1">
                     {tickets.length === 0
-                      ? 'Customer tickets will appear here as soon as raised, or raise one on behalf of a customer.'
+                      ? 'Customer tickets and Medicine/Kirana list uploads appear here immediately.'
                       : 'Try clearing one of the active filters.'}
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-[#EFECE6] max-h-[720px] overflow-y-auto">
+                <div className="divide-y divide-[#EFECE6] max-h-[820px] overflow-y-auto">
                   {filteredQueue.map(({ ticket, sla }) => {
                     const isSelected = ticket.ticketId === selectedTicketId;
+                    const attCount = ticket.attachments?.length || 0;
                     return (
                       <button
                         key={ticket.ticketId}
@@ -689,7 +955,13 @@ export function EmployeeSupportDesk({
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[11px] font-bold text-[#9E1B32] tabular-nums">
+                          <span className="font-mono text-[11px] font-bold text-[#9E1B32] tabular-nums inline-flex items-center gap-1.5">
+                            {ticket.orderDesk === 'medicines' && (
+                              <HeartPulse className="w-3.5 h-3.5 text-[#9E1B32]" />
+                            )}
+                            {ticket.orderDesk === 'kirana' && (
+                              <ShoppingBasket className="w-3.5 h-3.5 text-[#9E1B32]" />
+                            )}
                             {ticket.ticketNumber} · {ticket.priority.toUpperCase()}
                           </span>
                           <span
@@ -710,9 +982,23 @@ export function EmployeeSupportDesk({
                           {ticket.subject}
                         </p>
                         <p className="text-[11px] text-[#57524C] mt-0.5 line-clamp-1">
-                          {ticket.customerName} · {ticket.category}
-                          {ticket.assignedToName ? ` · ${ticket.assignedToName}` : ' · Unassigned'}
+                          {ticket.customerName} · {ticket.routedDeskLabel || ticket.category}
+                          {attCount > 0 ? ` · ${attCount} file${attCount > 1 ? 's' : ''}` : ''}
                         </p>
+                        {ticket.assistedOrder ? (
+                          <p className="text-[11px] font-mono text-[#16A34A] font-semibold mt-1">
+                            Order {ticket.assistedOrder.orderNumber} ·{' '}
+                            {ASSISTED_STATUS_LABELS[ticket.assistedOrder.status]}
+                          </p>
+                        ) : ticket.callConfirmation?.status === 'pending_call' ? (
+                          <p className="text-[11px] text-[#D97706] font-semibold mt-1">
+                            Awaiting Phone Confirmation Call
+                          </p>
+                        ) : ticket.callConfirmation?.status === 'confirmed' ? (
+                          <p className="text-[11px] text-[#16A34A] font-semibold mt-1">
+                            Call Confirmed · Ready to Place Order
+                          </p>
+                        ) : null}
                         <div className="flex items-center justify-between gap-2 mt-2 text-[11px] font-mono tabular-nums">
                           <span className="text-[#78716A]">{formatDateTime(ticket.createdAt)}</span>
                           <span
@@ -743,12 +1029,12 @@ export function EmployeeSupportDesk({
               )}
             </section>
 
-            {/* Right Resolution & SLA Panel */}
+            {/* Right Resolution, Attachment Order Placement & SLA Panel */}
             <section className="xl:col-span-7 bg-white border border-[#E7E3DC]">
               {!selectedTicket || !selectedSla ? (
                 <div className="p-10 text-center text-sm text-[#57524C]">
-                  Select a ticket from the queue to inspect SLA timers, assign staff, reply, or
-                  resolve.
+                  Select a ticket from the queue to inspect attachments, call customer, place
+                  orders, or manage SLA timers.
                 </div>
               ) : (
                 <div className="divide-y divide-[#E7E3DC]">
@@ -757,7 +1043,8 @@ export function EmployeeSupportDesk({
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-mono text-xs text-[#9E1B32] font-bold tabular-nums">
-                          {selectedTicket.ticketNumber} · {selectedTicket.category}
+                          {selectedTicket.ticketNumber} ·{' '}
+                          {selectedTicket.routedDeskLabel || selectedTicket.category}
                           {selectedTicket.reopenCount > 0
                             ? ` · Reopened ${selectedTicket.reopenCount}x`
                             : ''}
@@ -766,10 +1053,29 @@ export function EmployeeSupportDesk({
                           {selectedTicket.subject}
                         </h2>
                         <p className="text-xs text-[#57524C] mt-1">
-                          Customer: <strong className="text-[#171514]">{selectedTicket.customerName}</strong>
+                          Customer:{' '}
+                          <strong className="text-[#171514]">{selectedTicket.customerName}</strong>
                           {selectedTicket.customerEmail ? ` · ${selectedTicket.customerEmail}` : ''}
-                          {selectedTicket.customerPhone ? ` · ${selectedTicket.customerPhone}` : ''}
+                          {selectedTicket.customerPhone ? (
+                            <>
+                              {' · '}
+                              <a
+                                href={`tel:${selectedTicket.customerPhone.replace(/[^\d+]/g, '')}`}
+                                className="font-mono font-semibold text-[#9E1B32] hover:underline"
+                              >
+                                {selectedTicket.customerPhone}
+                              </a>
+                            </>
+                          ) : null}
                         </p>
+                        {selectedTicket.deliveryDetails?.addressLine && (
+                          <p className="text-xs text-[#57524C] mt-0.5">
+                            Delivery: {selectedTicket.deliveryDetails.addressLine},{' '}
+                            {selectedTicket.deliveryDetails.city}{' '}
+                            {selectedTicket.deliveryDetails.postalCode} · Preferred:{' '}
+                            {selectedTicket.deliveryDetails.preferredPayment}
+                          </p>
+                        )}
                         {selectedTicket.referenceLabel && (
                           <p className="text-xs text-[#57524C] mt-0.5 font-mono">
                             Linked Ref: {selectedTicket.referenceLabel}
@@ -799,7 +1105,7 @@ export function EmployeeSupportDesk({
                             className="px-3 min-h-[34px] border border-[#171514] text-[#171514] hover:bg-[#171514] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             <UserCheck className="w-3.5 h-3.5" />
-                            Claim Ticket
+                            Claim
                           </button>
                         )}
                         {selectedTicket.status !== 'resolved' &&
@@ -828,6 +1134,431 @@ export function EmployeeSupportDesk({
                       </div>
                     </div>
                   </div>
+
+                  {/* MEDICINE / KIRANA ATTACHMENT + CALL CONFIRMATION + SUPPORT ORDER PLACEMENT */}
+                  {isSelectedAssistedDesk && (
+                    <div className="p-5 bg-[#FAF6F0] space-y-5">
+                      {/* 1. Attached Item List / Prescription */}
+                      {selectedTicket.attachments && selectedTicket.attachments.length > 0 && (
+                        <SupportAttachmentViewer attachments={selectedTicket.attachments} />
+                      )}
+
+                      {/* 2. Customer Phone Confirmation Step */}
+                      <div className="bg-white border border-[#E7E3DC] p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#171514] inline-flex items-center gap-1.5">
+                            <PhoneCall className="w-3.5 h-3.5 text-[#9E1B32]" />
+                            Step 1 · Call &amp; Confirm with Customer
+                          </p>
+                          <span
+                            className={`text-xs font-semibold ${
+                              selectedTicket.callConfirmation?.status === 'confirmed'
+                                ? 'text-[#16A34A]'
+                                : selectedTicket.callConfirmation?.status === 'cancelled_by_customer'
+                                  ? 'text-[#DC2626]'
+                                  : 'text-[#D97706]'
+                            }`}
+                          >
+                            {selectedTicket.callConfirmation?.status === 'confirmed'
+                              ? `Confirmed by ${selectedTicket.callConfirmation.confirmedByName} (${formatDateTime(selectedTicket.callConfirmation.confirmedAt)})`
+                              : selectedTicket.callConfirmation?.status === 'called_no_answer'
+                                ? `No Answer (${selectedTicket.callConfirmation.attemptCount} attempt${selectedTicket.callConfirmation.attemptCount > 1 ? 's' : ''})`
+                                : selectedTicket.callConfirmation?.status === 'cancelled_by_customer'
+                                  ? 'Cancelled by Customer on Call'
+                                  : 'Pending Confirmation Call'}
+                          </span>
+                        </div>
+
+                        <input
+                          type="text"
+                          value={callNotesDraft}
+                          onChange={(e) => setCallNotesDraft(e.target.value)}
+                          placeholder="Call notes (e.g., Confirmed 2 strips Dolo 650 + 5kg Atta, customer approved ₹480 COD)..."
+                          maxLength={600}
+                          className="w-full h-9 px-3 border border-[#D8D1C5] text-xs text-[#171514]"
+                        />
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {selectedTicket.customerPhone && (
+                            <a
+                              href={`tel:${selectedTicket.customerPhone.replace(/[^\d+]/g, '')}`}
+                              className="px-3 h-8 border border-[#171514] text-[#171514] hover:bg-[#171514] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                            >
+                              <PhoneCall className="w-3.5 h-3.5" />
+                              Call {selectedTicket.customerPhone}
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            disabled={savingUpdate}
+                            onClick={() => void handleCallConfirmationAction('confirmed')}
+                            className="px-3.5 h-8 bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Confirm Order with Customer
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingUpdate}
+                            onClick={() => void handleCallConfirmationAction('called_no_answer')}
+                            className="px-3 h-8 border border-[#D97706] text-[#B45309] hover:bg-[#FFFBEB] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <PhoneOff className="w-3.5 h-3.5" />
+                            No Answer
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingUpdate}
+                            onClick={() => void handleCallConfirmationAction('cancelled_by_customer')}
+                            className="px-3 h-8 border border-[#E7E3DC] text-[#57524C] hover:text-[#DC2626] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            Customer Cancelled
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 3. Place Order from Support Side OR Manage Placed Order Fulfillment */}
+                      {selectedTicket.assistedOrder ? (
+                        <div className="bg-white border border-[#BBF7D0] p-4 space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE6] pb-3">
+                            <div>
+                              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#16A34A] inline-flex items-center gap-1.5">
+                                <PackageCheck className="w-4 h-4" />
+                                Support Order Placed · {selectedTicket.assistedOrder.orderNumber}
+                              </p>
+                              <p className="text-xs text-[#57524C] mt-0.5">
+                                Placed by {selectedTicket.assistedOrder.placedByName} ·{' '}
+                                {formatDateTime(selectedTicket.assistedOrder.createdAt)} ·{' '}
+                                {selectedTicket.assistedOrder.paymentMethod}
+                              </p>
+                            </div>
+                            <span className="font-mono text-base font-bold tabular-nums text-[#171514]">
+                              {formatINR(selectedTicket.assistedOrder.totalAmount)}
+                            </span>
+                          </div>
+
+                          {/* Confirmed Items Table */}
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-xs text-left">
+                              <thead className="text-[10px] uppercase text-[#57524C] border-b border-[#EFECE6]">
+                                <tr>
+                                  <th className="py-1.5 pr-3">Item</th>
+                                  <th className="py-1.5 pr-3">Pack/Brand</th>
+                                  <th className="py-1.5 pr-3 text-right">Qty</th>
+                                  <th className="py-1.5 pr-3 text-right">Price</th>
+                                  <th className="py-1.5 text-right">Total</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[#F4F0EA]">
+                                {selectedTicket.assistedOrder.items.map((it) => (
+                                  <tr key={it.itemId}>
+                                    <td className="py-1.5 pr-3 font-medium text-[#171514]">
+                                      {it.title}
+                                    </td>
+                                    <td className="py-1.5 pr-3 text-[#57524C]">{it.brandOrPack}</td>
+                                    <td className="py-1.5 pr-3 text-right font-mono tabular-nums">
+                                      {it.quantity}
+                                    </td>
+                                    <td className="py-1.5 pr-3 text-right font-mono tabular-nums">
+                                      {formatINR(it.unitPrice)}
+                                    </td>
+                                    <td className="py-1.5 text-right font-mono tabular-nums font-semibold">
+                                      {formatINR(it.lineTotal)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          {/* Step 3: Proceed Fulfillment Pipeline */}
+                          <div className="pt-3 border-t border-[#EFECE6] space-y-2.5">
+                            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#171514] inline-flex items-center gap-1.5">
+                              <Truck className="w-3.5 h-3.5 text-[#9E1B32]" />
+                              Step 3 · Fulfillment &amp; Delivery Progression
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                              <select
+                                value={fulfillmentStatusDraft}
+                                onChange={(e) =>
+                                  setFulfillmentStatusDraft(e.target.value as AssistedOrderStatus)
+                                }
+                                className="h-9 px-2.5 border border-[#D8D1C5] bg-white text-xs font-semibold"
+                              >
+                                {VALID_ASSISTED_ORDER_STATUSES.map((st) => (
+                                  <option key={st} value={st}>
+                                    {ASSISTED_STATUS_LABELS[st]}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                value={trackingDraft}
+                                onChange={(e) => setTrackingDraft(e.target.value)}
+                                placeholder="Delivery partner / AWB / Rider ref"
+                                maxLength={48}
+                                className="h-9 px-2.5 border border-[#D8D1C5] text-xs font-mono"
+                              />
+                              <button
+                                type="button"
+                                disabled={updatingFulfillment}
+                                onClick={() => void handleUpdateFulfillment()}
+                                className="h-9 px-4 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {updatingFulfillment ? 'Updating...' : 'Update Fulfillment'}
+                              </button>
+                            </div>
+                            <input
+                              type="text"
+                              value={fulfillmentNoteDraft}
+                              onChange={(e) => setFulfillmentNoteDraft(e.target.value)}
+                              placeholder="Optional dispatch note (e.g., Packed by Apollo Pharmacy partner, ETA 35 mins)..."
+                              maxLength={400}
+                              className="w-full h-9 px-2.5 border border-[#D8D1C5] text-xs"
+                            />
+                          </div>
+                        </div>
+                      ) : selectedTicket.callConfirmation?.status === 'confirmed' ? (
+                        <form
+                          onSubmit={handlePlaceOrderFromSupport}
+                          className="bg-white border border-[#9E1B32]/40 p-4 space-y-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFECE6] pb-2.5">
+                            <div>
+                              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9E1B32]">
+                                Step 2 · Place Confirmed Order from Support Side
+                              </p>
+                              <p className="text-xs text-[#57524C] mt-0.5">
+                                Enter the items confirmed on call (or pick from D-Zone catalog) to
+                                create the customer&apos;s order and trigger fulfillment.
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Optional Quick Pick from Live Catalog */}
+                          {products.length > 0 && (
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <select
+                                value={catalogPickId}
+                                onChange={(e) => setCatalogPickId(e.target.value)}
+                                className="flex-1 h-9 px-2.5 border border-[#D8D1C5] bg-[#FAF9F7] text-xs"
+                              >
+                                <option value="">+ Quick add from live D-Zone catalog (optional)</option>
+                                {products.slice(0, 60).map((p) => (
+                                  <option key={p.productId} value={p.productId}>
+                                    {p.title} ({p.brand}) — {formatINR(p.price)}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={!catalogPickId}
+                                onClick={handleAddCatalogProductLine}
+                                className="px-3 h-9 border border-[#171514] text-xs font-semibold text-[#171514] hover:bg-[#171514] hover:text-white cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                              >
+                                Add Catalog Item
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Confirmed Line Items */}
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#57524C]">
+                                Confirmed Items ({orderLines.length})
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOrderLines((prev) => [
+                                    ...prev,
+                                    {
+                                      key: `line-${Date.now()}-${prev.length}`,
+                                      title: '',
+                                      brandOrPack: 'Standard',
+                                      quantity: 1,
+                                      unitPrice: 0,
+                                    },
+                                  ])
+                                }
+                                className="text-xs font-semibold text-[#9E1B32] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                Add Line Item
+                              </button>
+                            </div>
+
+                            {orderLines.map((line, idx) => (
+                              <div
+                                key={line.key}
+                                className="grid grid-cols-12 gap-2 items-center"
+                              >
+                                <input
+                                  type="text"
+                                  required
+                                  placeholder="Medicine / Kirana item name"
+                                  value={line.title}
+                                  onChange={(e) =>
+                                    setOrderLines((prev) =>
+                                      prev.map((l, i) =>
+                                        i === idx ? { ...l, title: e.target.value } : l
+                                      )
+                                    )
+                                  }
+                                  className="col-span-12 sm:col-span-5 h-9 px-2.5 border border-[#D8D1C5] text-xs"
+                                />
+                                <input
+                                  type="text"
+                                  placeholder="Pack / Dose"
+                                  value={line.brandOrPack}
+                                  onChange={(e) =>
+                                    setOrderLines((prev) =>
+                                      prev.map((l, i) =>
+                                        i === idx ? { ...l, brandOrPack: e.target.value } : l
+                                      )
+                                    )
+                                  }
+                                  className="col-span-5 sm:col-span-3 h-9 px-2.5 border border-[#D8D1C5] text-xs"
+                                />
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={100}
+                                  required
+                                  aria-label="Quantity"
+                                  value={line.quantity}
+                                  onChange={(e) =>
+                                    setOrderLines((prev) =>
+                                      prev.map((l, i) =>
+                                        i === idx
+                                          ? { ...l, quantity: Math.max(1, Number(e.target.value) || 1) }
+                                          : l
+                                      )
+                                    )
+                                  }
+                                  className="col-span-3 sm:col-span-1 h-9 px-2 border border-[#D8D1C5] text-xs font-mono tabular-nums"
+                                />
+                                <input
+                                  type="number"
+                                  min={1}
+                                  step="0.01"
+                                  required
+                                  placeholder="₹ Price"
+                                  aria-label="Unit price"
+                                  value={line.unitPrice || ''}
+                                  onChange={(e) =>
+                                    setOrderLines((prev) =>
+                                      prev.map((l, i) =>
+                                        i === idx
+                                          ? { ...l, unitPrice: Math.max(0, Number(e.target.value) || 0) }
+                                          : l
+                                      )
+                                    )
+                                  }
+                                  className="col-span-3 sm:col-span-2 h-9 px-2 border border-[#D8D1C5] text-xs font-mono tabular-nums"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={orderLines.length === 1}
+                                  onClick={() =>
+                                    setOrderLines((prev) => prev.filter((_, i) => i !== idx))
+                                  }
+                                  className="col-span-1 h-9 flex items-center justify-center text-[#78716A] hover:text-[#DC2626] disabled:opacity-30 cursor-pointer"
+                                  aria-label="Remove line"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Confirmed Delivery & Billing Summary */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                            <input
+                              type="text"
+                              required
+                              value={orderAddress}
+                              onChange={(e) => setOrderAddress(e.target.value)}
+                              placeholder="Delivery address *"
+                              className="sm:col-span-2 h-9 px-2.5 border border-[#D8D1C5] text-xs"
+                            />
+                            <input
+                              type="text"
+                              required
+                              value={orderCity}
+                              onChange={(e) => setOrderCity(e.target.value)}
+                              placeholder="City *"
+                              className="h-9 px-2.5 border border-[#D8D1C5] text-xs"
+                            />
+                            <input
+                              type="text"
+                              value={orderPin}
+                              onChange={(e) => setOrderPin(e.target.value)}
+                              placeholder="PIN Code"
+                              className="h-9 px-2.5 border border-[#D8D1C5] text-xs font-mono"
+                            />
+                            <input
+                              type="tel"
+                              value={orderPhone}
+                              onChange={(e) => setOrderPhone(e.target.value)}
+                              placeholder="Customer phone"
+                              className="h-9 px-2.5 border border-[#D8D1C5] text-xs"
+                            />
+                            <select
+                              value={orderPayment}
+                              onChange={(e) => setOrderPayment(e.target.value as PaymentMethod)}
+                              className="h-9 px-2.5 border border-[#D8D1C5] bg-white text-xs"
+                            >
+                              <option value="COD">COD</option>
+                              <option value="UPI">UPI</option>
+                              <option value="CARD">CARD</option>
+                            </select>
+                            <input
+                              type="number"
+                              min={0}
+                              value={orderDeliveryFee}
+                              onChange={(e) => setOrderDeliveryFee(e.target.value)}
+                              placeholder="Delivery fee (₹)"
+                              className="h-9 px-2.5 border border-[#D8D1C5] text-xs font-mono"
+                            />
+                            <input
+                              type="text"
+                              value={orderNotes}
+                              onChange={(e) => setOrderNotes(e.target.value)}
+                              placeholder="Fulfillment note for store/pharmacy partner..."
+                              className="sm:col-span-2 h-9 px-2.5 border border-[#D8D1C5] text-xs"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#EFECE6]">
+                            <div className="text-xs font-mono tabular-nums text-[#171514]">
+                              Subtotal {formatINR(orderSubtotal)} + Delivery{' '}
+                              {formatINR(Math.max(0, Number(orderDeliveryFee) || 0))} ={' '}
+                              <strong className="text-sm text-[#9E1B32]">
+                                {formatINR(orderGrandTotal)}
+                              </strong>
+                            </div>
+                            <button
+                              type="submit"
+                              disabled={placingOrder}
+                              className="px-5 min-h-[38px] bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs font-semibold uppercase tracking-[0.1em] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                              <PackageCheck className="w-4 h-4" />
+                              {placingOrder ? 'Placing Order...' : 'Place Order & Send to Fulfillment'}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="p-3.5 bg-white border border-dashed border-[#D8D1C5] text-xs text-[#57524C] inline-flex items-center gap-2 w-full">
+                          <Paperclip className="w-4 h-4 text-[#9E1B32] shrink-0" />
+                          <span>
+                            Complete <strong>Step 1 (Call &amp; Confirm with Customer)</strong>{' '}
+                            above to unlock placing the confirmed order from the support desk.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Live SLA Timers & Violation Tracking */}
                   <div className="p-5 bg-[#FAF9F7] space-y-3">
@@ -1043,7 +1774,7 @@ export function EmployeeSupportDesk({
                             type="text"
                             value={resolutionDraft}
                             onChange={(e) => setResolutionDraft(e.target.value)}
-                            placeholder="Refund initiated / Replacement shipped..."
+                            placeholder="Order delivered / Refund initiated..."
                             maxLength={1000}
                             className="flex-1 h-9 px-2.5 border border-[#D8D1C5] text-xs text-[#171514]"
                           />

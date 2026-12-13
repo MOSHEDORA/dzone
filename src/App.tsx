@@ -24,6 +24,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlossyViewTransition } from './components/GlossySurface';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { Navbar } from './components/Navbar';
+import { OrderByAttachmentModal } from './components/OrderByAttachmentModal';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { RoleSelectorScreen } from './components/RoleSelectorScreen';
 import { SellerDashboard } from './components/SellerDashboard';
@@ -147,6 +148,11 @@ function DivineFashionsApp() {
   const [wishlistOpen, setWishlistOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authDefaultMode, setAuthDefaultMode] = useState<AccountMode>('buyer');
+  const [attachmentModalOpen, setAttachmentModalOpen] = useState(false);
+  const [attachmentModalDesk, setAttachmentModalDesk] = useState<'medicines' | 'kirana'>(
+    'medicines'
+  );
+  const [supportRefreshKey, setSupportRefreshKey] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
   // Real synced Firestore state (Shop & Seller)
@@ -797,6 +803,11 @@ function DivineFashionsApp() {
     setAuthModalOpen(true);
   };
 
+  const handleOpenAttachmentOrder = (desk: 'medicines' | 'kirana') => {
+    setAttachmentModalDesk(desk);
+    setAttachmentModalOpen(true);
+  };
+
   const handleAfterGoogleSignIn = (user: User) => {
     writeSessionRole(user.uid, null);
     setSessionRole(null);
@@ -1167,6 +1178,7 @@ function DivineFashionsApp() {
                       setActiveView('orders');
                     }
                   }}
+                  onOpenAttachmentOrder={handleOpenAttachmentOrder}
                 />
               </GlossyViewTransition>
             )}
@@ -1224,11 +1236,13 @@ function DivineFashionsApp() {
             {(isMarketplaceUser || userRole === 'seller') && activeView === 'support' && (
               <GlossyViewTransition key="view-support">
                 <CustomerSupportView
+                  key={supportRefreshKey}
                   firebaseUser={firebaseUser}
                   userProfile={userProfile}
                   orders={userRole === 'seller' ? sellerOrders : buyerOrders}
                   serviceBookings={buyerServiceBookings}
                   onOpenAuth={() => openAuthForMode(userRole === 'seller' ? 'seller' : 'buyer')}
+                  onOpenAttachmentOrder={handleOpenAttachmentOrder}
                   onNotify={showToast}
                 />
               </GlossyViewTransition>
@@ -1289,6 +1303,23 @@ function DivineFashionsApp() {
           />
         </>
       )}
+
+      <OrderByAttachmentModal
+        isOpen={attachmentModalOpen}
+        initialDesk={attachmentModalDesk}
+        userProfile={userProfile}
+        isSignedIn={Boolean(firebaseUser)}
+        onClose={() => setAttachmentModalOpen(false)}
+        onRequireAuth={() => {
+          setAttachmentModalOpen(false);
+          openAuthForMode('buyer');
+        }}
+        onCreated={() => {
+          setSupportRefreshKey((k) => k + 1);
+          setActiveView('support');
+        }}
+        onNotify={showToast}
+      />
 
       <AuthModal
         isOpen={authModalOpen}

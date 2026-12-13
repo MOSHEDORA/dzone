@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import {
   AlertOctagon,
   ArrowLeftRight,
+  Bike,
   Briefcase,
   Cpu,
   Headphones,
@@ -13,15 +14,23 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { fetchDeliveryDispatches } from '../lib/commerceOpsClient';
 import { formatINR } from '../lib/format';
 import type { SyncedEmployeeRecord } from '../lib/pyModelClient';
 import { fetchSupportTickets } from '../lib/supportClient';
-import type { Order, Product, SupportSlaSummary, SupportTicket } from '../types';
+import type {
+  DeliveryDispatchRecord,
+  Order,
+  Product,
+  SupportSlaSummary,
+  SupportTicket,
+} from '../types';
+import { EmployeeDeliveryDesk } from './EmployeeDeliveryDesk';
 import { EmployeeSupportDesk } from './EmployeeSupportDesk';
 import { GlossyViewTransition } from './GlossySurface';
 import { InternalPythonModelPanel } from './InternalPythonModelPanel';
 
-type EmployeeTab = 'desk' | 'support' | 'catalog' | 'pymodel';
+type EmployeeTab = 'desk' | 'delivery' | 'support' | 'catalog' | 'pymodel';
 
 const EMPTY_SLA_SUMMARY: SupportSlaSummary = {
   totalTickets: 0,
@@ -78,6 +87,10 @@ export function EmployeePortal({
   >([]);
   const [loadingSupport, setLoadingSupport] = useState(false);
 
+  // Delivery Boy dispatch live state
+  const [dispatches, setDispatches] = useState<DeliveryDispatchRecord[]>([]);
+  const [loadingDelivery, setLoadingDelivery] = useState(false);
+
   const loadSupportDesk = useCallback(async () => {
     setLoadingSupport(true);
     try {
@@ -92,9 +105,22 @@ export function EmployeePortal({
     }
   }, [onNotify]);
 
+  const loadDeliveryDesk = useCallback(async () => {
+    setLoadingDelivery(true);
+    try {
+      const list = await fetchDeliveryDispatches('all');
+      setDispatches(list);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to load delivery queue.');
+    } finally {
+      setLoadingDelivery(false);
+    }
+  }, [onNotify]);
+
   useEffect(() => {
     void loadSupportDesk();
-  }, [loadSupportDesk]);
+    void loadDeliveryDesk();
+  }, [loadSupportDesk, loadDeliveryDesk]);
 
   const staffName =
     employeeRecord?.fullName ||
@@ -117,6 +143,7 @@ export function EmployeePortal({
       slaSummary.inProgressCount +
       slaSummary.waitingCustomerCount +
       slaSummary.escalatedCount;
+    const pendingDeliveriesCount = dispatches.filter((d) => d.stage !== 'delivered').length;
     return {
       totalProducts: products.length,
       inStockCount,
@@ -124,8 +151,9 @@ export function EmployeePortal({
       lowStockCount,
       activeOrdersCount,
       activeSupportCount,
+      pendingDeliveriesCount,
     };
-  }, [products, orders, slaSummary]);
+  }, [products, orders, slaSummary, dispatches]);
 
   const filteredProducts = useMemo(() => {
     const q = catalogSearch.trim().toLowerCase();
@@ -146,6 +174,12 @@ export function EmployeePortal({
 
   const navItems: { id: EmployeeTab; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
     { id: 'desk', label: 'My Desk & Overview', icon: LayoutDashboard },
+    {
+      id: 'delivery',
+      label: 'Delivery Boy',
+      icon: Bike,
+      count: stats.pendingDeliveriesCount,
+    },
     {
       id: 'support',
       label: 'Support & SLA Desk',
@@ -294,11 +328,19 @@ export function EmployeePortal({
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setActiveTab('support')}
+                      onClick={() => setActiveTab('delivery')}
                       className="min-h-[42px] px-4 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
                     >
+                      <Bike className="w-4 h-4" />
+                      <span>Delivery Boy ({stats.pendingDeliveriesCount})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('support')}
+                      className="min-h-[42px] px-4 border border-[#171514] text-[#171514] hover:bg-[#171514] hover:text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
                       <Headphones className="w-4 h-4" />
-                      <span>Open Support &amp; SLA Desk</span>
+                      <span>Support &amp; SLA</span>
                     </button>
                     <button
                       type="button"
@@ -306,7 +348,7 @@ export function EmployeePortal({
                       className="gloss-btn min-h-[42px] px-4 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Cpu className="w-4 h-4" />
-                      <span>Python AI Engine</span>
+                      <span>Python AI</span>
                     </button>
                   </div>
                 </div>
@@ -432,6 +474,23 @@ export function EmployeePortal({
             </GlossyViewTransition>
           )}
 
+          {activeTab === 'delivery' && (
+            <GlossyViewTransition key="emp-delivery" sweep={false}>
+              <EmployeeDeliveryDesk
+                dispatches={dispatches}
+                marketplaceOrders={orders}
+                loading={loadingDelivery}
+                onRefresh={loadDeliveryDesk}
+                onDispatchUpdated={(updated) => {
+                  setDispatches((prev) =>
+                    prev.map((d) => (d.dispatchId === updated.dispatchId ? updated : d))
+                  );
+                }}
+                onNotify={onNotify}
+              />
+            </GlossyViewTransition>
+          )}
+
           {activeTab === 'support' && (
             <GlossyViewTransition key="emp-support" sweep={false}>
               <EmployeeSupportDesk
@@ -441,6 +500,7 @@ export function EmployeePortal({
                 slaSummary={slaSummary}
                 staffRoster={staffRoster}
                 orders={orders}
+                products={products}
                 loading={loadingSupport}
                 onRefresh={loadSupportDesk}
                 onTicketUpdated={handleTicketUpdated}

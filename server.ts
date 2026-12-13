@@ -988,7 +988,7 @@ function extractFirstUrlFromMessage(text: string): string | null {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '8mb' }));
 
   // 1. Verified Role & Access Check (Admin / Employee Portal Gate)
   app.get('/api/access/me', async (req: Request, res: Response) => {
@@ -1475,11 +1475,30 @@ async function startServer() {
   // ==================== CUSTOMER SUPPORT & SLA VIOLATION ENGINE ====================
 
   const SUPPORT_TICKETS_PATH = path.resolve(DATA_DIR, 'support_tickets.json');
-  if (!SUPPORT_TICKETS_PATH.startsWith(`${DATA_DIR}${path.sep}`)) {
-    throw new Error('Invalid support tickets storage path.');
+  const SUPPORT_ATTACHMENTS_DIR = path.resolve(DATA_DIR, 'support_attachments');
+  const ASSISTED_ORDERS_PATH = path.resolve(DATA_DIR, 'assisted_orders.json');
+  if (
+    !SUPPORT_TICKETS_PATH.startsWith(`${DATA_DIR}${path.sep}`) ||
+    !SUPPORT_ATTACHMENTS_DIR.startsWith(`${DATA_DIR}${path.sep}`) ||
+    !ASSISTED_ORDERS_PATH.startsWith(`${DATA_DIR}${path.sep}`)
+  ) {
+    throw new Error('Invalid support storage paths.');
   }
 
+  const ALLOWED_ATTACHMENT_MIMES: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'application/pdf': 'pdf',
+    'text/plain': 'txt',
+  };
+  const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024; // 2 MB per file
+  const MAX_ATTACHMENTS_PER_TICKET = 4;
+
   const SUPPORT_CATEGORIES = [
+    'Medicine Prescription Order',
+    'Kirana Item List Order',
     'Order Issue',
     'Refund / Return',
     'Payment / Billing',
@@ -1500,10 +1519,26 @@ async function startServer() {
     'resolved',
     'closed',
   ] as const;
+  const ASSISTED_ORDER_STATUSES = [
+    'placed',
+    'confirmed',
+    'packed',
+    'out_for_delivery',
+    'delivered',
+    'cancelled',
+  ] as const;
 
   type ServerSupportPriority = (typeof SUPPORT_PRIORITIES)[number];
   type ServerSupportStatus = (typeof SUPPORT_STATUSES)[number];
   type ServerSupportCategory = (typeof SUPPORT_CATEGORIES)[number];
+  type ServerOrderDesk = 'general' | 'medicines' | 'kirana';
+  type ServerAssistedOrderStatus = (typeof ASSISTED_ORDER_STATUSES)[number];
+  type ServerCallStatus =
+    | 'not_required'
+    | 'pending_call'
+    | 'called_no_answer'
+    | 'confirmed'
+    | 'cancelled_by_customer';
 
   const SERVER_SLA_MINUTES: Record<
     ServerSupportPriority,
@@ -1514,6 +1549,69 @@ async function startServer() {
     medium: { firstResponseMins: 240, resolutionMins: 1440 },
     low: { firstResponseMins: 480, resolutionMins: 2880 },
   };
+
+  interface ServerSupportAttachment {
+    attachmentId: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    storageFile: string;
+    uploadedAt: string;
+  }
+
+  interface ServerDeliveryDetails {
+    phone: string;
+    addressLine: string;
+    city: string;
+    postalCode: string;
+    preferredPayment: 'UPI' | 'CARD' | 'COD';
+  }
+
+  interface ServerCallConfirmation {
+    status: ServerCallStatus;
+    attemptCount: number;
+    lastCallAt: string | null;
+    confirmedAt: string | null;
+    confirmedByName: string;
+    callNotes: string;
+  }
+
+  interface ServerAssistedOrderItem {
+    itemId: string;
+    productId?: string;
+    title: string;
+    brandOrPack: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+  }
+
+  interface ServerAssistedOrder {
+    orderId: string;
+    orderNumber: string;
+    ticketId: string;
+    ticketNumber: string;
+    desk: 'medicines' | 'kirana';
+    customerId: string;
+    customerName: string;
+    customerEmail: string;
+    customerPhone: string;
+    shippingAddress: string;
+    shippingCity: string;
+    shippingPostalCode: string;
+    paymentMethod: 'UPI' | 'CARD' | 'COD';
+    items: ServerAssistedOrderItem[];
+    subtotal: number;
+    deliveryFee: number;
+    totalAmount: number;
+    status: ServerAssistedOrderStatus;
+    trackingCode: string;
+    fulfillmentNotes: string;
+    placedByEmail: string;
+    placedByName: string;
+    createdAt: string;
+    updatedAt: string;
+  }
 
   interface ServerSupportMessage {
     messageId: string;
@@ -1563,10 +1661,165 @@ async function startServer() {
     reopenCount: number;
     customerRating: number | null;
     customerFeedback: string;
+    orderDesk?: ServerOrderDesk;
+    routedDeskLabel?: string;
+    attachments?: ServerSupportAttachment[];
+    deliveryDetails?: ServerDeliveryDetails;
+    callConfirmation?: ServerCallConfirmation;
+    assistedOrder?: ServerAssistedOrder | null;
     messages: ServerSupportMessage[];
     auditLog: ServerSupportAudit[];
     createdAt: string;
     updatedAt: string;
+  }
+
+  function readAssistedOrders(): ServerAssistedOrder[] {
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      if (!fs.existsSync(ASSISTED_ORDERS_PATH)) {
+        fs.writeFileSync(ASSISTED_ORDERS_PATH, JSON.stringify({ orders: [] }, null, 2), 'utf8');
+        return [];
+      }
+      const parsed = JSON.parse(fs.readFileSync(ASSISTED_ORDERS_PATH, 'utf8')) as {
+        orders?: ServerAssistedOrder[];
+      };
+      return Array.isArray(parsed.orders) ? parsed.orders : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeAssistedOrders(orders: ServerAssistedOrder[]): void {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmpPath = `${ASSISTED_ORDERS_PATH}.tmp`;
+    fs.writeFileSync(
+      tmpPath,
+      JSON.stringify({ orders, updatedAt: new Date().toISOString() }, null, 2),
+      'utf8'
+    );
+    fs.renameSync(tmpPath, ASSISTED_ORDERS_PATH);
+  }
+
+  function stripAttachmentInternals(ticket: ServerSupportTicket): ServerSupportTicket {
+    return {
+      ...ticket,
+      attachments: (ticket.attachments || []).map(({ storageFile: _s, ...pub }) => ({
+        ...pub,
+        storageFile: '',
+      })),
+    };
+  }
+
+  function resolveDeskAndSpecialist(
+    orderDesk: ServerOrderDesk,
+    category: ServerSupportCategory
+  ): {
+    desk: ServerOrderDesk;
+    routedDeskLabel: string;
+    assignedToEmail: string;
+    assignedToName: string;
+  } {
+    const effectiveDesk: ServerOrderDesk =
+      orderDesk === 'medicines' || category === 'Medicine Prescription Order'
+        ? 'medicines'
+        : orderDesk === 'kirana' || category === 'Kirana Item List Order'
+          ? 'kirana'
+          : 'general';
+
+    const routedDeskLabel =
+      effectiveDesk === 'medicines'
+        ? 'Pharmacy & Medicines Desk'
+        : effectiveDesk === 'kirana'
+          ? 'Kirana & Groceries Desk'
+          : 'General Support Desk';
+
+    if (effectiveDesk === 'general') {
+      return { desk: 'general', routedDeskLabel, assignedToEmail: '', assignedToName: '' };
+    }
+
+    const reg = readAccessRegistry();
+    const activeEmployees = reg.employees.filter((e) => e.status === 'active' && e.email);
+    const deskRegex =
+      effectiveDesk === 'medicines'
+        ? /(pharma|medicine|medical|health|rx|chemist)/i
+        : /(kirana|grocer|essential|mart|fresh|pantry)/i;
+
+    const exactSpecialist = activeEmployees.find((e) =>
+      deskRegex.test(`${e.roleTitle || ''} ${e.department || ''} ${e.fullName || ''}`)
+    );
+    const supportSpecialist = activeEmployees.find((e) =>
+      /(customer support|operations|logistics)/i.test(`${e.department || ''} ${e.roleTitle || ''}`)
+    );
+    const chosen = exactSpecialist || supportSpecialist || activeEmployees[0] || null;
+
+    if (chosen) {
+      return {
+        desk: effectiveDesk,
+        routedDeskLabel,
+        assignedToEmail: chosen.email.trim().toLowerCase(),
+        assignedToName: chosen.fullName || chosen.email,
+      };
+    }
+
+    const fallbackAdmin = reg.adminEmails[0] || PRIMARY_ADMIN_EMAIL;
+    return {
+      desk: effectiveDesk,
+      routedDeskLabel,
+      assignedToEmail: fallbackAdmin,
+      assignedToName:
+        effectiveDesk === 'medicines'
+          ? 'Pharmacy Support Lead'
+          : 'Kirana Support Lead',
+    };
+  }
+
+  function saveUploadedAttachments(rawAttachments: unknown): ServerSupportAttachment[] {
+    if (!Array.isArray(rawAttachments) || rawAttachments.length === 0) return [];
+    fs.mkdirSync(SUPPORT_ATTACHMENTS_DIR, { recursive: true });
+    const saved: ServerSupportAttachment[] = [];
+
+    for (const raw of rawAttachments.slice(0, MAX_ATTACHMENTS_PER_TICKET)) {
+      if (!raw || typeof raw !== 'object') continue;
+      const item = raw as { fileName?: string; mimeType?: string; dataUrl?: string };
+      const dataUrl = String(item.dataUrl || '').trim();
+      const match = dataUrl.match(/^data:([a-zA-Z0-9/+.-]+);base64,([A-Za-z0-9+/=\s]+)$/);
+      if (!match) {
+        throw new Error('Invalid attachment format. Please upload JPG, PNG, WebP, PDF, or TXT files.');
+      }
+      const mime = match[1].toLowerCase();
+      const ext = ALLOWED_ATTACHMENT_MIMES[mime];
+      if (!ext) {
+        throw new Error('Unsupported attachment type. Allowed: JPG, PNG, WebP, PDF, or TXT.');
+      }
+      const base64Clean = match[2].replace(/\s+/g, '');
+      const buf = Buffer.from(base64Clean, 'base64');
+      if (buf.length === 0 || buf.length > MAX_ATTACHMENT_BYTES) {
+        throw new Error('Each attachment must be under 2 MB.');
+      }
+
+      const attachmentId = `att_${crypto.randomBytes(10).toString('hex')}`;
+      const storageFile = `${attachmentId}.${ext}`;
+      const targetPath = path.resolve(SUPPORT_ATTACHMENTS_DIR, storageFile);
+      if (!targetPath.startsWith(`${SUPPORT_ATTACHMENTS_DIR}${path.sep}`)) {
+        throw new Error('Unsafe attachment path.');
+      }
+      fs.writeFileSync(targetPath, buf);
+
+      const safeFileName = String(item.fileName || `list.${ext}`)
+        .replace(/[^a-zA-Z0-9._ -]/g, '_')
+        .slice(0, 100);
+
+      saved.push({
+        attachmentId,
+        fileName: safeFileName || `attachment.${ext}`,
+        mimeType: mime === 'image/jpg' ? 'image/jpeg' : mime,
+        sizeBytes: buf.length,
+        storageFile,
+        uploadedAt: new Date().toISOString(),
+      });
+    }
+
+    return saved;
   }
 
   function readSupportTickets(): ServerSupportTicket[] {
@@ -1597,11 +1850,12 @@ async function startServer() {
   }
 
   function sanitizeTicketForCustomer(ticket: ServerSupportTicket): ServerSupportTicket {
+    const clean = stripAttachmentInternals(ticket);
     return {
-      ...ticket,
+      ...clean,
       slaBreachReason: '',
-      messages: ticket.messages.filter((m) => !m.isInternal),
-      auditLog: ticket.auditLog.filter((a) => !a.action.toLowerCase().includes('internal')),
+      messages: clean.messages.filter((m) => !m.isInternal),
+      auditLog: clean.auditLog.filter((a) => !a.action.toLowerCase().includes('internal')),
     };
   }
 
@@ -1741,7 +1995,7 @@ async function startServer() {
           }
         }
         res.json({
-          tickets: allTickets,
+          tickets: allTickets.map(stripAttachmentInternals),
           slaSummary: computeServerSlaSummary(allTickets),
           staffRoster: Array.from(staffMap.values()),
         });
@@ -1808,13 +2062,46 @@ async function startServer() {
         referenceTypeRaw === 'order' || referenceTypeRaw === 'service_booking'
           ? referenceTypeRaw
           : 'none';
+      const orderDeskRaw = String(body.orderDesk || 'general').trim().toLowerCase();
+      const requestedDesk: ServerOrderDesk =
+        orderDeskRaw === 'medicines' || orderDeskRaw === 'kirana' ? orderDeskRaw : 'general';
+
+      let savedAttachments: ServerSupportAttachment[] = [];
+      try {
+        savedAttachments = saveUploadedAttachments(body.attachments);
+      } catch (attErr) {
+        res.status(400).json({
+          error: attErr instanceof Error ? attErr.message : 'Invalid attachment upload.',
+        });
+        return;
+      }
+
+      const routing = resolveDeskAndSpecialist(requestedDesk, category);
+
+      const rawDeliv =
+        body.deliveryDetails && typeof body.deliveryDetails === 'object'
+          ? (body.deliveryDetails as Record<string, unknown>)
+          : null;
+      const paymentRaw = String(rawDeliv?.preferredPayment || 'COD').trim().toUpperCase();
+      const preferredPayment: 'UPI' | 'CARD' | 'COD' =
+        paymentRaw === 'UPI' || paymentRaw === 'CARD' ? paymentRaw : 'COD';
+      const deliveryDetails: ServerDeliveryDetails | undefined =
+        routing.desk !== 'general' || rawDeliv
+          ? {
+              phone: String(rawDeliv?.phone || customerPhone || '').trim().slice(0, 24),
+              addressLine: String(rawDeliv?.addressLine || '').trim().slice(0, 200),
+              city: String(rawDeliv?.city || '').trim().slice(0, 80),
+              postalCode: String(rawDeliv?.postalCode || '').trim().slice(0, 16),
+              preferredPayment,
+            }
+          : undefined;
 
       let customerId = caller.uid;
       let customerName = caller.name || caller.email.split('@')[0] || 'D-Zone Customer';
       let customerEmail = caller.email;
       let createdByRole: 'customer' | 'employee' | 'admin' = 'customer';
-      let assignedToEmail = '';
-      let assignedToName = '';
+      let assignedToEmail = routing.assignedToEmail;
+      let assignedToName = routing.assignedToName;
 
       if (onBehalf) {
         const targetEmail = String(body.customerEmail || '').trim().toLowerCase().slice(0, 160);
@@ -1857,9 +2144,21 @@ async function startServer() {
         senderName: actorName,
         senderEmail: caller.email,
         senderRole: createdByRole,
-        body: description,
+        body:
+          savedAttachments.length > 0
+            ? `${description}\n\nAttached ${savedAttachments.length} file(s): ${savedAttachments.map((a) => a.fileName).join(', ')}`
+            : description,
         isInternal: false,
         createdAt: nowIso,
+      };
+
+      const callConfirmation: ServerCallConfirmation = {
+        status: routing.desk !== 'general' ? 'pending_call' : 'not_required',
+        attemptCount: 0,
+        lastCallAt: null,
+        confirmedAt: null,
+        confirmedByName: '',
+        callNotes: '',
       };
 
       const newTicket: ServerSupportTicket = {
@@ -1868,7 +2167,7 @@ async function startServer() {
         customerId,
         customerName,
         customerEmail,
-        customerPhone,
+        customerPhone: deliveryDetails?.phone || customerPhone,
         category,
         priority,
         status: onBehalf ? 'in_progress' : 'open',
@@ -1891,14 +2190,25 @@ async function startServer() {
         reopenCount: 0,
         customerRating: null,
         customerFeedback: '',
+        orderDesk: routing.desk,
+        routedDeskLabel: routing.routedDeskLabel,
+        attachments: savedAttachments,
+        deliveryDetails,
+        callConfirmation,
+        assistedOrder: null,
         messages: [initialMessage],
         auditLog: [
           {
             at: nowIso,
             actorName,
             actorRole: createdByRole,
-            action: onBehalf ? 'Ticket raised on behalf of customer' : 'Ticket raised',
-            note: `${category} · Priority ${priority.toUpperCase()} · First response SLA ${sla.firstResponseMins}m / Resolution SLA ${sla.resolutionMins}m`,
+            action:
+              routing.desk !== 'general'
+                ? `Routed to ${routing.routedDeskLabel}`
+                : onBehalf
+                  ? 'Ticket raised on behalf of customer'
+                  : 'Ticket raised',
+            note: `${category} · Priority ${priority.toUpperCase()}${assignedToName ? ` · Assigned to ${assignedToName}` : ''}${savedAttachments.length > 0 ? ` · ${savedAttachments.length} attachment(s)` : ''}`,
           },
         ],
         createdAt: nowIso,
@@ -1910,7 +2220,10 @@ async function startServer() {
       writeSupportTickets(tickets);
 
       res.status(201).json({
-        ticket: access.isEmployee || access.isAdmin ? newTicket : sanitizeTicketForCustomer(newTicket),
+        ticket:
+          access.isEmployee || access.isAdmin
+            ? stripAttachmentInternals(newTicket)
+            : sanitizeTicketForCustomer(newTicket),
       });
     } catch (error) {
       res.status(401).json({
@@ -2289,11 +2602,1627 @@ async function startServer() {
       tickets[idx] = ticket;
       writeSupportTickets(tickets);
 
-      res.json({ ticket });
+      res.json({ ticket: stripAttachmentInternals(ticket) });
     } catch (error) {
       res.status(401).json({
         error: error instanceof Error ? error.message : 'Unauthorized',
       });
+    }
+  });
+
+  // GET /api/support/attachments/:attachmentId (Strictly owner or verified staff/admin)
+  app.get('/api/support/attachments/:attachmentId', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const attachmentId = String(req.params.attachmentId || '').trim();
+      if (!/^att_[a-f0-9]{20}$/.test(attachmentId)) {
+        res.status(400).json({ error: 'Invalid attachment ID.' });
+        return;
+      }
+
+      const tickets = readSupportTickets();
+      let matchedTicket: ServerSupportTicket | null = null;
+      let matchedAttachment: ServerSupportAttachment | null = null;
+      for (const t of tickets) {
+        const found = (t.attachments || []).find((a) => a.attachmentId === attachmentId);
+        if (found) {
+          matchedTicket = t;
+          matchedAttachment = found;
+          break;
+        }
+      }
+
+      if (!matchedTicket || !matchedAttachment || !matchedAttachment.storageFile) {
+        res.status(404).json({ error: 'Attachment not found.' });
+        return;
+      }
+
+      const isStaff = access.isEmployee || access.isAdmin;
+      if (!isStaff && !isTicketOwnedByCaller(matchedTicket, caller)) {
+        res.status(403).json({ error: 'Forbidden' });
+        return;
+      }
+
+      const filePath = path.resolve(SUPPORT_ATTACHMENTS_DIR, matchedAttachment.storageFile);
+      if (!filePath.startsWith(`${SUPPORT_ATTACHMENTS_DIR}${path.sep}`) || !fs.existsSync(filePath)) {
+        res.status(404).json({ error: 'Attachment file unavailable.' });
+        return;
+      }
+
+      res.setHeader('Content-Type', matchedAttachment.mimeType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader(
+        'Content-Disposition',
+        `inline; filename="${matchedAttachment.fileName.replace(/"/g, '')}"`
+      );
+      res.sendFile(filePath);
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // POST /api/support/tickets/:ticketId/call-confirmation (Staff logs call & confirms customer order)
+  app.post('/api/support/tickets/:ticketId/call-confirmation', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isEmployee && !access.isAdmin) {
+        res.status(403).json({ error: 'Employee or Admin access required.' });
+        return;
+      }
+      const ticketId = String(req.params.ticketId || '').trim();
+      if (!/^[a-zA-Z0-9_-]{3,64}$/.test(ticketId)) {
+        res.status(400).json({ error: 'Invalid ticket ID.' });
+        return;
+      }
+
+      const body = (req.body || {}) as { status?: string; callNotes?: string };
+      const nextCallStatus = String(body.status || '').trim() as ServerCallStatus;
+      if (
+        !['pending_call', 'called_no_answer', 'confirmed', 'cancelled_by_customer'].includes(
+          nextCallStatus
+        )
+      ) {
+        res.status(400).json({ error: 'Invalid call confirmation status.' });
+        return;
+      }
+
+      const tickets = readSupportTickets();
+      const idx = tickets.findIndex((t) => t.ticketId === ticketId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Support ticket not found.' });
+        return;
+      }
+
+      const ticket = tickets[idx];
+      const nowIso = new Date().toISOString();
+      const actorName = access.employeeRecord?.fullName || caller.name || caller.email;
+      const actorRole: 'employee' | 'admin' = access.isAdmin ? 'admin' : 'employee';
+      const callNotes = String(body.callNotes || '').trim().slice(0, 600);
+
+      const prevCall = ticket.callConfirmation || {
+        status: 'pending_call',
+        attemptCount: 0,
+        lastCallAt: null,
+        confirmedAt: null,
+        confirmedByName: '',
+        callNotes: '',
+      };
+
+      const updatedCall: ServerCallConfirmation = {
+        status: nextCallStatus,
+        attemptCount: prevCall.attemptCount + 1,
+        lastCallAt: nowIso,
+        confirmedAt: nextCallStatus === 'confirmed' ? nowIso : prevCall.confirmedAt,
+        confirmedByName: nextCallStatus === 'confirmed' ? actorName : prevCall.confirmedByName,
+        callNotes: callNotes || prevCall.callNotes,
+      };
+
+      ticket.callConfirmation = updatedCall;
+      if (!ticket.firstRespondedAt) ticket.firstRespondedAt = nowIso;
+      if (!ticket.assignedToEmail) {
+        ticket.assignedToEmail = caller.email;
+        ticket.assignedToName = actorName;
+      }
+      if (nextCallStatus === 'confirmed' && ticket.status === 'open') {
+        ticket.status = 'in_progress';
+      } else if (nextCallStatus === 'called_no_answer') {
+        ticket.status = 'waiting_customer';
+      } else if (nextCallStatus === 'cancelled_by_customer') {
+        ticket.status = 'closed';
+        ticket.closedAt = nowIso;
+      }
+
+      const customerSummaryMsg =
+        nextCallStatus === 'confirmed'
+          ? `Call confirmed by ${actorName}. ${callNotes || 'Items, quantities, and delivery details verified with you on phone. Placing your order now.'}`
+          : nextCallStatus === 'called_no_answer'
+            ? `We tried reaching you on ${ticket.customerPhone || 'your phone'} to confirm your list (Attempt #${updatedCall.attemptCount}). ${callNotes || 'Please reply here with a good time to call back.'}`
+            : `Order request cancelled per phone call with customer. ${callNotes}`;
+
+      ticket.messages.push({
+        messageId: `msg_${crypto.randomBytes(6).toString('hex')}`,
+        senderId: caller.uid,
+        senderName: actorName,
+        senderEmail: caller.email,
+        senderRole: actorRole,
+        body: customerSummaryMsg,
+        isInternal: false,
+        createdAt: nowIso,
+      });
+
+      ticket.auditLog.push({
+        at: nowIso,
+        actorName,
+        actorRole,
+        action: `Call confirmation: ${nextCallStatus.replace(/_/g, ' ')}`,
+        note: callNotes || `Attempt #${updatedCall.attemptCount}`,
+      });
+      ticket.updatedAt = nowIso;
+
+      tickets[idx] = ticket;
+      writeSupportTickets(tickets);
+      res.json({ ticket: stripAttachmentInternals(ticket) });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // POST /api/support/tickets/:ticketId/place-order (Support places confirmed Medicine/Kirana order)
+  app.post('/api/support/tickets/:ticketId/place-order', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isEmployee && !access.isAdmin) {
+        res.status(403).json({ error: 'Employee or Admin access required to place support orders.' });
+        return;
+      }
+
+      const ticketId = String(req.params.ticketId || '').trim();
+      if (!/^[a-zA-Z0-9_-]{3,64}$/.test(ticketId)) {
+        res.status(400).json({ error: 'Invalid ticket ID.' });
+        return;
+      }
+
+      const tickets = readSupportTickets();
+      const idx = tickets.findIndex((t) => t.ticketId === ticketId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Support ticket not found.' });
+        return;
+      }
+
+      const ticket = tickets[idx];
+      if (ticket.callConfirmation?.status !== 'confirmed') {
+        res.status(400).json({
+          error: 'Please call and mark the customer order confirmed before placing the order.',
+        });
+        return;
+      }
+      if (ticket.assistedOrder && ticket.assistedOrder.status !== 'cancelled') {
+        res.status(400).json({
+          error: `Order ${ticket.assistedOrder.orderNumber} is already placed for this ticket.`,
+        });
+        return;
+      }
+
+      const body = (req.body || {}) as Record<string, unknown>;
+      const rawItems = Array.isArray(body.items) ? body.items : [];
+      if (rawItems.length === 0 || rawItems.length > 30) {
+        res.status(400).json({ error: 'Add between 1 and 30 confirmed items before placing the order.' });
+        return;
+      }
+
+      const cleanItems: ServerAssistedOrderItem[] = [];
+      let subtotal = 0;
+      for (const raw of rawItems) {
+        if (!raw || typeof raw !== 'object') continue;
+        const it = raw as Record<string, unknown>;
+        const title = String(it.title || '').trim().slice(0, 120);
+        const brandOrPack = String(it.brandOrPack || 'Standard').trim().slice(0, 60);
+        const quantity = Math.round(Number(it.quantity));
+        const unitPrice = Math.round(Number(it.unitPrice) * 100) / 100;
+        const productId = typeof it.productId === 'string' ? it.productId.trim().slice(0, 128) : undefined;
+        if (title.length < 2 || !Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+          res.status(400).json({ error: 'Each item needs a valid name and quantity (1–100).' });
+          return;
+        }
+        if (!Number.isFinite(unitPrice) || unitPrice <= 0 || unitPrice > 250000) {
+          res.status(400).json({ error: `Enter a valid unit price for "${title}".` });
+          return;
+        }
+        const lineTotal = Math.round(quantity * unitPrice * 100) / 100;
+        subtotal = Math.round((subtotal + lineTotal) * 100) / 100;
+        cleanItems.push({
+          itemId: `itm_${crypto.randomBytes(5).toString('hex')}`,
+          ...(productId ? { productId } : {}),
+          title,
+          brandOrPack,
+          quantity,
+          unitPrice,
+          lineTotal,
+        });
+      }
+
+      const deliveryFee = Math.max(0, Math.min(5000, Math.round(Number(body.deliveryFee || 0) * 100) / 100));
+      const totalAmount = Math.round((subtotal + deliveryFee) * 100) / 100;
+      const shippingAddress = String(
+        body.shippingAddress || ticket.deliveryDetails?.addressLine || ''
+      )
+        .trim()
+        .slice(0, 200);
+      const shippingCity = String(body.shippingCity || ticket.deliveryDetails?.city || '')
+        .trim()
+        .slice(0, 80);
+      const shippingPostalCode = String(
+        body.shippingPostalCode || ticket.deliveryDetails?.postalCode || ''
+      )
+        .trim()
+        .slice(0, 16);
+      const customerPhone = String(body.customerPhone || ticket.customerPhone || '')
+        .trim()
+        .slice(0, 24);
+      const paymentRaw = String(body.paymentMethod || ticket.deliveryDetails?.preferredPayment || 'COD')
+        .trim()
+        .toUpperCase();
+      const paymentMethod: 'UPI' | 'CARD' | 'COD' =
+        paymentRaw === 'UPI' || paymentRaw === 'CARD' ? paymentRaw : 'COD';
+      const fulfillmentNotes = String(body.fulfillmentNotes || '').trim().slice(0, 400);
+
+      if (shippingAddress.length < 4 || shippingCity.length < 2) {
+        res.status(400).json({ error: 'Confirmed delivery address and city are required.' });
+        return;
+      }
+
+      const desk: 'medicines' | 'kirana' =
+        ticket.orderDesk === 'medicines' || ticket.category === 'Medicine Prescription Order'
+          ? 'medicines'
+          : 'kirana';
+
+      const nowIso = new Date().toISOString();
+      const actorName = access.employeeRecord?.fullName || caller.name || caller.email;
+      const actorRole: 'employee' | 'admin' = access.isAdmin ? 'admin' : 'employee';
+      const orderId = `aord_${crypto.randomBytes(8).toString('hex')}`;
+      const prefix = desk === 'medicines' ? 'ORD-MED' : 'ORD-KIR';
+      const orderNumber = `${prefix}-${Date.now().toString(36).toUpperCase().slice(-5)}${crypto
+        .randomBytes(1)
+        .toString('hex')
+        .toUpperCase()}`;
+
+      const newOrder: ServerAssistedOrder = {
+        orderId,
+        orderNumber,
+        ticketId: ticket.ticketId,
+        ticketNumber: ticket.ticketNumber,
+        desk,
+        customerId: ticket.customerId,
+        customerName: ticket.customerName,
+        customerEmail: ticket.customerEmail,
+        customerPhone,
+        shippingAddress,
+        shippingCity,
+        shippingPostalCode,
+        paymentMethod,
+        items: cleanItems,
+        subtotal,
+        deliveryFee,
+        totalAmount,
+        status: 'confirmed',
+        trackingCode: '',
+        fulfillmentNotes,
+        placedByEmail: caller.email,
+        placedByName: actorName,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const assistedOrders = readAssistedOrders();
+      assistedOrders.unshift(newOrder);
+      writeAssistedOrders(assistedOrders);
+
+      ticket.assistedOrder = newOrder;
+      ticket.referenceType = 'order';
+      ticket.referenceId = newOrder.orderId;
+      ticket.referenceLabel = `${newOrder.orderNumber} (${cleanItems.length} items · ₹${totalAmount})`;
+      ticket.status = 'in_progress';
+      ticket.updatedAt = nowIso;
+
+      const itemsListText = cleanItems
+        .map((it) => `• ${it.title} (${it.brandOrPack}) x${it.quantity} — ₹${it.lineTotal}`)
+        .join('\n');
+
+      ticket.messages.push({
+        messageId: `msg_${crypto.randomBytes(6).toString('hex')}`,
+        senderId: caller.uid,
+        senderName: actorName,
+        senderEmail: caller.email,
+        senderRole: actorRole,
+        body: `Order ${newOrder.orderNumber} has been placed on your behalf after phone confirmation!\n\n${itemsListText}\n\nTotal: ₹${totalAmount} (${paymentMethod})\nDeliver to: ${shippingAddress}, ${shippingCity} ${shippingPostalCode}\nYou can track live packing & delivery progress in your Orders tab.`,
+        isInternal: false,
+        createdAt: nowIso,
+      });
+
+      ticket.auditLog.push({
+        at: nowIso,
+        actorName,
+        actorRole,
+        action: `Support placed order ${newOrder.orderNumber}`,
+        note: `${cleanItems.length} item(s) · ₹${totalAmount} · ${paymentMethod} · Sent to fulfillment`,
+      });
+
+      tickets[idx] = ticket;
+      writeSupportTickets(tickets);
+
+      res.status(201).json({
+        ticket: stripAttachmentInternals(ticket),
+        order: newOrder,
+      });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // GET /api/support/assisted-orders?scope=mine|all
+  app.get('/api/support/assisted-orders', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const scope = String(req.query.scope || 'mine').trim().toLowerCase();
+      const allOrders = readAssistedOrders().sort(
+        (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
+      );
+
+      if (scope === 'all') {
+        if (!access.isEmployee && !access.isAdmin) {
+          res.status(403).json({ error: 'Staff access required.' });
+          return;
+        }
+        res.json({ orders: allOrders });
+        return;
+      }
+
+      const mine = allOrders.filter(
+        (o) =>
+          o.customerId === caller.uid ||
+          (caller.email &&
+            caller.emailVerified &&
+            o.customerEmail &&
+            o.customerEmail.toLowerCase() === caller.email.toLowerCase())
+      );
+      res.json({ orders: mine });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // PATCH /api/support/assisted-orders/:orderId (Advance fulfillment: confirmed -> packed -> out_for_delivery -> delivered)
+  app.patch('/api/support/assisted-orders/:orderId', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isEmployee && !access.isAdmin) {
+        res.status(403).json({ error: 'Employee or Admin access required.' });
+        return;
+      }
+
+      const orderId = String(req.params.orderId || '').trim();
+      if (!/^aord_[a-f0-9]{16}$/.test(orderId)) {
+        res.status(400).json({ error: 'Invalid assisted order ID.' });
+        return;
+      }
+
+      const assistedOrders = readAssistedOrders();
+      const oIdx = assistedOrders.findIndex((o) => o.orderId === orderId);
+      if (oIdx === -1) {
+        res.status(404).json({ error: 'Assisted order not found.' });
+        return;
+      }
+
+      const order = assistedOrders[oIdx];
+      const body = (req.body || {}) as {
+        status?: string;
+        trackingCode?: string;
+        fulfillmentNotes?: string;
+      };
+      const nowIso = new Date().toISOString();
+      const actorName = access.employeeRecord?.fullName || caller.name || caller.email;
+      const actorRole: 'employee' | 'admin' = access.isAdmin ? 'admin' : 'employee';
+
+      if (typeof body.status === 'string') {
+        const nextStatus = body.status.trim().toLowerCase() as ServerAssistedOrderStatus;
+        if (!ASSISTED_ORDER_STATUSES.includes(nextStatus)) {
+          res.status(400).json({ error: 'Invalid fulfillment status.' });
+          return;
+        }
+        order.status = nextStatus;
+      }
+      if (typeof body.trackingCode === 'string') {
+        order.trackingCode = body.trackingCode.trim().slice(0, 48);
+      }
+      if (typeof body.fulfillmentNotes === 'string') {
+        order.fulfillmentNotes = body.fulfillmentNotes.trim().slice(0, 400);
+      }
+      order.updatedAt = nowIso;
+      assistedOrders[oIdx] = order;
+      writeAssistedOrders(assistedOrders);
+
+      // If an assisted Medicine/Kirana order is marked packed, auto-route to the Delivery Boy queue
+      if (order.status === 'packed') {
+        upsertDeliveryDispatchRecord({
+          sourceType: 'assisted',
+          orderId: order.orderId,
+          orderNumber: order.orderNumber,
+          sellerId: `desk_${order.desk}`,
+          storeName:
+            order.desk === 'medicines' ? 'D-Zone Pharmacy Desk' : 'D-Zone Kirana & Groceries Desk',
+          pickupCity: order.shippingCity || 'Local Hub',
+          buyerId: order.customerId,
+          buyerName: order.customerName,
+          buyerPhone: order.customerPhone,
+          shippingAddress: order.shippingAddress,
+          shippingCity: order.shippingCity,
+          shippingPostalCode: order.shippingPostalCode,
+          productId: order.items[0]?.productId || order.orderId,
+          productTitle:
+            order.items.length === 1
+              ? order.items[0].title
+              : `${order.items[0]?.title || 'Assisted Order'} + ${order.items.length - 1} more`,
+          productImage: '',
+          itemSummary: order.items.map((it) => `${it.title} × ${it.quantity}`).join(', '),
+          paymentMethod: order.paymentMethod,
+          totalAmount: order.totalAmount,
+          trackingCode: order.trackingCode,
+        });
+      }
+
+      // Sync back to linked ticket
+      const tickets = readSupportTickets();
+      const tIdx = tickets.findIndex((t) => t.ticketId === order.ticketId);
+      let updatedTicket: ServerSupportTicket | null = null;
+      if (tIdx !== -1) {
+        const ticket = tickets[tIdx];
+        ticket.assistedOrder = order;
+        ticket.updatedAt = nowIso;
+        if (order.status === 'delivered') {
+          ticket.status = 'resolved';
+          ticket.resolvedAt = nowIso;
+          ticket.resolutionSummary =
+            ticket.resolutionSummary || `Assisted order ${order.orderNumber} delivered to customer.`;
+        }
+        ticket.messages.push({
+          messageId: `msg_${crypto.randomBytes(6).toString('hex')}`,
+          senderId: caller.uid,
+          senderName: actorName,
+          senderEmail: caller.email,
+          senderRole: actorRole,
+          body: `Order ${order.orderNumber} update: ${order.status.replace(/_/g, ' ').toUpperCase()}${order.trackingCode ? ` · Tracking/Delivery Ref: ${order.trackingCode}` : ''}${order.fulfillmentNotes ? ` · ${order.fulfillmentNotes}` : ''}`,
+          isInternal: false,
+          createdAt: nowIso,
+        });
+        ticket.auditLog.push({
+          at: nowIso,
+          actorName,
+          actorRole,
+          action: `Order ${order.orderNumber} -> ${order.status.replace(/_/g, ' ')}`,
+          note: order.trackingCode || order.fulfillmentNotes || '',
+        });
+        tickets[tIdx] = ticket;
+        writeSupportTickets(tickets);
+        updatedTicket = stripAttachmentInternals(ticket);
+      }
+
+      res.json({ order, ticket: updatedTicket });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // ==================== DELIVERY BOY, CANCELLATIONS, REVIEWS & RETURNS ENGINE ====================
+
+  const DELIVERY_DISPATCHES_PATH = path.resolve(DATA_DIR, 'delivery_dispatches.json');
+  const ORDER_CANCELLATIONS_PATH = path.resolve(DATA_DIR, 'order_cancellations.json');
+  const CUSTOMER_REVIEWS_PATH = path.resolve(DATA_DIR, 'customer_reviews.json');
+  const RETURN_REQUESTS_PATH = path.resolve(DATA_DIR, 'return_requests.json');
+
+  if (
+    !DELIVERY_DISPATCHES_PATH.startsWith(`${DATA_DIR}${path.sep}`) ||
+    !ORDER_CANCELLATIONS_PATH.startsWith(`${DATA_DIR}${path.sep}`) ||
+    !CUSTOMER_REVIEWS_PATH.startsWith(`${DATA_DIR}${path.sep}`) ||
+    !RETURN_REQUESTS_PATH.startsWith(`${DATA_DIR}${path.sep}`)
+  ) {
+    throw new Error('Invalid commerce ops storage paths.');
+  }
+
+  type ServerDeliveryStage = 'ready_for_pickup' | 'picked' | 'taken' | 'delivered';
+  type ServerDeliverySource = 'marketplace' | 'assisted' | 'replacement' | 'return_pickup';
+
+  interface ServerDeliveryDispatch {
+    dispatchId: string;
+    sourceType: ServerDeliverySource;
+    orderId: string;
+    orderNumber: string;
+    returnRequestId?: string;
+    sellerId: string;
+    storeName: string;
+    pickupCity: string;
+    buyerId: string;
+    buyerName: string;
+    buyerPhone: string;
+    shippingAddress: string;
+    shippingCity: string;
+    shippingPostalCode: string;
+    productId: string;
+    productTitle: string;
+    productImage: string;
+    itemSummary: string;
+    paymentMethod: 'UPI' | 'CARD' | 'COD';
+    totalAmount: number;
+    stage: ServerDeliveryStage;
+    trackingCode: string;
+    deliveryBoyEmail: string;
+    deliveryBoyName: string;
+    packedAt: string;
+    pickedAt: string | null;
+    takenAt: string | null;
+    deliveredAt: string | null;
+    deliveryNote: string;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  interface ServerOrderCancellation {
+    cancellationId: string;
+    orderId: string;
+    orderNumber: string;
+    productId: string;
+    productTitle: string;
+    sellerId: string;
+    storeName: string;
+    buyerId: string;
+    buyerName: string;
+    cancelledBy: 'buyer' | 'seller';
+    reasonCategory: string;
+    reasonDetail: string;
+    cancelledAt: string;
+  }
+
+  interface ServerReviewComment {
+    commentId: string;
+    authorRole: 'auto_system' | 'seller' | 'buyer' | 'support';
+    authorName: string;
+    body: string;
+    isAutoReply: boolean;
+    cancellationReasonUsed?: string;
+    createdAt: string;
+  }
+
+  interface ServerCustomerReview {
+    reviewId: string;
+    orderId: string;
+    orderNumber: string;
+    productId: string;
+    productTitle: string;
+    sellerId: string;
+    storeName: string;
+    buyerId: string;
+    buyerName: string;
+    rating: number;
+    title: string;
+    comment: string;
+    orderOutcome: 'delivered' | 'cancelled';
+    cancellationReason?: string;
+    cancelledBy?: 'buyer' | 'seller';
+    comments: ServerReviewComment[];
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  type ServerReturnStatus =
+    | 'requested'
+    | 'approved'
+    | 'pickup_scheduled'
+    | 'picked_up'
+    | 'replacement_packed'
+    | 'replacement_out_for_delivery'
+    | 'completed'
+    | 'rejected';
+
+  interface ServerReturnRequest {
+    requestId: string;
+    requestNumber: string;
+    type: 'refund' | 'replacement';
+    orderSource: 'marketplace' | 'assisted';
+    orderId: string;
+    orderNumber: string;
+    productId: string;
+    productTitle: string;
+    productImage: string;
+    size: string;
+    replacementSize: string;
+    quantity: number;
+    refundAmount: number;
+    refundMethod: string;
+    sellerId: string;
+    storeName: string;
+    buyerId: string;
+    buyerName: string;
+    buyerPhone: string;
+    shippingAddress: string;
+    shippingCity: string;
+    shippingPostalCode: string;
+    reasonCategory: string;
+    reasonDetail: string;
+    status: ServerReturnStatus;
+    resolutionNote: string;
+    dispatchId: string;
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  const VALID_DELIVERY_STAGES: readonly ServerDeliveryStage[] = [
+    'ready_for_pickup',
+    'picked',
+    'taken',
+    'delivered',
+  ];
+  const VALID_DELIVERY_SOURCES: readonly ServerDeliverySource[] = [
+    'marketplace',
+    'assisted',
+    'replacement',
+    'return_pickup',
+  ];
+  const VALID_RETURN_STATUSES: readonly ServerReturnStatus[] = [
+    'requested',
+    'approved',
+    'pickup_scheduled',
+    'picked_up',
+    'replacement_packed',
+    'replacement_out_for_delivery',
+    'completed',
+    'rejected',
+  ];
+
+  function readJsonArray<T>(filePath: string): T[] {
+    try {
+      if (!fs.existsSync(filePath)) return [];
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeJsonArray<T>(filePath: string, data: T[]): void {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+  }
+
+  function upsertDeliveryDispatchRecord(input: {
+    sourceType: ServerDeliverySource;
+    orderId: string;
+    orderNumber: string;
+    returnRequestId?: string;
+    sellerId: string;
+    storeName: string;
+    pickupCity: string;
+    buyerId: string;
+    buyerName: string;
+    buyerPhone: string;
+    shippingAddress: string;
+    shippingCity: string;
+    shippingPostalCode: string;
+    productId: string;
+    productTitle: string;
+    productImage: string;
+    itemSummary: string;
+    paymentMethod: 'UPI' | 'CARD' | 'COD';
+    totalAmount: number;
+    trackingCode?: string;
+  }): ServerDeliveryDispatch {
+    const dispatches = readJsonArray<ServerDeliveryDispatch>(DELIVERY_DISPATCHES_PATH);
+    const nowIso = new Date().toISOString();
+    const existingIdx = dispatches.findIndex(
+      (d) =>
+        d.orderId === input.orderId &&
+        d.sourceType === input.sourceType &&
+        (input.returnRequestId ? d.returnRequestId === input.returnRequestId : true)
+    );
+    if (existingIdx !== -1) {
+      const existing = dispatches[existingIdx];
+      existing.trackingCode =
+        (input.trackingCode || existing.trackingCode || '').trim().slice(0, 48);
+      existing.updatedAt = nowIso;
+      dispatches[existingIdx] = existing;
+      writeJsonArray(DELIVERY_DISPATCHES_PATH, dispatches);
+      return existing;
+    }
+
+    const trackingDefault = `DLV-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const created: ServerDeliveryDispatch = {
+      dispatchId: `dlv_${crypto.randomBytes(8).toString('hex')}`,
+      sourceType: input.sourceType,
+      orderId: input.orderId.trim().slice(0, 128),
+      orderNumber: input.orderNumber.trim().slice(0, 48),
+      ...(input.returnRequestId
+        ? { returnRequestId: input.returnRequestId.trim().slice(0, 64) }
+        : {}),
+      sellerId: input.sellerId.trim().slice(0, 128),
+      storeName: input.storeName.trim().slice(0, 100) || 'D-Zone Seller',
+      pickupCity: input.pickupCity.trim().slice(0, 80) || 'Seller Hub',
+      buyerId: input.buyerId.trim().slice(0, 128),
+      buyerName: input.buyerName.trim().slice(0, 80) || 'Customer',
+      buyerPhone: input.buyerPhone.trim().slice(0, 24),
+      shippingAddress: input.shippingAddress.trim().slice(0, 240),
+      shippingCity: input.shippingCity.trim().slice(0, 80),
+      shippingPostalCode: input.shippingPostalCode.trim().slice(0, 16),
+      productId: input.productId.trim().slice(0, 128),
+      productTitle: input.productTitle.trim().slice(0, 160),
+      productImage: input.productImage.trim().slice(0, 500),
+      itemSummary: input.itemSummary.trim().slice(0, 240),
+      paymentMethod:
+        input.paymentMethod === 'CARD' || input.paymentMethod === 'COD'
+          ? input.paymentMethod
+          : 'UPI',
+      totalAmount: Math.max(0, Math.round(Number(input.totalAmount) || 0)),
+      stage: 'ready_for_pickup',
+      trackingCode: (input.trackingCode || trackingDefault).trim().slice(0, 48),
+      deliveryBoyEmail: '',
+      deliveryBoyName: '',
+      packedAt: nowIso,
+      pickedAt: null,
+      takenAt: null,
+      deliveredAt: null,
+      deliveryNote: '',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    dispatches.unshift(created);
+    writeJsonArray(DELIVERY_DISPATCHES_PATH, dispatches);
+    return created;
+  }
+
+  function computeSellerScoresMap() {
+    const reviews = readJsonArray<ServerCustomerReview>(CUSTOMER_REVIEWS_PATH);
+    const cancellations = readJsonArray<ServerOrderCancellation>(ORDER_CANCELLATIONS_PATH);
+
+    const sellerIds = new Set<string>();
+    const storeNames: Record<string, string> = {};
+    for (const r of reviews) {
+      sellerIds.add(r.sellerId);
+      if (r.storeName) storeNames[r.sellerId] = r.storeName;
+    }
+    for (const c of cancellations) {
+      sellerIds.add(c.sellerId);
+      if (c.storeName && !storeNames[c.sellerId]) storeNames[c.sellerId] = c.storeName;
+    }
+
+    const result: Record<
+      string,
+      {
+        sellerId: string;
+        storeName: string;
+        averageRating: number;
+        totalReviews: number;
+        positiveReviews: number;
+        positiveRate: number;
+        sellerScore: number;
+        tier: 'Top Rated' | 'Trusted Seller' | 'Growing Seller' | 'Needs Attention' | 'New Seller';
+        ratingBreakdown: Record<1 | 2 | 3 | 4 | 5, number>;
+        sellerCancelledCount: number;
+      }
+    > = {};
+
+    for (const sid of sellerIds) {
+      const sellerReviews = reviews.filter((r) => r.sellerId === sid);
+      const sellerCancelledCount = cancellations.filter(
+        (c) => c.sellerId === sid && c.cancelledBy === 'seller'
+      ).length;
+      const breakdown: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      let sum = 0;
+      let positiveReviews = 0;
+      for (const r of sellerReviews) {
+        const star = Math.min(5, Math.max(1, Math.round(r.rating))) as 1 | 2 | 3 | 4 | 5;
+        breakdown[star] += 1;
+        sum += star;
+        if (star >= 4) positiveReviews += 1;
+      }
+      const totalReviews = sellerReviews.length;
+      const averageRating = totalReviews > 0 ? Number((sum / totalReviews).toFixed(2)) : 0;
+      const positiveRate =
+        totalReviews > 0 ? Math.round((positiveReviews / totalReviews) * 100) : 0;
+      // Transparent score out of 100 directly driven by customer reviews (minus minor penalty for repeated seller cancellations)
+      const baseScore = totalReviews > 0 ? Math.round((averageRating / 5) * 100) : 0;
+      const cancelPenalty = totalReviews > 0 ? Math.min(15, sellerCancelledCount * 3) : 0;
+      const sellerScore = totalReviews > 0 ? Math.max(0, Math.min(100, baseScore - cancelPenalty)) : 0;
+      const tier =
+        totalReviews === 0
+          ? 'New Seller'
+          : sellerScore >= 90
+            ? 'Top Rated'
+            : sellerScore >= 75
+              ? 'Trusted Seller'
+              : sellerScore >= 60
+                ? 'Growing Seller'
+                : 'Needs Attention';
+
+      result[sid] = {
+        sellerId: sid,
+        storeName: storeNames[sid] || 'D-Zone Seller',
+        averageRating,
+        totalReviews,
+        positiveReviews,
+        positiveRate,
+        sellerScore,
+        tier,
+        ratingBreakdown: breakdown,
+        sellerCancelledCount,
+      };
+    }
+
+    return result;
+  }
+
+  // 1. POST /api/delivery/dispatch (Seller packs order or Staff queues packed order for Delivery Boy)
+  app.post('/api/delivery/dispatch', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const body = (req.body || {}) as Partial<ServerDeliveryDispatch>;
+
+      const orderId = String(body.orderId || '').trim();
+      const sellerId = String(body.sellerId || '').trim();
+      const buyerId = String(body.buyerId || '').trim();
+      if (!orderId || !sellerId || !buyerId) {
+        res.status(400).json({ error: 'orderId, sellerId, and buyerId are required.' });
+        return;
+      }
+
+      const isStaff = access.isEmployee || access.isAdmin;
+      if (!isStaff && caller.uid !== sellerId) {
+        res.status(403).json({ error: 'Only the order seller or D-Zone staff can dispatch to Delivery Boy.' });
+        return;
+      }
+
+      const rawSource = String(body.sourceType || 'marketplace').trim() as ServerDeliverySource;
+      const sourceType: ServerDeliverySource = VALID_DELIVERY_SOURCES.includes(rawSource)
+        ? rawSource
+        : 'marketplace';
+
+      const dispatch = upsertDeliveryDispatchRecord({
+        sourceType,
+        orderId,
+        orderNumber: String(body.orderNumber || orderId),
+        returnRequestId: body.returnRequestId ? String(body.returnRequestId) : undefined,
+        sellerId,
+        storeName: String(body.storeName || 'D-Zone Seller'),
+        pickupCity: String(body.pickupCity || body.shippingCity || 'Seller Hub'),
+        buyerId,
+        buyerName: String(body.buyerName || 'Customer'),
+        buyerPhone: String(body.buyerPhone || ''),
+        shippingAddress: String(body.shippingAddress || ''),
+        shippingCity: String(body.shippingCity || ''),
+        shippingPostalCode: String(body.shippingPostalCode || ''),
+        productId: String(body.productId || ''),
+        productTitle: String(body.productTitle || 'Order Package'),
+        productImage: String(body.productImage || ''),
+        itemSummary: String(body.itemSummary || body.productTitle || 'Packed item'),
+        paymentMethod:
+          body.paymentMethod === 'CARD' || body.paymentMethod === 'COD'
+            ? body.paymentMethod
+            : 'UPI',
+        totalAmount: Number(body.totalAmount) || 0,
+        trackingCode: typeof body.trackingCode === 'string' ? body.trackingCode : '',
+      });
+
+      res.status(201).json({ dispatch });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 2. GET /api/delivery/dispatches?scope=all|seller|buyer
+  app.get('/api/delivery/dispatches', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const scope = String(req.query.scope || 'buyer').trim().toLowerCase();
+      const dispatches = readJsonArray<ServerDeliveryDispatch>(DELIVERY_DISPATCHES_PATH).sort(
+        (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
+      );
+
+      if (scope === 'all') {
+        if (!access.isEmployee && !access.isAdmin) {
+          res.status(403).json({ error: 'Delivery Boy / Employee access required.' });
+          return;
+        }
+        res.json({ dispatches });
+        return;
+      }
+
+      if (scope === 'seller') {
+        res.json({
+          dispatches: dispatches.filter((d) => d.sellerId === caller.uid),
+        });
+        return;
+      }
+
+      res.json({
+        dispatches: dispatches.filter((d) => d.buyerId === caller.uid),
+      });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 3. PATCH /api/delivery/dispatches/:dispatchId (Employee / Delivery Boy advances: picked -> taken -> delivered)
+  app.patch('/api/delivery/dispatches/:dispatchId', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isEmployee && !access.isAdmin) {
+        res.status(403).json({ error: 'Only authorized Delivery Boy / Employee staff can update delivery stages.' });
+        return;
+      }
+
+      const dispatchId = String(req.params.dispatchId || '').trim();
+      if (!/^dlv_[a-f0-9]{16}$/.test(dispatchId)) {
+        res.status(400).json({ error: 'Invalid dispatch ID.' });
+        return;
+      }
+
+      const body = (req.body || {}) as {
+        stage?: string;
+        deliveryNote?: string;
+        trackingCode?: string;
+      };
+      const nextStage = String(body.stage || '').trim().toLowerCase() as ServerDeliveryStage;
+      if (!VALID_DELIVERY_STAGES.includes(nextStage)) {
+        res.status(400).json({ error: 'Invalid delivery stage.' });
+        return;
+      }
+
+      const dispatches = readJsonArray<ServerDeliveryDispatch>(DELIVERY_DISPATCHES_PATH);
+      const idx = dispatches.findIndex((d) => d.dispatchId === dispatchId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Delivery shipment not found.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const riderName = access.employeeRecord?.fullName || caller.name || caller.email;
+      const rec = dispatches[idx];
+
+      rec.stage = nextStage;
+      rec.deliveryBoyEmail = caller.email;
+      rec.deliveryBoyName = riderName;
+      if (typeof body.deliveryNote === 'string') {
+        rec.deliveryNote = body.deliveryNote.trim().slice(0, 240);
+      }
+      if (typeof body.trackingCode === 'string' && body.trackingCode.trim()) {
+        rec.trackingCode = body.trackingCode.trim().slice(0, 48);
+      }
+      if (nextStage === 'picked' && !rec.pickedAt) rec.pickedAt = nowIso;
+      if (nextStage === 'taken') {
+        if (!rec.pickedAt) rec.pickedAt = nowIso;
+        if (!rec.takenAt) rec.takenAt = nowIso;
+      }
+      if (nextStage === 'delivered') {
+        if (!rec.pickedAt) rec.pickedAt = nowIso;
+        if (!rec.takenAt) rec.takenAt = nowIso;
+        rec.deliveredAt = nowIso;
+      }
+      rec.updatedAt = nowIso;
+      dispatches[idx] = rec;
+      writeJsonArray(DELIVERY_DISPATCHES_PATH, dispatches);
+
+      // Auto-sync Assisted Medicine/Kirana orders & linked Support Tickets
+      if (rec.sourceType === 'assisted') {
+        const assistedOrders = readAssistedOrders();
+        const aIdx = assistedOrders.findIndex((o) => o.orderId === rec.orderId);
+        if (aIdx !== -1) {
+          const aOrder = assistedOrders[aIdx];
+          if (nextStage === 'taken') aOrder.status = 'out_for_delivery';
+          if (nextStage === 'delivered') aOrder.status = 'delivered';
+          aOrder.trackingCode = rec.trackingCode || aOrder.trackingCode;
+          aOrder.fulfillmentNotes =
+            rec.deliveryNote ||
+            (nextStage === 'delivered'
+              ? `Delivered by ${riderName}`
+              : nextStage === 'taken'
+                ? `Taken for delivery by ${riderName}`
+                : `Picked up by ${riderName}`);
+          aOrder.updatedAt = nowIso;
+          assistedOrders[aIdx] = aOrder;
+          writeAssistedOrders(assistedOrders);
+
+          const tickets = readSupportTickets();
+          const tIdx = tickets.findIndex((t) => t.ticketId === aOrder.ticketId);
+          if (tIdx !== -1) {
+            const ticket = tickets[tIdx];
+            ticket.assistedOrder = aOrder;
+            ticket.updatedAt = nowIso;
+            if (nextStage === 'delivered') {
+              ticket.status = 'resolved';
+              ticket.resolvedAt = nowIso;
+              ticket.resolutionSummary =
+                ticket.resolutionSummary ||
+                `Order ${aOrder.orderNumber} delivered by ${riderName}.`;
+            }
+            ticket.messages.push({
+              messageId: `msg_${crypto.randomBytes(6).toString('hex')}`,
+              senderId: caller.uid,
+              senderName: riderName,
+              senderEmail: caller.email,
+              senderRole: access.isAdmin ? 'admin' : 'employee',
+              body: `Delivery update for ${aOrder.orderNumber}: ${
+                nextStage === 'picked'
+                  ? 'Picked up by delivery partner'
+                  : nextStage === 'taken'
+                    ? 'Taken out for delivery'
+                    : 'Delivered to customer'
+              }${rec.deliveryNote ? ` · ${rec.deliveryNote}` : ''}`,
+              isInternal: false,
+              createdAt: nowIso,
+            });
+            tickets[tIdx] = ticket;
+            writeSupportTickets(tickets);
+          }
+        }
+      }
+
+      // Auto-sync Refund Pickup / Replacement Delivery requests
+      if (
+        (rec.sourceType === 'replacement' || rec.sourceType === 'return_pickup') &&
+        rec.returnRequestId
+      ) {
+        const returns = readJsonArray<ServerReturnRequest>(RETURN_REQUESTS_PATH);
+        const rIdx = returns.findIndex((r) => r.requestId === rec.returnRequestId);
+        if (rIdx !== -1) {
+          const reqItem = returns[rIdx];
+          if (rec.sourceType === 'return_pickup') {
+            if (nextStage === 'picked' || nextStage === 'taken') reqItem.status = 'picked_up';
+            if (nextStage === 'delivered') {
+              reqItem.status = reqItem.type === 'refund' ? 'completed' : 'picked_up';
+              reqItem.resolutionNote =
+                rec.deliveryNote ||
+                (reqItem.type === 'refund'
+                  ? `Return picked up & handed back by ${riderName}. Refund completed.`
+                  : `Return item picked up by ${riderName}. Ready for replacement pack.`);
+            }
+          } else if (rec.sourceType === 'replacement') {
+            if (nextStage === 'picked' || nextStage === 'taken') {
+              reqItem.status = 'replacement_out_for_delivery';
+            }
+            if (nextStage === 'delivered') {
+              reqItem.status = 'completed';
+              reqItem.resolutionNote =
+                rec.deliveryNote || `Replacement item delivered to customer by ${riderName}.`;
+            }
+          }
+          reqItem.updatedAt = nowIso;
+          returns[rIdx] = reqItem;
+          writeJsonArray(RETURN_REQUESTS_PATH, returns);
+        }
+      }
+
+      res.json({ dispatch: rec });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 4. POST /api/orders/cancellations (Mandatory reason recorded by Buyer or Seller on Cancel)
+  app.post('/api/orders/cancellations', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const body = (req.body || {}) as Partial<ServerOrderCancellation>;
+
+      const orderId = String(body.orderId || '').trim();
+      const sellerId = String(body.sellerId || '').trim();
+      const buyerId = String(body.buyerId || '').trim();
+      const cancelledBy = body.cancelledBy === 'seller' ? 'seller' : 'buyer';
+      const reasonCategory = String(body.reasonCategory || '').trim().slice(0, 100);
+      const reasonDetail = String(body.reasonDetail || '').trim().slice(0, 320);
+
+      if (!orderId || !sellerId || !buyerId) {
+        res.status(400).json({ error: 'orderId, sellerId, and buyerId are required.' });
+        return;
+      }
+      if (reasonCategory.length < 2 || reasonDetail.length < 4) {
+        res.status(400).json({
+          error: 'Please choose a cancellation reason and provide a short explanation.',
+        });
+        return;
+      }
+
+      if (cancelledBy === 'buyer' && caller.uid !== buyerId && !access.isAdmin) {
+        res.status(403).json({ error: 'You can only record cancellations for your own orders.' });
+        return;
+      }
+      if (cancelledBy === 'seller' && caller.uid !== sellerId && !access.isAdmin) {
+        res.status(403).json({ error: 'Only the seller of this order can record a seller cancellation.' });
+        return;
+      }
+
+      const cancellations = readJsonArray<ServerOrderCancellation>(ORDER_CANCELLATIONS_PATH);
+      const nowIso = new Date().toISOString();
+      const existingIdx = cancellations.findIndex((c) => c.orderId === orderId);
+      const record: ServerOrderCancellation = {
+        cancellationId:
+          existingIdx !== -1
+            ? cancellations[existingIdx].cancellationId
+            : `cnl_${crypto.randomBytes(8).toString('hex')}`,
+        orderId,
+        orderNumber: String(body.orderNumber || orderId).trim().slice(0, 48),
+        productId: String(body.productId || '').trim().slice(0, 128),
+        productTitle: String(body.productTitle || 'Order Item').trim().slice(0, 140),
+        sellerId,
+        storeName: String(body.storeName || 'D-Zone Seller').trim().slice(0, 100),
+        buyerId,
+        buyerName: String(body.buyerName || caller.name || 'Customer').trim().slice(0, 80),
+        cancelledBy,
+        reasonCategory,
+        reasonDetail,
+        cancelledAt: nowIso,
+      };
+
+      if (existingIdx !== -1) {
+        cancellations[existingIdx] = record;
+      } else {
+        cancellations.unshift(record);
+      }
+      writeJsonArray(ORDER_CANCELLATIONS_PATH, cancellations);
+
+      res.status(201).json({ cancellation: record });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 5. GET /api/orders/cancellations?scope=buyer|seller|all
+  app.get('/api/orders/cancellations', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const scope = String(req.query.scope || 'buyer').trim().toLowerCase();
+      const list = readJsonArray<ServerOrderCancellation>(ORDER_CANCELLATIONS_PATH);
+
+      if (scope === 'all') {
+        if (!access.isEmployee && !access.isAdmin) {
+          res.status(403).json({ error: 'Staff access required.' });
+          return;
+        }
+        res.json({ cancellations: list });
+        return;
+      }
+
+      if (scope === 'seller') {
+        res.json({ cancellations: list.filter((c) => c.sellerId === caller.uid) });
+        return;
+      }
+
+      res.json({ cancellations: list.filter((c) => c.buyerId === caller.uid) });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 6. GET /api/reviews?productId=&sellerId=&buyerId= (Public non-PII reviews list)
+  app.get('/api/reviews', (req: Request, res: Response) => {
+    const productId = String(req.query.productId || '').trim();
+    const sellerId = String(req.query.sellerId || '').trim();
+    const buyerId = String(req.query.buyerId || '').trim();
+
+    let list = readJsonArray<ServerCustomerReview>(CUSTOMER_REVIEWS_PATH);
+    if (productId) list = list.filter((r) => r.productId === productId);
+    if (sellerId) list = list.filter((r) => r.sellerId === sellerId);
+    if (buyerId) list = list.filter((r) => r.buyerId === buyerId);
+
+    list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    res.json({ reviews: list });
+  });
+
+  // 7. POST /api/reviews (Authenticated Buyer writes review; auto-replies with cancellation reason if cancelled!)
+  app.post('/api/reviews', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const body = (req.body || {}) as {
+        orderId?: string;
+        orderNumber?: string;
+        productId?: string;
+        productTitle?: string;
+        sellerId?: string;
+        storeName?: string;
+        rating?: number;
+        title?: string;
+        comment?: string;
+        orderOutcome?: 'delivered' | 'cancelled';
+      };
+
+      const orderId = String(body.orderId || '').trim();
+      const productId = String(body.productId || '').trim();
+      const sellerId = String(body.sellerId || '').trim();
+      const ratingNum = Math.round(Number(body.rating));
+      const title = String(body.title || '').trim().slice(0, 120);
+      const comment = String(body.comment || '').trim().slice(0, 1000);
+
+      if (!orderId || !productId || !sellerId) {
+        res.status(400).json({ error: 'orderId, productId, and sellerId are required.' });
+        return;
+      }
+      if (!Number.isFinite(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+        res.status(400).json({ error: 'Rating must be between 1 and 5 stars.' });
+        return;
+      }
+      if (comment.length < 4) {
+        res.status(400).json({ error: 'Please write at least a short review comment.' });
+        return;
+      }
+
+      const reviews = readJsonArray<ServerCustomerReview>(CUSTOMER_REVIEWS_PATH);
+      if (reviews.some((r) => r.orderId === orderId && r.buyerId === caller.uid)) {
+        res.status(409).json({ error: 'You have already submitted a review for this order.' });
+        return;
+      }
+
+      // Look up any recorded cancellation reason for this order (or a cancelled order by this buyer on the same product)
+      const cancellations = readJsonArray<ServerOrderCancellation>(ORDER_CANCELLATIONS_PATH);
+      const matchedCancel =
+        cancellations.find((c) => c.orderId === orderId) ||
+        cancellations.find(
+          (c) =>
+            body.orderOutcome === 'cancelled' &&
+            c.buyerId === caller.uid &&
+            c.productId === productId
+        ) ||
+        null;
+
+      const nowIso = new Date().toISOString();
+      const storeName =
+        String(body.storeName || matchedCancel?.storeName || 'D-Zone Seller').trim().slice(0, 100);
+      const orderNumber = String(body.orderNumber || matchedCancel?.orderNumber || orderId)
+        .trim()
+        .slice(0, 48);
+      const effectiveOutcome: 'delivered' | 'cancelled' =
+        matchedCancel || body.orderOutcome === 'cancelled' ? 'cancelled' : 'delivered';
+
+      const comments: ServerReviewComment[] = [];
+      let fullCancelReason: string | undefined;
+
+      if (matchedCancel) {
+        fullCancelReason = `${matchedCancel.reasonCategory}: ${matchedCancel.reasonDetail}`;
+        const autoBody =
+          matchedCancel.cancelledBy === 'seller'
+            ? `Auto-Reply (${storeName}): We sincerely apologize for the cancellation of order ${orderNumber}. Recorded seller cancellation reason — "${fullCancelReason}". Any payment adjustment is automatically processed, and we appreciate your feedback to improve fulfillment reliability.`
+            : `Auto-Reply (${storeName}): Thank you for sharing your review on order ${orderNumber}. Our records show this order was cancelled by the customer with reason — "${fullCancelReason}". Please feel free to reorder anytime or contact D-Zone Support if you need help.`;
+
+        comments.push({
+          commentId: `rcmt_${crypto.randomBytes(6).toString('hex')}`,
+          authorRole: 'auto_system',
+          authorName: `${storeName} · Auto-Reply`,
+          body: autoBody,
+          isAutoReply: true,
+          cancellationReasonUsed: fullCancelReason,
+          createdAt: nowIso,
+        });
+      }
+
+      const review: ServerCustomerReview = {
+        reviewId: `rev_${crypto.randomBytes(8).toString('hex')}`,
+        orderId,
+        orderNumber,
+        productId,
+        productTitle: String(body.productTitle || matchedCancel?.productTitle || 'Product')
+          .trim()
+          .slice(0, 140),
+        sellerId,
+        storeName,
+        buyerId: caller.uid,
+        buyerName: (caller.name || caller.email.split('@')[0] || 'Verified Buyer').slice(0, 80),
+        rating: ratingNum,
+        title: title || (effectiveOutcome === 'cancelled' ? 'Cancelled Order Feedback' : 'Verified Purchase Review'),
+        comment,
+        orderOutcome: effectiveOutcome,
+        ...(fullCancelReason ? { cancellationReason: fullCancelReason } : {}),
+        ...(matchedCancel ? { cancelledBy: matchedCancel.cancelledBy } : {}),
+        comments,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      reviews.unshift(review);
+      writeJsonArray(CUSTOMER_REVIEWS_PATH, reviews);
+
+      const allScores = computeSellerScoresMap();
+      const sellerScore = allScores[sellerId] || {
+        sellerId,
+        storeName,
+        averageRating: ratingNum,
+        totalReviews: 1,
+        positiveReviews: ratingNum >= 4 ? 1 : 0,
+        positiveRate: ratingNum >= 4 ? 100 : 0,
+        sellerScore: Math.round((ratingNum / 5) * 100),
+        tier: 'Growing Seller' as const,
+        ratingBreakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        sellerCancelledCount: 0,
+      };
+
+      res.status(201).json({ review, sellerScore });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 8. POST /api/reviews/:reviewId/reply (Seller or Admin adds reply comment)
+  app.post('/api/reviews/:reviewId/reply', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const reviewId = String(req.params.reviewId || '').trim();
+      if (!/^rev_[a-f0-9]{16}$/.test(reviewId)) {
+        res.status(400).json({ error: 'Invalid review ID.' });
+        return;
+      }
+
+      const replyBody = String((req.body as { body?: string })?.body || '').trim().slice(0, 600);
+      if (replyBody.length < 2) {
+        res.status(400).json({ error: 'Please write a reply message.' });
+        return;
+      }
+
+      const reviews = readJsonArray<ServerCustomerReview>(CUSTOMER_REVIEWS_PATH);
+      const idx = reviews.findIndex((r) => r.reviewId === reviewId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Review not found.' });
+        return;
+      }
+
+      const rev = reviews[idx];
+      const isSellerOwner = rev.sellerId === caller.uid;
+      if (!isSellerOwner && !access.isAdmin && !access.isEmployee) {
+        res.status(403).json({ error: 'Only the store seller or D-Zone staff can reply to this review.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      rev.comments.push({
+        commentId: `rcmt_${crypto.randomBytes(6).toString('hex')}`,
+        authorRole: isSellerOwner ? 'seller' : 'support',
+        authorName: isSellerOwner
+          ? rev.storeName
+          : `${access.employeeRecord?.fullName || caller.name || 'D-Zone Support'} · Support`,
+        body: replyBody,
+        isAutoReply: false,
+        createdAt: nowIso,
+      });
+      rev.updatedAt = nowIso;
+      reviews[idx] = rev;
+      writeJsonArray(CUSTOMER_REVIEWS_PATH, reviews);
+
+      res.json({ review: rev });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 9. GET /api/sellers/scores (Public live seller reputation scores computed from customer reviews)
+  app.get('/api/sellers/scores', (_req: Request, res: Response) => {
+    res.json({ scores: computeSellerScoresMap() });
+  });
+
+  // 10. POST /api/returns (Authenticated Buyer requests a Refund or Replacement order)
+  app.post('/api/returns', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const body = (req.body || {}) as Partial<ServerReturnRequest>;
+
+      const type: 'refund' | 'replacement' =
+        body.type === 'replacement' ? 'replacement' : 'refund';
+      const orderSource: 'marketplace' | 'assisted' =
+        body.orderSource === 'assisted' ? 'assisted' : 'marketplace';
+      const orderId = String(body.orderId || '').trim();
+      const sellerId = String(body.sellerId || '').trim();
+      const reasonCategory = String(body.reasonCategory || '').trim().slice(0, 100);
+      const reasonDetail = String(body.reasonDetail || '').trim().slice(0, 400);
+
+      if (!orderId || !sellerId) {
+        res.status(400).json({ error: 'orderId and sellerId are required.' });
+        return;
+      }
+      if (reasonCategory.length < 2 || reasonDetail.length < 4) {
+        res.status(400).json({ error: 'Please choose a reason and provide details for your request.' });
+        return;
+      }
+
+      const requests = readJsonArray<ServerReturnRequest>(RETURN_REQUESTS_PATH);
+      const duplicate = requests.find(
+        (r) =>
+          r.orderId === orderId &&
+          r.buyerId === caller.uid &&
+          r.status !== 'rejected' &&
+          r.status !== 'completed'
+      );
+      if (duplicate) {
+        res.status(409).json({
+          error: `An active ${duplicate.type} request (${duplicate.requestNumber}) already exists for this order.`,
+        });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const prefix = type === 'refund' ? 'REF' : 'RPL';
+      const requestNumber = `${prefix}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+      const created: ServerReturnRequest = {
+        requestId: `ret_${crypto.randomBytes(8).toString('hex')}`,
+        requestNumber,
+        type,
+        orderSource,
+        orderId: orderId.slice(0, 128),
+        orderNumber: String(body.orderNumber || orderId).trim().slice(0, 48),
+        productId: String(body.productId || orderId).trim().slice(0, 128),
+        productTitle: String(body.productTitle || 'Order Item').trim().slice(0, 160),
+        productImage: String(body.productImage || '').trim().slice(0, 500),
+        size: String(body.size || 'Standard').trim().slice(0, 32),
+        replacementSize: String(body.replacementSize || body.size || 'Standard')
+          .trim()
+          .slice(0, 32),
+        quantity: Math.max(1, Math.min(20, Math.floor(Number(body.quantity) || 1))),
+        refundAmount: Math.max(0, Math.round(Number(body.refundAmount) || 0)),
+        refundMethod: String(body.refundMethod || 'Original Payment Method').trim().slice(0, 80),
+        sellerId: sellerId.slice(0, 128),
+        storeName: String(body.storeName || 'D-Zone Seller').trim().slice(0, 100),
+        buyerId: caller.uid,
+        buyerName: String(body.buyerName || caller.name || 'Customer').trim().slice(0, 80),
+        buyerPhone: String(body.buyerPhone || '').trim().slice(0, 24),
+        shippingAddress: String(body.shippingAddress || '').trim().slice(0, 240),
+        shippingCity: String(body.shippingCity || '').trim().slice(0, 80),
+        shippingPostalCode: String(body.shippingPostalCode || '').trim().slice(0, 16),
+        reasonCategory,
+        reasonDetail,
+        status: 'requested',
+        resolutionNote: '',
+        dispatchId: '',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      requests.unshift(created);
+      writeJsonArray(RETURN_REQUESTS_PATH, requests);
+      res.status(201).json({ request: created });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 11. GET /api/returns?scope=buyer|seller|all
+  app.get('/api/returns', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const scope = String(req.query.scope || 'buyer').trim().toLowerCase();
+      const list = readJsonArray<ServerReturnRequest>(RETURN_REQUESTS_PATH).sort(
+        (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
+      );
+
+      if (scope === 'all') {
+        if (!access.isEmployee && !access.isAdmin) {
+          res.status(403).json({ error: 'Staff access required.' });
+          return;
+        }
+        res.json({ requests: list });
+        return;
+      }
+
+      if (scope === 'seller') {
+        res.json({ requests: list.filter((r) => r.sellerId === caller.uid) });
+        return;
+      }
+
+      res.json({ requests: list.filter((r) => r.buyerId === caller.uid) });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 12. PATCH /api/returns/:requestId (Seller or Staff approves, schedules pickup, packs replacement -> auto-routes to Delivery Boy!)
+  app.patch('/api/returns/:requestId', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const requestId = String(req.params.requestId || '').trim();
+      if (!/^ret_[a-f0-9]{16}$/.test(requestId)) {
+        res.status(400).json({ error: 'Invalid return request ID.' });
+        return;
+      }
+
+      const body = (req.body || {}) as { status?: string; resolutionNote?: string };
+      const nextStatus = String(body.status || '').trim().toLowerCase() as ServerReturnStatus;
+      if (!VALID_RETURN_STATUSES.includes(nextStatus)) {
+        res.status(400).json({ error: 'Invalid refund/replacement status.' });
+        return;
+      }
+
+      const requests = readJsonArray<ServerReturnRequest>(RETURN_REQUESTS_PATH);
+      const idx = requests.findIndex((r) => r.requestId === requestId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Refund/replacement request not found.' });
+        return;
+      }
+
+      const item = requests[idx];
+      const isStaff = access.isEmployee || access.isAdmin;
+      if (!isStaff && item.sellerId !== caller.uid) {
+        res.status(403).json({ error: 'Only the seller or D-Zone staff can update this request.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      item.status = nextStatus;
+      if (typeof body.resolutionNote === 'string') {
+        item.resolutionNote = body.resolutionNote.trim().slice(0, 300);
+      }
+
+      let createdDispatch: ServerDeliveryDispatch | null = null;
+
+      // Auto-route to Delivery Boy when pickup is scheduled OR replacement is packed!
+      if (nextStatus === 'pickup_scheduled') {
+        createdDispatch = upsertDeliveryDispatchRecord({
+          sourceType: 'return_pickup',
+          orderId: item.orderId,
+          orderNumber: `${item.requestNumber} (Pickup)`,
+          returnRequestId: item.requestId,
+          sellerId: item.sellerId,
+          storeName: item.storeName,
+          pickupCity: item.shippingCity,
+          buyerId: item.buyerId,
+          buyerName: item.buyerName,
+          buyerPhone: item.buyerPhone,
+          shippingAddress: item.shippingAddress,
+          shippingCity: item.shippingCity,
+          shippingPostalCode: item.shippingPostalCode,
+          productId: item.productId,
+          productTitle: `Return Pickup · ${item.productTitle}`,
+          productImage: item.productImage,
+          itemSummary: `${item.type.toUpperCase()} pickup · ${item.size} × ${item.quantity}`,
+          paymentMethod: 'UPI',
+          totalAmount: item.refundAmount,
+        });
+        item.dispatchId = createdDispatch.dispatchId;
+      } else if (nextStatus === 'replacement_packed') {
+        createdDispatch = upsertDeliveryDispatchRecord({
+          sourceType: 'replacement',
+          orderId: item.orderId,
+          orderNumber: item.requestNumber,
+          returnRequestId: item.requestId,
+          sellerId: item.sellerId,
+          storeName: item.storeName,
+          pickupCity: item.shippingCity,
+          buyerId: item.buyerId,
+          buyerName: item.buyerName,
+          buyerPhone: item.buyerPhone,
+          shippingAddress: item.shippingAddress,
+          shippingCity: item.shippingCity,
+          shippingPostalCode: item.shippingPostalCode,
+          productId: item.productId,
+          productTitle: `Replacement · ${item.productTitle}`,
+          productImage: item.productImage,
+          itemSummary: `Replacement (${item.replacementSize || item.size}) × ${item.quantity}`,
+          paymentMethod: 'UPI',
+          totalAmount: 0,
+        });
+        item.dispatchId = createdDispatch.dispatchId;
+      }
+
+      item.updatedAt = nowIso;
+      requests[idx] = item;
+      writeJsonArray(RETURN_REQUESTS_PATH, requests);
+
+      res.json({ request: item, dispatch: createdDispatch });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
     }
   });
 

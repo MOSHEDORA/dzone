@@ -2,7 +2,9 @@ import type { User } from 'firebase/auth';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
+  Award,
   BarChart3,
+  Bike,
   Check,
   Download,
   Edit3,
@@ -14,6 +16,7 @@ import {
   Package,
   Plus,
   RefreshCw,
+  RotateCcw,
   Settings,
   Sparkles,
   Star,
@@ -24,7 +27,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -52,6 +55,15 @@ import {
   type ProductFormInput,
 } from '../lib/storeService';
 import {
+  dispatchPackedOrderToDelivery,
+  fetchDeliveryDispatches,
+  fetchOrderCancellations,
+  fetchReturnRequests,
+  fetchReviews,
+  fetchSellerScores,
+  recordOrderCancellation,
+} from '../lib/commerceOpsClient';
+import {
   getCategoryMeta,
   getProductImages,
   getProductSizeStock,
@@ -61,24 +73,39 @@ import {
   SCHEMA_LIMITS,
   VALID_CATEGORIES,
   VALID_CATEGORY_FOCUSES,
+  type CustomerReview,
+  type DeliveryDispatchRecord,
   type GarmentSize,
   type Order,
+  type OrderCancellationRecord,
   type OrderStatus,
   type Payout,
   type PayoutMethod,
   type Product,
   type ProductCategory,
+  type ReturnReplacementRequest,
   type SellerCategoryFocus,
   type SellerPayoutAccount,
+  type SellerScoreSummary,
   type SellerStore,
   type SettlementCycle,
 } from '../types';
 import type { ProductAgentDraft } from '../lib/agentClient';
 import { AddWithAgentModal } from './AddWithAgentModal';
+import { CancelOrderModal } from './CancelOrderModal';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
+import { SellerReturnsTab } from './SellerReturnsTab';
+import { SellerReviewsScoreTab } from './SellerReviewsScoreTab';
 import { SmartImage } from './SmartImage';
 
-type SellerTab = 'overview' | 'orders' | 'catalog' | 'accounts' | 'settings';
+type SellerTab =
+  | 'overview'
+  | 'orders'
+  | 'returns'
+  | 'reviews'
+  | 'catalog'
+  | 'accounts'
+  | 'settings';
 
 interface SellerDashboardProps {
   firebaseUser: User | null;
@@ -140,6 +167,17 @@ export function SellerDashboard({
   const [orderSearch, setOrderSearch] = useState('');
   const [trackingDrafts, setTrackingDrafts] = useState<Record<string, string>>({});
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+
+  // Delivery Boy dispatches, Cancellation reasons, Reviews/Score & Refunds/Replacements
+  const [sellerDispatches, setSellerDispatches] = useState<DeliveryDispatchRecord[]>([]);
+  const [sellerCancellations, setSellerCancellations] = useState<OrderCancellationRecord[]>([]);
+  const [sellerReviews, setSellerReviews] = useState<CustomerReview[]>([]);
+  const [sellerScore, setSellerScore] = useState<SellerScoreSummary | null>(null);
+  const [sellerReturns, setSellerReturns] = useState<ReturnReplacementRequest[]>([]);
+  const [loadingSellerOps, setLoadingSellerOps] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
+  const syncedFirestoreRef = useRef<Set<string>>(new Set());
 
   // Catalog form state
   const [showProductForm, setShowProductForm] = useState(false);
@@ -245,11 +283,119 @@ export function SellerDashboard({
     }
   }, [sellerStore]);
 
-  // Financial & Sales Analytics derived live from Firestore orders + payouts
+  const loadSellerOps = useCallback(async () => {
+    if (!firebaseUser) return;
+    setLoadingSellerOps(true);
+    try {
+      const [dispatches, cancellations, reviews, scoresMap, returns] = await Promise.all([
+        fetchDeliveryDispatches('seller').catch(() => [] as DeliveryDispatchRecord[]),
+        fetchOrderCancellations('seller').catch(() => [] as OrderCancellationRecord[]),
+        fetchReviews({ sellerId: firebaseUser.uid }).catch(() => [] as CustomerReview[]),
+        fetchSellerScores().catch(() => ({} as Record<string, SellerScoreSummary>)),
+        fetchReturnRequests('seller').catch(() => [] as ReturnReplacementRequest[]),
+      ]);
+      setSellerDispatches(dispatches);
+      setSellerCancellations(cancellations);
+      setSellerReviews(reviews);
+      setSellerScore(scoresMap[firebaseUser.uid] || null);
+      setSellerReturns(returns);
+    } finally {
+      setLoadingSellerOps(false);
+    }
+  }, [firebaseUser]);
+
+  useEffect(() => {
+    if (!firebaseUser || !sellerStore) return;
+    void loadSellerOps();
+  }, [firebaseUser, sellerStore, loadSellerOps]);
+
+  const dispatchByOrderId = useMemo(() => {
+    const map = new Map<string, DeliveryDispatchRecord>();
+    for (const d of sellerDispatches) {
+      if (d.sourceType === 'marketplace') {
+        map.set(d.orderId, d);
+      }
+    }
+    return map;
+  }, [sellerDispatches]);
+
+  const cancellationByOrderId = useMemo(() => {
+    const map = new Map<string, OrderCancellationRecord>();
+    for (const c of sellerCancellations) {
+      map.set(c.orderId, c);
+    }
+    return map;
+  }, [sellerCancellations]);
+
+  // Overlay live Delivery Boy stages (taken -> shipped, delivered -> delivered) immediately
+  const effectiveOrders = useMemo(() => {
+    return sellerOrders.map((ord) => {
+      const disp = dispatchByOrderId.get(ord.orderId);
+      if (!disp || ord.status === 'cancelled') return ord;
+      let status: OrderStatus = ord.status;
+      if (disp.stage === 'delivered') {
+        status = 'delivered';
+      } else if (disp.stage === 'taken' && (ord.status === 'packed' || ord.status === 'confirmed')) {
+        status = 'shipped';
+      }
+      return {
+        ...ord,
+        status,
+        trackingCode: disp.trackingCode || ord.trackingCode,
+      };
+    });
+  }, [sellerOrders, dispatchByOrderId]);
+
+  // Auto-sync Firestore order document when Delivery Boy advances a packed order to taken/delivered
+  useEffect(() => {
+    if (!firebaseUser || !sellerStore || sellerOrders.length === 0 || sellerDispatches.length === 0) {
+      return;
+    }
+    for (const ord of sellerOrders) {
+      const disp = dispatchByOrderId.get(ord.orderId);
+      if (!disp || ord.status === 'cancelled' || ord.status === 'delivered') continue;
+
+      if (disp.stage === 'taken' && ord.status === 'packed') {
+        const key = `${ord.orderId}:shipped`;
+        if (!syncedFirestoreRef.current.has(key)) {
+          syncedFirestoreRef.current.add(key);
+          void advanceOrderStatusBySeller(ord, 'shipped', disp.trackingCode).catch(() => {
+            syncedFirestoreRef.current.delete(key);
+          });
+        }
+      } else if (disp.stage === 'delivered') {
+        const key = `${ord.orderId}:delivered`;
+        if (!syncedFirestoreRef.current.has(key)) {
+          syncedFirestoreRef.current.add(key);
+          void (async () => {
+            try {
+              if (ord.status === 'packed') {
+                await advanceOrderStatusBySeller(ord, 'shipped', disp.trackingCode);
+              }
+              await advanceOrderStatusBySeller(
+                { ...ord, status: 'shipped', trackingCode: disp.trackingCode || ord.trackingCode },
+                'delivered',
+                disp.trackingCode
+              );
+            } catch {
+              syncedFirestoreRef.current.delete(key);
+            }
+          })();
+        }
+      }
+    }
+  }, [firebaseUser, sellerStore, sellerOrders, sellerDispatches, dispatchByOrderId]);
+
+  const pendingReturnsCount = useMemo(
+    () => sellerReturns.filter((r) => r.status !== 'completed' && r.status !== 'rejected').length,
+    [sellerReturns]
+  );
+
+  // Financial & Sales Analytics derived live from Firestore orders + Delivery Boy sync + payouts
   const analytics = useMemo(() => {
-    const validOrders = sellerOrders.filter((o) => o.status !== 'cancelled');
-    const deliveredOrders = sellerOrders.filter((o) => o.status === 'delivered');
-    const activeOrders = sellerOrders.filter(
+    const validOrders = effectiveOrders.filter((o) => o.status !== 'cancelled');
+    const deliveredOrders = effectiveOrders.filter((o) => o.status === 'delivered');
+    const activeOrders = effectiveOrders.filter(
       (o) => o.status !== 'delivered' && o.status !== 'cancelled'
     );
 
@@ -304,11 +450,11 @@ export function SellerDashboard({
       dailySeries,
       topProductsChart,
     };
-  }, [sellerOrders, sellerPayouts]);
+  }, [effectiveOrders, sellerPayouts]);
 
   const filteredOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();
-    return sellerOrders.filter((o) => {
+    return effectiveOrders.filter((o) => {
       if (orderStatusFilter !== 'all' && o.status !== orderStatusFilter) return false;
       if (!q) return true;
       return (
@@ -318,7 +464,7 @@ export function SellerDashboard({
         o.shippingCity.toLowerCase().includes(q)
       );
     });
-  }, [sellerOrders, orderStatusFilter, orderSearch]);
+  }, [effectiveOrders, orderStatusFilter, orderSearch]);
 
   if (!firebaseUser || !sellerStore) {
     return (
@@ -727,14 +873,81 @@ export function SellerDashboard({
     setUpdatingOrderId(order.orderId);
     try {
       const defaultTracking =
-        nextStatus === 'shipped'
+        nextStatus === 'shipped' || nextStatus === 'packed'
           ? trackingDrafts[order.orderId] ||
             `DZX${order.orderNumber.replace(/^(DZ|DF)-/, '')}`
           : trackingDrafts[order.orderId];
       await advanceOrderStatusBySeller(order, nextStatus, defaultTracking);
-      onNotify(`Order ${order.orderNumber} updated to ${nextStatus}.`);
+
+      if (nextStatus === 'packed') {
+        try {
+          const disp = await dispatchPackedOrderToDelivery({
+            sourceType: 'marketplace',
+            orderId: order.orderId,
+            orderNumber: order.orderNumber,
+            sellerId: order.sellerId,
+            storeName: order.storeName || sellerStore.storeName,
+            pickupCity: sellerStore.city,
+            buyerId: order.buyerId,
+            buyerName: order.buyerName,
+            buyerPhone: order.buyerPhone,
+            shippingAddress: order.shippingAddress,
+            shippingCity: order.shippingCity,
+            shippingPostalCode: order.shippingPostalCode,
+            productId: order.productId,
+            productTitle: order.productTitle,
+            productImage: order.productImage,
+            itemSummary: `${order.productTitle} (${order.size} × ${order.quantity})`,
+            paymentMethod: order.paymentMethod,
+            totalAmount: order.totalAmount,
+            trackingCode: defaultTracking,
+          });
+          setSellerDispatches((prev) => [
+            disp,
+            ...prev.filter((d) => d.dispatchId !== disp.dispatchId),
+          ]);
+          onNotify(
+            `Order ${order.orderNumber} packed & automatically routed to the Delivery Boy queue.`
+          );
+        } catch {
+          onNotify(`Order ${order.orderNumber} marked packed.`);
+        }
+      } else {
+        onNotify(`Order ${order.orderNumber} updated to ${nextStatus}.`);
+      }
     } finally {
       setUpdatingOrderId(null);
+    }
+  };
+
+  const handleConfirmSellerCancel = async (reasonCategory: string, reasonDetail: string) => {
+    if (!cancelTarget) return;
+    setCancellingOrder(true);
+    try {
+      const rec = await recordOrderCancellation({
+        orderId: cancelTarget.orderId,
+        orderNumber: cancelTarget.orderNumber,
+        productId: cancelTarget.productId,
+        productTitle: cancelTarget.productTitle,
+        sellerId: cancelTarget.sellerId,
+        storeName: cancelTarget.storeName || sellerStore.storeName,
+        buyerId: cancelTarget.buyerId,
+        buyerName: cancelTarget.buyerName,
+        cancelledBy: 'seller',
+        reasonCategory,
+        reasonDetail,
+      });
+      setSellerCancellations((prev) => [rec, ...prev.filter((c) => c.orderId !== rec.orderId)]);
+      await advanceOrderStatusBySeller(cancelTarget, 'cancelled');
+      onNotify(
+        `Order ${cancelTarget.orderNumber} cancelled. Reason recorded for buyer visibility & review auto-reply.`
+      );
+      setCancelTarget(null);
+      void loadSellerOps();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to cancel order.');
+    } finally {
+      setCancellingOrder(false);
     }
   };
 
@@ -792,10 +1005,10 @@ export function SellerDashboard({
   };
 
   const handleExportSalesCsv = () => {
-    if (sellerOrders.length === 0) return;
+    if (effectiveOrders.length === 0) return;
     downloadCsv(
       `d-zone-sales-${sellerStore.storeName.toLowerCase().replace(/\s+/g, '-')}.csv`,
-      sellerOrders.map((o) => ({
+      effectiveOrders.map((o) => ({
         OrderNumber: o.orderNumber,
         Date: formatTimestamp(o.createdAt),
         Product: o.productTitle,
@@ -834,6 +1047,13 @@ export function SellerDashboard({
   const navTabs: { id: SellerTab; label: string; icon: typeof BarChart3; count?: number }[] = [
     { id: 'overview', label: 'Sales Overview', icon: BarChart3 },
     { id: 'orders', label: 'Orders & Dispatch', icon: Truck, count: analytics.activeOrdersCount },
+    {
+      id: 'returns',
+      label: 'Refunds & Replacements',
+      icon: RotateCcw,
+      count: pendingReturnsCount,
+    },
+    { id: 'reviews', label: 'Reviews & Score', icon: Award, count: sellerReviews.length },
     { id: 'catalog', label: 'Catalog & Stock', icon: Package, count: sellerProducts.length },
     { id: 'accounts', label: 'Accounts & Payouts', icon: Wallet },
     { id: 'settings', label: 'Store Profile', icon: Settings },
@@ -842,6 +1062,8 @@ export function SellerDashboard({
   const tabTitles: Record<SellerTab, string> = {
     overview: 'Sales Overview',
     orders: 'Orders & Dispatch',
+    returns: 'Refunds & Replacements',
+    reviews: 'Customer Reviews & Seller Score',
     catalog: 'Catalog & Stock',
     accounts: 'Accounts & Payouts',
     settings: 'Store Profile',
@@ -863,6 +1085,18 @@ export function SellerDashboard({
               <p className="text-xs text-[#6A625A] truncate">
                 {sellerStore.city} · {sellerStore.categoryFocus}
               </p>
+              {sellerScore && sellerScore.totalReviews > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('reviews')}
+                  className="mt-1.5 text-[11px] font-mono tabular-nums text-[#171514] hover:text-[#9E1B32] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Star className="w-3 h-3 text-[#D97706] fill-current" />
+                  <span>
+                    Score {sellerScore.sellerScore}/100 · {sellerScore.tier}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1021,22 +1255,26 @@ export function SellerDashboard({
                   </GlossySurface>
 
                   <GlossySurface lift className="bg-white border border-[#E7E3DC] p-5">
-                    <p className="text-xs text-[#6A625A] mb-1">Available for Payout</p>
+                    <p className="text-xs text-[#6A625A] mb-1">Seller Reputation Score</p>
                     <p className="text-2xl font-semibold font-mono tabular-nums text-[#171514]">
-                      {formatINR(analytics.availableBalance)}
+                      {sellerScore && sellerScore.totalReviews > 0
+                        ? `${sellerScore.sellerScore}/100`
+                        : 'New'}
                     </p>
                     <p className="text-xs text-[#6A625A] mt-1.5 tabular-nums">
-                      Withdrawn: {formatINR(analytics.withdrawnTotal)}
+                      {sellerScore && sellerScore.totalReviews > 0
+                        ? `${sellerScore.averageRating}★ avg · ${sellerScore.totalReviews} reviews`
+                        : 'Auto-scored from customer reviews'}
                     </p>
                   </GlossySurface>
 
                   <GlossySurface lift className="bg-white border border-[#E7E3DC] p-5">
-                    <p className="text-xs text-[#6A625A] mb-1">Fulfillment Queue</p>
+                    <p className="text-xs text-[#6A625A] mb-1">Fulfillment &amp; Returns</p>
                     <p className="text-2xl font-semibold font-mono tabular-nums text-[#9E1B32]">
                       {analytics.activeOrdersCount}
                     </p>
                     <p className="text-xs text-[#6A625A] mt-1.5 tabular-nums">
-                      {analytics.deliveredOrdersCount} delivered · {sellerProducts.length} SKUs
+                      {analytics.deliveredOrdersCount} delivered · {pendingReturnsCount} returns open
                     </p>
                   </GlossySurface>
                 </div>
@@ -1160,7 +1398,7 @@ export function SellerDashboard({
                       Manage All Orders
                     </button>
                   </div>
-                  {sellerOrders.length === 0 ? (
+                  {effectiveOrders.length === 0 ? (
                     <div className="p-8 text-center text-sm text-[#6A625A]">
                       No incoming orders yet. Ensure your products are active in Catalog &amp; Stock.
                     </div>
@@ -1168,7 +1406,7 @@ export function SellerDashboard({
                     <>
                       {/* Mobile Card List */}
                       <div className="md:hidden divide-y divide-[#F4F0EA]">
-                        {sellerOrders.slice(0, 6).map((ord) => (
+                        {effectiveOrders.slice(0, 6).map((ord) => (
                           <div key={ord.orderId} className="p-4 space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-mono text-xs font-semibold text-[#171514]">
@@ -1206,7 +1444,7 @@ export function SellerDashboard({
                             </tr>
                           </thead>
                           <tbody>
-                            {sellerOrders.slice(0, 6).map((ord) => (
+                            {effectiveOrders.slice(0, 6).map((ord) => (
                               <tr
                                 key={ord.orderId}
                                 className="border-b border-[#F4F0EA] last:border-b-0 hover:bg-[#FAF9F7] transition-colors"
@@ -1287,6 +1525,8 @@ export function SellerDashboard({
                   <div className="space-y-4">
                     {filteredOrders.map((ord) => {
                       const transition = NEXT_ORDER_TRANSITION[ord.status];
+                      const dispatch = dispatchByOrderId.get(ord.orderId);
+                      const cancelRec = cancellationByOrderId.get(ord.orderId);
                       return (
                         <GlossySurface
                           key={ord.orderId}
@@ -1329,6 +1569,32 @@ export function SellerDashboard({
                                 Ship to: {ord.buyerName} ({ord.buyerPhone}) — {ord.shippingAddress},{' '}
                                 {ord.shippingCity} {ord.shippingPostalCode}
                               </p>
+                              {dispatch && (
+                                <p className="text-xs text-[#171514] mt-1.5 inline-flex flex-wrap items-center gap-1.5">
+                                  <Bike className="w-3.5 h-3.5 text-[#9E1B32] shrink-0" />
+                                  <span>
+                                    Delivery Boy:{' '}
+                                    <strong className="capitalize">
+                                      {dispatch.stage === 'ready_for_pickup'
+                                        ? 'Queued for Rider Pickup'
+                                        : dispatch.stage === 'picked'
+                                          ? 'Picked from Seller'
+                                          : dispatch.stage === 'taken'
+                                            ? 'Taken (Out for Delivery)'
+                                            : 'Delivered to Buyer'}
+                                    </strong>
+                                    {dispatch.deliveryBoyName ? ` · ${dispatch.deliveryBoyName}` : ''}
+                                    {dispatch.deliveryNote ? ` · ${dispatch.deliveryNote}` : ''}
+                                  </span>
+                                </p>
+                              )}
+                              {ord.status === 'cancelled' && cancelRec && (
+                                <p className="text-xs text-[#DC2626] mt-1.5">
+                                  Cancelled by{' '}
+                                  <strong>{cancelRec.cancelledBy === 'seller' ? 'Seller' : 'Buyer'}</strong>:{' '}
+                                  {cancelRec.reasonCategory} — {cancelRec.reasonDetail}
+                                </p>
+                              )}
                             </div>
                           </div>
 
@@ -1369,7 +1635,11 @@ export function SellerDashboard({
                                 onClick={() => void handleAdvanceOrder(ord, transition.next)}
                                 className="gloss-btn min-h-[44px] flex-1 sm:flex-initial px-4 py-2 text-xs font-medium bg-[#171514] hover:bg-[#9E1B32] text-white whitespace-nowrap disabled:opacity-60 cursor-pointer"
                               >
-                                {updatingOrderId === ord.orderId ? 'Updating...' : transition.label}
+                                {updatingOrderId === ord.orderId
+                                  ? 'Updating...'
+                                  : transition.next === 'packed'
+                                    ? 'Mark Packed → Delivery Boy'
+                                    : transition.label}
                               </motion.button>
                             )}
 
@@ -1378,7 +1648,7 @@ export function SellerDashboard({
                                 type="button"
                                 whileTap={{ scale: 0.97 }}
                                 disabled={updatingOrderId === ord.orderId}
-                                onClick={() => void handleAdvanceOrder(ord, 'cancelled')}
+                                onClick={() => setCancelTarget(ord)}
                                 className="min-h-[44px] px-3.5 py-2 text-xs font-medium border border-[#DCD5CA] text-[#DC2626] hover:bg-[#DC2626]/5 transition-colors cursor-pointer"
                               >
                                 Cancel
@@ -1390,6 +1660,43 @@ export function SellerDashboard({
                     })}
                   </div>
                 )}
+              </GlossyViewTransition>
+            )}
+
+            {/* ================= TAB 2B: REFUNDS & REPLACEMENTS ================= */}
+            {activeTab === 'returns' && (
+              <GlossyViewTransition key="seller-returns">
+                <SellerReturnsTab
+                  requests={sellerReturns}
+                  loading={loadingSellerOps}
+                  onRefresh={loadSellerOps}
+                  onUpdated={(updated) => {
+                    setSellerReturns((prev) =>
+                      prev.map((r) => (r.requestId === updated.requestId ? updated : r))
+                    );
+                    void loadSellerOps();
+                  }}
+                  onNotify={onNotify}
+                />
+              </GlossyViewTransition>
+            )}
+
+            {/* ================= TAB 2C: CUSTOMER REVIEWS & SELLER SCORE ================= */}
+            {activeTab === 'reviews' && (
+              <GlossyViewTransition key="seller-reviews">
+                <SellerReviewsScoreTab
+                  storeName={sellerStore.storeName}
+                  sellerScore={sellerScore}
+                  reviews={sellerReviews}
+                  loading={loadingSellerOps}
+                  onRefresh={loadSellerOps}
+                  onReviewUpdated={(updated) => {
+                    setSellerReviews((prev) =>
+                      prev.map((r) => (r.reviewId === updated.reviewId ? updated : r))
+                    );
+                  }}
+                  onNotify={onNotify}
+                />
               </GlossyViewTransition>
             )}
 
@@ -2760,6 +3067,16 @@ export function SellerDashboard({
         onClose={() => setShowAgentModal(false)}
         onApplyDraft={(draft) => handleApplyAgentDraft(draft as ProductAgentDraft)}
         onPublishDraft={(draft) => handlePublishAgentProduct(draft as ProductAgentDraft)}
+      />
+
+      <CancelOrderModal
+        isOpen={Boolean(cancelTarget)}
+        actor="seller"
+        orderNumber={cancelTarget?.orderNumber || ''}
+        productTitle={cancelTarget?.productTitle || ''}
+        submitting={cancellingOrder}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={handleConfirmSellerCancel}
       />
     </div>
   );

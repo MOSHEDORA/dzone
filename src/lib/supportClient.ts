@@ -1,5 +1,11 @@
 import { auth } from './firebase';
 import type {
+  AssistedOrderRecord,
+  AssistedOrderStatus,
+  PaymentMethod,
+  SupportCallConfirmationStatus,
+  SupportDeliveryDetails,
+  SupportOrderDesk,
   SupportSlaSummary,
   SupportTicket,
   SupportTicketCategory,
@@ -7,16 +13,20 @@ import type {
   SupportTicketStatus,
 } from '../types';
 
-async function getBearerHeaders(): Promise<Record<string, string>> {
+async function getBearerHeaders(json = true): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) {
     throw new Error('Please sign in to access Customer Support.');
   }
   const token = await user.getIdToken();
-  return {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${token}`,
-  };
+  return json
+    ? {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      }
+    : {
+        Authorization: `Bearer ${token}`,
+      };
 }
 
 export interface FetchSupportTicketsResponse {
@@ -61,6 +71,12 @@ export async function fetchSupportTickets(
   };
 }
 
+export interface UploadAttachmentPayload {
+  fileName: string;
+  mimeType: string;
+  dataUrl: string;
+}
+
 export interface CreateSupportTicketInput {
   category: SupportTicketCategory;
   priority: SupportTicketPriority;
@@ -70,6 +86,9 @@ export interface CreateSupportTicketInput {
   referenceId?: string;
   referenceLabel?: string;
   customerPhone?: string;
+  orderDesk?: SupportOrderDesk;
+  attachments?: UploadAttachmentPayload[];
+  deliveryDetails?: SupportDeliveryDetails;
   // Staff-only fields when raising on behalf of a customer
   onBehalfOfCustomer?: boolean;
   customerName?: string;
@@ -93,6 +112,19 @@ export async function createSupportTicket(
     throw new Error(data.error || 'Unable to raise support ticket.');
   }
   return data.ticket;
+}
+
+export async function fetchSupportAttachmentBlobUrl(attachmentId: string): Promise<string> {
+  const headers = await getBearerHeaders(false);
+  const resp = await fetch(`/api/support/attachments/${encodeURIComponent(attachmentId)}`, {
+    method: 'GET',
+    headers,
+  });
+  if (!resp.ok) {
+    throw new Error('Unable to load attachment preview.');
+  }
+  const blob = await resp.blob();
+  return URL.createObjectURL(blob);
 }
 
 export async function postSupportTicketMessage(
@@ -149,4 +181,108 @@ export async function updateSupportTicket(
     throw new Error(data.error || 'Unable to update support ticket.');
   }
   return data.ticket;
+}
+
+export async function updateCallConfirmation(
+  ticketId: string,
+  input: { status: SupportCallConfirmationStatus; callNotes?: string }
+): Promise<SupportTicket> {
+  const headers = await getBearerHeaders();
+  const resp = await fetch(
+    `/api/support/tickets/${encodeURIComponent(ticketId)}/call-confirmation`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(input),
+    }
+  );
+  const data = (await resp.json().catch(() => ({}))) as {
+    ticket?: SupportTicket;
+    error?: string;
+  };
+  if (!resp.ok || !data.ticket) {
+    throw new Error(data.error || 'Unable to update customer call confirmation.');
+  }
+  return data.ticket;
+}
+
+export interface PlaceAssistedOrderInput {
+  items: Array<{
+    productId?: string;
+    title: string;
+    brandOrPack: string;
+    quantity: number;
+    unitPrice: number;
+  }>;
+  deliveryFee: number;
+  shippingAddress: string;
+  shippingCity: string;
+  shippingPostalCode: string;
+  customerPhone: string;
+  paymentMethod: PaymentMethod;
+  fulfillmentNotes?: string;
+}
+
+export async function placeAssistedOrderFromSupport(
+  ticketId: string,
+  input: PlaceAssistedOrderInput
+): Promise<{ ticket: SupportTicket; order: AssistedOrderRecord }> {
+  const headers = await getBearerHeaders();
+  const resp = await fetch(`/api/support/tickets/${encodeURIComponent(ticketId)}/place-order`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(input),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    ticket?: SupportTicket;
+    order?: AssistedOrderRecord;
+    error?: string;
+  };
+  if (!resp.ok || !data.ticket || !data.order) {
+    throw new Error(data.error || 'Unable to place assisted order from support.');
+  }
+  return { ticket: data.ticket, order: data.order };
+}
+
+export async function fetchAssistedOrders(
+  scope: 'mine' | 'all' = 'mine'
+): Promise<AssistedOrderRecord[]> {
+  const headers = await getBearerHeaders();
+  const resp = await fetch(`/api/support/assisted-orders?scope=${encodeURIComponent(scope)}`, {
+    method: 'GET',
+    headers,
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    orders?: AssistedOrderRecord[];
+    error?: string;
+  };
+  if (!resp.ok) {
+    throw new Error(data.error || 'Unable to load assisted orders.');
+  }
+  return Array.isArray(data.orders) ? data.orders : [];
+}
+
+export async function updateAssistedOrderStatus(
+  orderId: string,
+  input: {
+    status?: AssistedOrderStatus;
+    trackingCode?: string;
+    fulfillmentNotes?: string;
+  }
+): Promise<{ order: AssistedOrderRecord; ticket?: SupportTicket | null }> {
+  const headers = await getBearerHeaders();
+  const resp = await fetch(`/api/support/assisted-orders/${encodeURIComponent(orderId)}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(input),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    order?: AssistedOrderRecord;
+    ticket?: SupportTicket | null;
+    error?: string;
+  };
+  if (!resp.ok || !data.order) {
+    throw new Error(data.error || 'Unable to update assisted order status.');
+  }
+  return { order: data.order, ticket: data.ticket || null };
 }

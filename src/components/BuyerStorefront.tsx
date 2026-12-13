@@ -13,6 +13,8 @@ import {
   Home,
   Laptop,
   LayoutGrid,
+  Paperclip,
+  PhoneCall,
   Search,
   Shirt,
   ShoppingBag,
@@ -22,6 +24,7 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { fetchSellerScores } from '../lib/commerceOpsClient';
 import { formatINR, getDiscountPercent } from '../lib/format';
 import { logUserTrainingSignal } from '../lib/pyModelClient';
 import {
@@ -36,6 +39,7 @@ import {
   type GarmentSize,
   type Product,
   type ProductCategory,
+  type SellerScoreSummary,
   type UserProfile,
   type WishlistItem,
 } from '../types';
@@ -55,6 +59,7 @@ interface BuyerStorefrontProps {
   onToggleWishlist: (product: Product) => Promise<void>;
   onOpenWishlist: () => void;
   onOpenAccount: () => void;
+  onOpenAttachmentOrder: (desk: 'medicines' | 'kirana') => void;
 }
 
 type SortKey = 'featured' | 'price-asc' | 'price-desc' | 'popular';
@@ -222,6 +227,7 @@ export function BuyerStorefront({
   onToggleWishlist,
   onOpenWishlist,
   onOpenAccount,
+  onOpenAttachmentOrder,
 }: BuyerStorefrontProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('featured');
@@ -232,7 +238,14 @@ export function BuyerStorefront({
   const [feedbackRating, setFeedbackRating] = useState<number>(5);
   const [feedbackSent, setFeedbackSent] = useState(false);
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [sellerScores, setSellerScores] = useState<Record<string, SellerScoreSummary>>({});
   const heroRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    void fetchSellerScores()
+      .then((scores) => setSellerScores(scores))
+      .catch(() => {});
+  }, []);
 
   // Auto-train internal Python model from customer search queries (debounced 1.2s)
   useEffect(() => {
@@ -587,6 +600,72 @@ export function BuyerStorefront({
           </div>
         </div>
 
+        {/* Medicines Prescription & Kirana Item List Assisted Ordering Strip */}
+        {(activeCategory === 'All' ||
+          activeCategory === 'Health & Wellness' ||
+          activeCategory === 'Groceries & Essentials') && (
+          <div className="mb-6 sm:mb-8 bg-white border border-[#E7E3DC] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="w-10 h-10 shrink-0 bg-[#FAF6F0] border border-[#E7E3DC] flex items-center justify-center text-[#9E1B32]">
+                <Paperclip className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9E1B32] flex items-center gap-1.5">
+                  <PhoneCall className="w-3 h-3 shrink-0" />
+                  <span>
+                    {activeCategory === 'Health & Wellness'
+                      ? 'Pharmacy & Medicines Desk'
+                      : activeCategory === 'Groceries & Essentials'
+                        ? 'Kirana & Groceries Desk'
+                        : 'Assisted Order Desk · Medicines & Kirana'}
+                  </span>
+                </p>
+                <h3 className="font-editorial text-lg sm:text-xl font-semibold text-[#171514] mt-0.5">
+                  {activeCategory === 'Health & Wellness'
+                    ? 'Have a doctor prescription or medicine list?'
+                    : activeCategory === 'Groceries & Essentials'
+                      ? 'Have a handwritten or PDF kirana grocery list?'
+                      : 'Order Medicines or Kirana by uploading your list'}
+                </h3>
+                <p className="text-xs text-[#6A625A] mt-0.5 leading-relaxed">
+                  Attach a photo, PDF, or text list. It routes directly to the specialist desk — our
+                  support executive calls to confirm items &amp; pricing, then places your order for
+                  delivery.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+              {(activeCategory === 'All' || activeCategory === 'Health & Wellness') && (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => onOpenAttachmentOrder('medicines')}
+                  className="gloss-btn flex-1 sm:flex-initial min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium whitespace-nowrap cursor-pointer"
+                >
+                  <HeartPulse className="w-4 h-4 shrink-0" />
+                  <span>Upload Medicine Prescription</span>
+                </motion.button>
+              )}
+              {(activeCategory === 'All' || activeCategory === 'Groceries & Essentials') && (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => onOpenAttachmentOrder('kirana')}
+                  className={`gloss-btn flex-1 sm:flex-initial min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                    activeCategory === 'Groceries & Essentials'
+                      ? 'bg-[#171514] hover:bg-[#9E1B32] text-white'
+                      : 'bg-white border border-[#171514] text-[#171514] hover:bg-[#171514] hover:text-white'
+                  }`}
+                >
+                  <ShoppingBasket className="w-4 h-4 shrink-0" />
+                  <span>Upload Kirana Item List</span>
+                </motion.button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Product Grid */}
         {loadingProducts ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-7">
@@ -814,6 +893,14 @@ export function BuyerStorefront({
                           <p className="text-xs text-[#787067] mt-1 truncate">
                             {normalizeCategory(product.category)} · {product.fabric} · By{' '}
                             {product.storeName}
+                            {sellerScores[product.sellerId] &&
+                              sellerScores[product.sellerId].totalReviews > 0 && (
+                                <span className="text-[#171514] font-mono tabular-nums">
+                                  {' '}
+                                  · ★ {sellerScores[product.sellerId].averageRating} (Score{' '}
+                                  {sellerScores[product.sellerId].sellerScore}/100)
+                                </span>
+                              )}
                           </p>
 
                           {/* Per-Variant / Size Live Availability Breakdown */}
