@@ -39,12 +39,39 @@ export interface ExtractedUrlData {
   sourceDomain: string;
 }
 
+export interface TrainedAppFeature {
+  featureId: string;
+  name: string;
+  domain: string;
+  source: string;
+  components: string[];
+  endpoints: string[];
+  dataStores: string[];
+  capabilities: string[];
+  runtimeEvents: number;
+  trainedSamples: number;
+  lastTrainedAt: string;
+  autoDiscovered: boolean;
+}
+
+export interface RecentFeatureTrainingEvent {
+  featureId: string;
+  featureName: string;
+  action: string;
+  summary: string;
+  at: string;
+}
+
 export interface PyModelStatus {
   engine: string;
   trainedEpochs: number;
   totalEvents: number;
   vocabSize: number;
   categoriesCount: number;
+  trainedFeaturesCount?: number;
+  autoDiscoveredFeaturesCount?: number;
+  autoDiscoveryActive?: boolean;
+  lastFeatureSyncAt?: string;
   learnedRulesCount: number;
   urlsImportedCount: number;
   lastTrainedAt: string;
@@ -56,6 +83,8 @@ export interface PyModelStatus {
   topSearches: { query: string; count: number }[];
   topCategories: { category: string; score: number }[];
   activityBreakdown: Record<string, number>;
+  trainedFeatures?: TrainedAppFeature[];
+  recentFeatureEvents?: RecentFeatureTrainingEvent[];
   recentSuggestions: {
     text: string;
     category?: string;
@@ -216,15 +245,27 @@ export async function teachPyModel(input: {
   return data.status;
 }
 
+export async function syncPyModelFeatures(): Promise<PyModelStatus> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/pymodel/sync-features', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ force: true }),
+  });
+  const data = await parseJsonOrThrow<{ ok: boolean; status: PyModelStatus }>(res);
+  return data.status;
+}
+
 /**
  * Fire-and-forget auto-training signal collector for real user searches, suggestions,
- * feedback, and marketplace activities. Never blocks UI or leaks private data.
+ * feedback, and marketplace or feature activities. Never blocks UI or leaks private data.
  */
 export async function logUserTrainingSignal(signal: {
-  eventType: 'search' | 'suggestion' | 'feedback' | 'activity';
+  eventType: 'search' | 'suggestion' | 'feedback' | 'activity' | 'feature_event';
   text?: string;
   category?: string;
   action?: string;
+  featureKey?: string;
   rating?: number;
   userLabel?: string;
 }): Promise<void> {

@@ -1,16 +1,31 @@
 #!/usr/bin/env python3
 """
-D-Zone Internal Python Intelligence & Auto-Training Engine.
+D-Zone Internal Python ML & Continuous Auto-Training Engine (v2).
 
-Pure Python 3 standard-library implementation providing:
-1. Safe public URL fetcher & structured product/service detail extractor (with SSRF protections).
-2. Online self-training Multinomial Naive Bayes + TF-IDF knowledge/retrieval model.
-3. Continuous auto-training from real user searches, suggestions, feedback, activities, and admin rules.
-4. Natural-language task execution (URL extraction, categorization, trend/feedback analysis,
-   catalog/stock audit, copy drafting, and direct rule teaching).
+Pure Python 3 standard-library ML engine providing:
+1. Full-App Feature Intelligence trained across every D-Zone feature:
+   - 12-Department Storefront & Smart Variant Matrix (Free Size / Standard / Multi-Variant)
+   - 8-Category Home Services Marketplace & Provider Hub
+   - Conversational Listing Agent & SSRF-Safe Public URL Extractor (Instagram & E-Commerce)
+   - Seller Partner Hub (Catalog, Orders, Commissions, Payouts)
+   - Assisted Medicines & Kirana Attachment Ordering Desk
+   - Customer Support Ticketing & SLA Violation Tracking
+   - Employee Portal & Delivery Boy Dispatch (Picked -> Taken -> Delivered)
+   - Customer Reviews & Automated Seller Score (0-100)
+   - Refund & Replacement Orders with Rider Pickup & Replacement Dispatch
+   - Mandatory Cancellation Reasons & Automatic Review Comment Auto-Reply
+   - Admin Command Center, Finance Ledger & Staff RBAC
+2. Automatic Future Feature Discovery & Self-Training:
+   - Fingerprint-based scanner inspects src/components/*.tsx, server.ts /api/* routes,
+     and data/*.json operational stores (strictly confined inside BASE_DIR, read-only, PII-free).
+   - Whenever a new component, API route, data store, or runtime feature event appears in the future,
+     the engine automatically registers the new feature and retrains its Naive Bayes + TF-IDF weights.
+3. Continuous online auto-training from searches, suggestions, feedback, activities,
+   operational mutations, and admin rules.
 """
 
 import base64
+import hashlib
 import html
 import ipaddress
 import json
@@ -23,18 +38,21 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections import Counter, defaultdict
+from collections import Counter
 from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE_DIR = os.path.realpath(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 STATE_PATH = os.path.join(DATA_DIR, "pymodel_state.json")
+COMPONENTS_DIR = os.path.join(BASE_DIR, "src", "components")
+SERVER_FILE_PATH = os.path.join(BASE_DIR, "server.ts")
 
 MAX_FETCH_BYTES = 1_500_000
 MAX_IMAGE_BYTES = 1_200_000
 FETCH_TIMEOUT_SECS = 8
 MAX_REDIRECTS = 5
+MAX_SCAN_FILE_BYTES = 2_000_000
 
 PRODUCT_CATEGORIES = [
     "Groceries & Essentials",
@@ -62,20 +80,238 @@ SERVICE_CATEGORIES = [
     "Smart Locks & CCTV Install",
 ]
 
-# Bootstrap domain priors so the Naive Bayes classifier works immediately on turn 1
-# and improves continuously as real user searches, feedback, suggestions, and imports arrive.
+# Complete baseline corpus covering every built-in D-Zone app feature.
+# Future features added to src/components, server.ts (/api/*), or data/*.json are
+# discovered and added to feature_registry automatically without editing this file.
+CORE_APP_FEATURES: List[Dict[str, Any]] = [
+    {
+        "featureId": "storefront_catalog",
+        "name": "12-Department Storefront & Catalog",
+        "domain": "Commerce",
+        "components": ["BuyerStorefront.tsx", "ProductDetailModal.tsx", "CartDrawer.tsx", "WishlistDrawer.tsx"],
+        "endpoints": ["/api/sellers/scores", "/api/reviews"],
+        "dataStores": [],
+        "capabilities": [
+            "12 flagship product departments",
+            "Live search, department filtering & sorting",
+            "Wishlist, cart drawer & multi-payment checkout (UPI/Card/COD)",
+            "Smart Single-Variant (Free Size for Sarees/Accessories, Standard for Laptops/Appliances) vs Multi-Size stock",
+        ],
+        "trainingCorpus": (
+            "storefront catalog shopping cart wishlist checkout 12 departments product search "
+            "groceries mobiles fashion apparel electronics appliances home kitchen beauty furniture sports toys health books "
+            "free size saree dupatta standard laptop single variant multi size stock inventory"
+        ),
+    },
+    {
+        "featureId": "home_services",
+        "name": "Home Services Marketplace & Provider Hub",
+        "domain": "Services",
+        "components": ["ServiceBuyerView.tsx", "ServiceSupplierDashboard.tsx"],
+        "endpoints": ["/api/agent/intake"],
+        "dataStores": [],
+        "capabilities": [
+            "8 verified home service categories",
+            "Slot booking, service warranty & provider scheduling",
+            "Service supplier dashboard & booking fulfillment",
+        ],
+        "trainingCorpus": (
+            "home services salon spa grooming ac appliance repair cleaning pest control electrician plumber carpenter "
+            "painting waterproofing ro water purifier smart locks cctv service provider booking warranty slots"
+        ),
+    },
+    {
+        "featureId": "conversational_agent",
+        "name": "Add with Agent & Public URL Extractor",
+        "domain": "Automation",
+        "components": ["AddWithAgentModal.tsx"],
+        "endpoints": ["/api/agent/intake", "/api/pymodel/extract-url"],
+        "dataStores": [],
+        "capabilities": [
+            "Chat-guided listing creation for Products, Services, Employees & Finance",
+            "Automatic Instagram & e-commerce public URL metadata + image extraction",
+            "Automatic smart category and Free Size / Standard variant inference",
+        ],
+        "trainingCorpus": (
+            "add with agent chat assistant intake product listing service listing employee onboarding finance entry "
+            "instagram url link extract fetch photo image upload auto categorize fill fields"
+        ),
+    },
+    {
+        "featureId": "seller_hub",
+        "name": "Seller Partner Hub & Payout Settlements",
+        "domain": "Seller Operations",
+        "components": ["SellerDashboard.tsx", "SellerReturnsTab.tsx", "SellerReviewsScoreTab.tsx"],
+        "endpoints": ["/api/delivery/dispatch", "/api/returns", "/api/reviews", "/api/orders/cancellations"],
+        "dataStores": [],
+        "capabilities": [
+            "Seller onboarding, catalog & per-variant stock management",
+            "Order confirmation, packing & auto-handoff to Delivery Boy",
+            "8% commission ledger, CSV export & UPI/Bank T+2 payout withdrawals",
+        ],
+        "trainingCorpus": (
+            "seller hub dashboard store profile catalog stock restock sku order confirm pack dispatch "
+            "gross sales net earnings commission payout settlement bank upi gst csv analytics"
+        ),
+    },
+    {
+        "featureId": "assisted_medicines_kirana",
+        "name": "Assisted Medicines & Kirana Attachment Orders",
+        "domain": "Assisted Commerce",
+        "components": ["OrderByAttachmentModal.tsx", "SupportAttachmentViewer.tsx"],
+        "endpoints": ["/api/assisted-orders", "/api/assisted-orders/:orderId"],
+        "dataStores": ["assisted_orders.json"],
+        "capabilities": [
+            "Customer uploads medicine prescription or handwritten/PDF kirana item list",
+            "Auto-routes to Pharmacy or Kirana support specialist desk",
+            "Support agent calls customer to confirm items & pricing, then places order & packs for Delivery Boy",
+        ],
+        "trainingCorpus": (
+            "medicine prescription pharmacy tablet syrup kirana grocery list attachment upload photo pdf "
+            "assisted order support call confirm place order specialist desk pack delivery"
+        ),
+    },
+    {
+        "featureId": "customer_support_sla",
+        "name": "Customer Support Desk & SLA Violation Engine",
+        "domain": "Support",
+        "components": ["CustomerSupportView.tsx", "EmployeeSupportDesk.tsx"],
+        "endpoints": ["/api/support/tickets", "/api/support/tickets/:ticketId"],
+        "dataStores": ["support_tickets.json"],
+        "capabilities": [
+            "Customer ticket raising with category, priority & file attachments",
+            "Automated SLA response/resolution deadlines & live SLA breach detection",
+            "Employee assignment, escalation, conversation replies & resolution workflow",
+        ],
+        "trainingCorpus": (
+            "customer support ticket helpdesk issue complaint escalation sla violation breach overdue "
+            "response time resolution priority urgent high medium low open in progress resolved closed"
+        ),
+    },
+    {
+        "featureId": "delivery_boy_dispatch",
+        "name": "Employee Delivery Boy Dispatch Pipeline",
+        "domain": "Logistics",
+        "components": ["EmployeeDeliveryDesk.tsx", "EmployeePortal.tsx"],
+        "endpoints": ["/api/delivery/dispatch", "/api/delivery/dispatches", "/api/delivery/dispatches/:dispatchId"],
+        "dataStores": ["delivery_dispatches.json"],
+        "capabilities": [
+            "Automatic routing of every packed Marketplace, Assisted, Return Pickup & Replacement parcel",
+            "3-step rider workflow: 1. Picked -> 2. Taken (Out for Delivery) -> 3. Delivered",
+            "Automatic live status sync to both Seller and Buyer dashboards + COD alert",
+        ],
+        "trainingCorpus": (
+            "delivery boy rider dispatch parcel packed ready for pickup picked taken out for delivery delivered "
+            "tracking awb cod cash on delivery handover note logistics shipment return pickup replacement delivery"
+        ),
+    },
+    {
+        "featureId": "reviews_seller_score",
+        "name": "Customer Reviews & Automated Seller Score",
+        "domain": "Trust & Reputation",
+        "components": ["WriteReviewModal.tsx", "SellerReviewsScoreTab.tsx", "ProductDetailModal.tsx"],
+        "endpoints": ["/api/reviews", "/api/reviews/:reviewId/reply", "/api/sellers/scores"],
+        "dataStores": ["customer_reviews.json"],
+        "capabilities": [
+            "Verified 1-5 star ratings and comments on delivered or cancelled orders",
+            "Automated 0-100 Seller Score, tiering (Top Rated / Trusted / Growing / Needs Improvement), 5-1 star breakdown",
+            "Public seller responses & cancellation reason auto-reply integration",
+        ],
+        "trainingCorpus": (
+            "customer review rating stars 5 star feedback seller score reputation leaderboard tier "
+            "top rated trusted verified buyer comment seller reply sentiment positive negative"
+        ),
+    },
+    {
+        "featureId": "refunds_replacements",
+        "name": "Refund & Replacement Order Management",
+        "domain": "Post-Order",
+        "components": ["ReturnReplaceModal.tsx", "SellerReturnsTab.tsx", "BuyerAccountView.tsx"],
+        "endpoints": ["/api/returns", "/api/returns/:requestId"],
+        "dataStores": ["return_requests.json"],
+        "capabilities": [
+            "Buyer Refund (REF-...) and Replacement (RPL-...) requests on delivered orders",
+            "Seller approval triggers Delivery Boy return pickup automatically",
+            "Packed replacements route to Delivery Boy and auto-complete on delivery",
+        ],
+        "trainingCorpus": (
+            "refund replacement return order exchange defective damaged wrong size wrong item "
+            "pickup scheduled picked up replacement packed refund completed upi original payment"
+        ),
+    },
+    {
+        "featureId": "cancellations_auto_reply",
+        "name": "Mandatory Cancellation Reasons & Review Auto-Reply",
+        "domain": "Accountability",
+        "components": ["CancelOrderModal.tsx", "BuyerAccountView.tsx", "SellerDashboard.tsx"],
+        "endpoints": ["/api/orders/cancellations"],
+        "dataStores": ["order_cancellations.json"],
+        "capabilities": [
+            "Mandatory reason category + detailed explanation whenever Buyer or Seller cancels an order",
+            "Displayed transparently on cancelled orders for both parties",
+            "Automatically attached as an official Auto-Reply comment when a customer reviews that cancelled order",
+        ],
+        "trainingCorpus": (
+            "cancel order cancellation reason buyer cancelled seller cancelled out of stock quality check "
+            "changed mind auto reply review comment official explanation accountability"
+        ),
+    },
+    {
+        "featureId": "admin_employee_rbac",
+        "name": "Admin Command Center, Finance & Staff RBAC",
+        "domain": "Governance",
+        "components": ["AdminDashboard.tsx", "EmployeePortal.tsx", "RoleSelectorScreen.tsx"],
+        "endpoints": ["/api/access/me", "/api/access/admins", "/api/access/sync-employees"],
+        "dataStores": ["access_registry.json"],
+        "capabilities": [
+            "Strict role-based access gating Admin & Employee portals from normal buyers/sellers",
+            "Multi-admin email grants, employee directory sync & payroll/finance ledger",
+            "Platform-wide revenue, orders, sellers & operational oversight",
+        ],
+        "trainingCorpus": (
+            "admin command center employee portal rbac access control grant admin email staff directory "
+            "finance ledger revenue expense payroll operations governance oversight"
+        ),
+    },
+    {
+        "featureId": "internal_python_ml",
+        "name": "Internal Python ML & Auto-Training Hub",
+        "domain": "Intelligence",
+        "components": ["InternalPythonModelPanel.tsx"],
+        "endpoints": [
+            "/api/pymodel/status",
+            "/api/pymodel/ask",
+            "/api/pymodel/teach",
+            "/api/pymodel/signal",
+            "/api/pymodel/extract-url",
+            "/api/pymodel/sync-features",
+        ],
+        "dataStores": ["pymodel_state.json"],
+        "capabilities": [
+            "Online Multinomial Naive Bayes + TF-IDF category & feature intelligence",
+            "Automatic future feature discovery across components, API routes & data stores",
+            "Real-time auto-training from searches, suggestions, feedback & operational events",
+        ],
+        "trainingCorpus": (
+            "python ml model auto train machine learning epochs vocabulary naive bayes tf-idf "
+            "feature discovery auto sync rules analytics search trends feedback sentiment"
+        ),
+    },
+]
+
+# Bootstrap domain priors for product & service classification
 SEED_CATEGORY_DOCS: Dict[str, List[str]] = {
     "Groceries & Essentials": [
-        "organic basmati rice atta flour dal oil spice tea coffee sugar salt biscuits snacks grocery pack kg gram ml litre",
+        "organic basmati rice atta flour dal oil spice tea coffee sugar salt biscuits snacks grocery kirana pack kg gram ml litre",
     ],
     "Mobiles & Tablets": [
         "smartphone 5g mobile phone iphone galaxy pixel tablet ipad android ram storage 128gb 256gb 512gb dual sim charger",
     ],
     "Apparel & Fashion": [
-        "kurta saree shirt tshirt jeans dress jacket blazer trouser denim cotton silk linen wear clothing fashion men women ethnic",
+        "kurta saree dupatta lehenga shirt tshirt jeans dress jacket blazer trouser denim cotton silk linen wear clothing fashion men women ethnic",
     ],
     "Electronics & Audio": [
-        "earbuds headphones speaker bluetooth laptop smartwatch powerbank keyboard mouse camera wireless anc audio electronics usb",
+        "earbuds headphones speaker bluetooth laptop macbook smartwatch powerbank keyboard mouse camera wireless anc audio electronics usb",
     ],
     "TVs & Appliances": [
         "smart tv led oled washing machine refrigerator fridge microwave air conditioner ac inverter cooler geyser mixer grinder",
@@ -96,7 +332,7 @@ SEED_CATEGORY_DOCS: Dict[str, List[str]] = {
         "diaper stroller baby wipes toy lego puzzle plush doll board game kids infant bottle cradle",
     ],
     "Health & Wellness": [
-        "protein whey vitamin supplement thermometer oximeter blood pressure monitor ayurvedic immunity toothbrush wellness health",
+        "medicine prescription pharmacy tablet capsule syrup protein whey vitamin supplement thermometer oximeter blood pressure monitor ayurvedic immunity toothbrush wellness health",
     ],
     "Books, Stationery & Auto": [
         "book novel notebook pen diary marker car accessory helmet cover tire inflator dashcam stationery paperback",
@@ -130,10 +366,12 @@ SEED_CATEGORY_DOCS: Dict[str, List[str]] = {
 POSITIVE_WORDS = {
     "great", "good", "love", "fast", "awesome", "excellent", "helpful", "clean", "best",
     "smooth", "easy", "nice", "perfect", "reliable", "quick", "happy", "amazing", "like",
+    "resolved", "delivered", "fresh", "authentic", "quality", "satisfied",
 }
 NEGATIVE_WORDS = {
     "bad", "slow", "broken", "bug", "error", "issue", "problem", "late", "missing", "hard",
     "confusing", "expensive", "damaged", "delay", "worst", "hate", "fail", "crash", "poor",
+    "defective", "breached", "violation", "cancelled", "wrong", "refund", "stuck", "expired",
 }
 
 STOPWORDS = {
@@ -142,10 +380,51 @@ STOPWORDS = {
     "where", "how", "why", "who", "please", "want", "need", "make", "give", "show", "get",
 }
 
+PII_FIELD_SUBSTRINGS = (
+    "email", "phone", "address", "postal", "pincode", "password", "secret", "token",
+    "upi", "ifsc", "account", "gst", "card", "cvv", "base64", "dataurl", "attachment",
+)
+
+
+def now_utc_iso() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
 
 def tokenize(text: str) -> List[str]:
     cleaned = re.sub(r"[^a-z0-9]+", " ", (text or "").lower())
     return [tok for tok in cleaned.split() if len(tok) >= 2 and tok not in STOPWORDS]
+
+
+def slugify_feature_id(raw: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "_", (raw or "").lower()).strip("_")
+    return slug[:48] or "general_feature"
+
+
+def humanize_identifier(raw: str) -> str:
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", raw or "")
+    spaced = re.sub(r"[_\-/\.]+", " ", spaced)
+    words = [w for w in spaced.split() if w.lower() not in ("tsx", "ts", "json", "api")]
+    return " ".join(w.capitalize() for w in words).strip() or "Custom Feature"
+
+
+def is_safe_confined_path(target_path: str, allowed_root: str) -> bool:
+    real_root = os.path.realpath(allowed_root)
+    real_target = os.path.realpath(target_path)
+    return real_target == real_root or real_target.startswith(real_root + os.sep)
+
+
+def safe_read_json_list_or_dict(file_path: str) -> Any:
+    if not is_safe_confined_path(file_path, DATA_DIR):
+        return None
+    if not os.path.isfile(file_path):
+        return None
+    try:
+        if os.path.getsize(file_path) > MAX_SCAN_FILE_BYTES:
+            return None
+        with open(file_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
 
 
 def default_state() -> Dict[str, Any]:
@@ -163,13 +442,21 @@ def default_state() -> Dict[str, Any]:
         word_counts[cat] = wc
 
     return {
-        "version": 1,
+        "version": 2,
         "trained_epochs": 1,
         "total_events": 0,
-        "last_trained_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "last_trained_at": now_utc_iso(),
         "doc_counts": doc_counts,
         "word_counts": word_counts,
         "vocab": vocab,
+        "feature_doc_counts": {},
+        "feature_word_counts": {},
+        "feature_vocab": {},
+        "feature_registry": {},
+        "feature_fingerprint": "",
+        "last_feature_sync_at": "",
+        "auto_discovered_count": 0,
+        "ops_snapshot_metrics": {},
         "search_counts": {},
         "activity_counts": {},
         "category_interest": {},
@@ -177,14 +464,25 @@ def default_state() -> Dict[str, Any]:
         "feedback": [],
         "learned_rules": [],
         "url_history": [],
+        "recent_feature_events": [],
         "sentiment_totals": {"positive": 0, "neutral": 0, "negative": 0},
     }
+
+
+def ensure_state_schema(st: Dict[str, Any]) -> Dict[str, Any]:
+    base = default_state()
+    for k, v in base.items():
+        if k not in st:
+            st[k] = v
+    st["version"] = 2
+    return st
 
 
 def load_state() -> Dict[str, Any]:
     os.makedirs(DATA_DIR, exist_ok=True)
     if not os.path.exists(STATE_PATH):
         st = default_state()
+        sync_all_app_features(st, force=True)
         save_state(st)
         return st
     try:
@@ -192,9 +490,14 @@ def load_state() -> Dict[str, Any]:
             st = json.load(f)
         if not isinstance(st, dict) or "word_counts" not in st:
             st = default_state()
+        st = ensure_state_schema(st)
+        # Auto-detect any newly added components, API routes, or operational data updates!
+        if sync_all_app_features(st, force=False):
+            save_state(st)
         return st
     except Exception:
         st = default_state()
+        sync_all_app_features(st, force=True)
         save_state(st)
         return st
 
@@ -233,11 +536,34 @@ def train_nb_document(state: Dict[str, Any], category: str, text: str, weight: i
     word_counts = state.setdefault("word_counts", {})
     vocab = state.setdefault("vocab", {})
 
-    doc_counts[category] = int(doc_counts.get(category, 0)) + max(1, weight)
+    w = max(1, int(weight))
+    doc_counts[category] = int(doc_counts.get(category, 0)) + w
     cat_wc = word_counts.setdefault(category, {})
     for tok in toks:
-        cat_wc[tok] = int(cat_wc.get(tok, 0)) + max(1, weight)
-        vocab[tok] = int(vocab.get(tok, 0)) + max(1, weight)
+        cat_wc[tok] = int(cat_wc.get(tok, 0)) + w
+        vocab[tok] = int(vocab.get(tok, 0)) + w
+
+
+def train_feature_document(
+    state: Dict[str, Any],
+    feature_id: str,
+    text: str,
+    weight: int = 1,
+) -> None:
+    fid = slugify_feature_id(feature_id)
+    toks = tokenize(text)
+    if not toks:
+        return
+    f_docs = state.setdefault("feature_doc_counts", {})
+    f_words = state.setdefault("feature_word_counts", {})
+    f_vocab = state.setdefault("feature_vocab", {})
+
+    w = max(1, int(weight))
+    f_docs[fid] = int(f_docs.get(fid, 0)) + w
+    fw = f_words.setdefault(fid, {})
+    for tok in toks:
+        fw[tok] = int(fw.get(tok, 0)) + w
+        f_vocab[tok] = int(f_vocab.get(tok, 0)) + w
 
 
 def classify_text(
@@ -255,7 +581,6 @@ def classify_text(
     if not candidates:
         candidates = list(PRODUCT_CATEGORIES)
 
-    # Check direct learned keyword overrides first
     lower_text = (text or "").lower()
     for rule in reversed(state.get("learned_rules", [])):
         if rule.get("kind") == "category_mapping":
@@ -278,13 +603,525 @@ def classify_text(
             score += math.log((count + 1.0) / denom)
         log_scores[cat] = score
 
-    # Softmax normalization for calibrated probabilities
     max_log = max(log_scores.values())
     exps = {c: math.exp(s - max_log) for c, s in log_scores.items()}
     exp_sum = sum(exps.values()) or 1.0
     probs = sorted(((c, round(v / exp_sum, 4)) for c, v in exps.items()), key=lambda x: x[1], reverse=True)
     best_cat, best_prob = probs[0]
     return best_cat, best_prob, probs[:3]
+
+
+def classify_feature(state: Dict[str, Any], text: str) -> Tuple[str, float, List[Tuple[str, float]]]:
+    toks = tokenize(text)
+    f_docs: Dict[str, int] = state.get("feature_doc_counts", {})
+    f_words: Dict[str, Dict[str, int]] = state.get("feature_word_counts", {})
+    candidates = list(f_docs.keys())
+    if not candidates:
+        return "storefront_catalog", 0.5, [("storefront_catalog", 0.5)]
+
+    vocab_size = max(1, len(state.get("feature_vocab", {})))
+    total_docs = sum(max(1, int(f_docs.get(c, 1))) for c in candidates)
+    log_scores: Dict[str, float] = {}
+
+    for fid in candidates:
+        prior = math.log(max(1, int(f_docs.get(fid, 1))) / total_docs)
+        fw = f_words.get(fid, {})
+        total_w = sum(fw.values())
+        denom = total_w + vocab_size
+        score = prior
+        for tok in toks:
+            score += math.log((int(fw.get(tok, 0)) + 1.0) / denom)
+        log_scores[fid] = score
+
+    max_log = max(log_scores.values())
+    exps = {c: math.exp(s - max_log) for c, s in log_scores.items()}
+    exp_sum = sum(exps.values()) or 1.0
+    probs = sorted(((c, round(v / exp_sum, 4)) for c, v in exps.items()), key=lambda x: x[1], reverse=True)
+    return probs[0][0], probs[0][1], probs[:3]
+
+
+# ==================== AUTOMATIC FULL-APP & FUTURE FEATURE DISCOVERY ====================
+
+def compute_app_fingerprint() -> str:
+    """Fast deterministic fingerprint of all UI components, API routes, and operational JSON stores."""
+    parts: List[str] = ["v2"]
+
+    if os.path.isdir(COMPONENTS_DIR) and is_safe_confined_path(COMPONENTS_DIR, BASE_DIR):
+        for fname in sorted(os.listdir(COMPONENTS_DIR)):
+            if fname.endswith(".tsx"):
+                fpath = os.path.join(COMPONENTS_DIR, fname)
+                try:
+                    st = os.stat(fpath)
+                    parts.append(f"c:{fname}:{int(st.st_mtime)}:{st.st_size}")
+                except OSError:
+                    continue
+
+    if os.path.isfile(SERVER_FILE_PATH) and is_safe_confined_path(SERVER_FILE_PATH, BASE_DIR):
+        try:
+            st = os.stat(SERVER_FILE_PATH)
+            parts.append(f"s:server.ts:{int(st.st_mtime)}:{st.st_size}")
+        except OSError:
+            pass
+
+    if os.path.isdir(DATA_DIR) and is_safe_confined_path(DATA_DIR, BASE_DIR):
+        for fname in sorted(os.listdir(DATA_DIR)):
+            if not fname.endswith(".json") or fname == "pymodel_state.json":
+                continue
+            fpath = os.path.join(DATA_DIR, fname)
+            try:
+                st = os.stat(fpath)
+                parts.append(f"d:{fname}:{int(st.st_mtime)}:{st.st_size}")
+            except OSError:
+                continue
+
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()[:24]
+
+
+def scan_server_api_routes() -> Dict[str, List[str]]:
+    """Read-only regex scan of server.ts to discover all /api/* routes grouped by feature prefix."""
+    grouped: Dict[str, List[str]] = {}
+    if not os.path.isfile(SERVER_FILE_PATH) or not is_safe_confined_path(SERVER_FILE_PATH, BASE_DIR):
+        return grouped
+    try:
+        with open(SERVER_FILE_PATH, "r", encoding="utf-8", errors="ignore") as f:
+            src = f.read(MAX_SCAN_FILE_BYTES)
+    except Exception:
+        return grouped
+
+    pattern = re.compile(r"""app\.(get|post|put|patch|delete)\(\s*['"](/api/[^'"]+)['"]""", re.IGNORECASE)
+    for method, route in pattern.findall(src):
+        segs = [s for s in route.split("/") if s]
+        if len(segs) < 2:
+            continue
+        group_key = slugify_feature_id(segs[1])
+        label = f"{method.upper()} {route}"
+        arr = grouped.setdefault(group_key, [])
+        if label not in arr:
+            arr.append(label)
+    return grouped
+
+
+def extract_non_pii_text_from_record(rec: Any) -> str:
+    """Safely extracts non-PII domain words from arbitrary future JSON store records."""
+    if not isinstance(rec, dict):
+        return ""
+    tokens_out: List[str] = []
+    for k, v in rec.items():
+        kl = str(k).lower()
+        if any(pii in kl for pii in PII_FIELD_SUBSTRINGS):
+            continue
+        if isinstance(v, str):
+            val = v.strip()
+            if val and not val.startswith("data:") and len(val) <= 220 and "@" not in val:
+                tokens_out.append(val)
+        elif isinstance(v, (int, float)) and kl in ("rating", "quantity", "priority"):
+            tokens_out.append(f"{kl} {v}")
+    return " ".join(tokens_out)[:450]
+
+
+def scan_component_keywords(component_filename: str) -> Tuple[str, List[str]]:
+    """Extracts safe UI headings/labels from a React component to train on newly added UI features."""
+    fpath = os.path.join(COMPONENTS_DIR, component_filename)
+    if not is_safe_confined_path(fpath, COMPONENTS_DIR) or not os.path.isfile(fpath):
+        return humanize_identifier(component_filename), []
+    try:
+        with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+            src = f.read(180_000)
+    except Exception:
+        return humanize_identifier(component_filename), []
+
+    headings = re.findall(r"<h[1-3][^>]*>\s*([^<{]{3,80})\s*</h[1-3]>", src)
+    clean_headings = []
+    for h in headings:
+        h_clean = " ".join(html.unescape(h).split()).strip()
+        if len(h_clean) >= 3 and h_clean not in clean_headings:
+            clean_headings.append(h_clean)
+        if len(clean_headings) >= 5:
+            break
+
+    title = clean_headings[0] if clean_headings else humanize_identifier(component_filename)
+    return title, clean_headings
+
+
+def collect_live_operational_metrics() -> Dict[str, Any]:
+    """Reads all operational data/*.json stores safely (PII-free) for training & live ML reports."""
+    metrics: Dict[str, Any] = {
+        "support": {"total": 0, "open": 0, "resolved": 0, "slaBreached": 0, "byCategory": {}, "texts": []},
+        "assisted": {"total": 0, "medicines": 0, "kirana": 0, "awaitingCall": 0, "packed": 0, "delivered": 0, "texts": []},
+        "delivery": {"total": 0, "readyForPickup": 0, "picked": 0, "taken": 0, "delivered": 0, "returnPickups": 0, "replacements": 0, "texts": []},
+        "reviews": {"total": 0, "avgRating": 0.0, "autoReplied": 0, "sellerCount": 0, "topSellers": [], "texts": []},
+        "returns": {"total": 0, "refunds": 0, "replacements": 0, "open": 0, "completed": 0, "topReasons": {}, "texts": []},
+        "cancellations": {"total": 0, "byBuyer": 0, "bySeller": 0, "topReasons": {}, "texts": []},
+        "access": {"adminsCount": 0, "employeesCount": 0},
+        "customStores": {},
+    }
+
+    # 1. Support Tickets & SLA Violations
+    tickets = safe_read_json_list_or_dict(os.path.join(DATA_DIR, "support_tickets.json"))
+    if isinstance(tickets, list):
+        now_ms = int(time.time() * 1000)
+        by_cat: Counter = Counter()
+        for t in tickets:
+            if not isinstance(t, dict):
+                continue
+            metrics["support"]["total"] += 1
+            st = str(t.get("status") or "open").lower()
+            if st in ("resolved", "closed"):
+                metrics["support"]["resolved"] += 1
+            else:
+                metrics["support"]["open"] += 1
+            breached = bool(t.get("slaBreached"))
+            due_str = str(t.get("slaDueAt") or "")
+            if not breached and st not in ("resolved", "closed") and due_str:
+                try:
+                    # ISO check
+                    t_due = time.mktime(time.strptime(due_str[:19], "%Y-%m-%dT%H:%M:%S")) * 1000
+                    if now_ms > t_due:
+                        breached = True
+                except Exception:
+                    pass
+            if breached:
+                metrics["support"]["slaBreached"] += 1
+            cat = str(t.get("category") or "General").strip()
+            by_cat[cat] += 1
+            subj = str(t.get("subject") or "").strip()[:140]
+            if subj:
+                metrics["support"]["texts"].append(f"{cat} {st} {subj}")
+        metrics["support"]["byCategory"] = dict(by_cat.most_common(6))
+
+    # 2. Assisted Medicines & Kirana Orders
+    assisted = safe_read_json_list_or_dict(os.path.join(DATA_DIR, "assisted_orders.json"))
+    if isinstance(assisted, list):
+        for ao in assisted:
+            if not isinstance(ao, dict):
+                continue
+            metrics["assisted"]["total"] += 1
+            desk = str(ao.get("desk") or "kirana").lower()
+            if desk == "medicines":
+                metrics["assisted"]["medicines"] += 1
+            else:
+                metrics["assisted"]["kirana"] += 1
+            st = str(ao.get("status") or "").lower()
+            if st in ("submitted", "awaiting_call", "called_pending_confirmation"):
+                metrics["assisted"]["awaitingCall"] += 1
+            elif st == "packed":
+                metrics["assisted"]["packed"] += 1
+            elif st == "delivered":
+                metrics["assisted"]["delivered"] += 1
+            items = ao.get("items") if isinstance(ao.get("items"), list) else []
+            item_names = " ".join(str(i.get("name") or "") for i in items[:8] if isinstance(i, dict))
+            metrics["assisted"]["texts"].append(f"{desk} {st} {item_names}".strip())
+
+    # 3. Delivery Boy Dispatches
+    dispatches = safe_read_json_list_or_dict(os.path.join(DATA_DIR, "delivery_dispatches.json"))
+    if isinstance(dispatches, list):
+        for d in dispatches:
+            if not isinstance(d, dict):
+                continue
+            metrics["delivery"]["total"] += 1
+            stage = str(d.get("stage") or "ready_for_pickup").lower()
+            if stage == "ready_for_pickup":
+                metrics["delivery"]["readyForPickup"] += 1
+            elif stage == "picked":
+                metrics["delivery"]["picked"] += 1
+            elif stage == "taken":
+                metrics["delivery"]["taken"] += 1
+            elif stage == "delivered":
+                metrics["delivery"]["delivered"] += 1
+            src = str(d.get("sourceType") or "marketplace").lower()
+            if src == "return_pickup":
+                metrics["delivery"]["returnPickups"] += 1
+            elif src == "replacement":
+                metrics["delivery"]["replacements"] += 1
+            title = str(d.get("productTitle") or "").strip()[:120]
+            metrics["delivery"]["texts"].append(f"{src} {stage} {title}".strip())
+
+    # 4. Customer Reviews & Seller Score Summary
+    reviews = safe_read_json_list_or_dict(os.path.join(DATA_DIR, "customer_reviews.json"))
+    if isinstance(reviews, list):
+        rating_sum = 0
+        seller_ratings: Dict[str, List[int]] = {}
+        seller_names: Dict[str, str] = {}
+        for r in reviews:
+            if not isinstance(r, dict):
+                continue
+            metrics["reviews"]["total"] += 1
+            rt = int(r.get("rating") or 5)
+            rating_sum += rt
+            sid = str(r.get("sellerId") or "")
+            sname = str(r.get("storeName") or "Seller")
+            if sid:
+                seller_ratings.setdefault(sid, []).append(rt)
+                seller_names[sid] = sname
+            cmts = r.get("comments") if isinstance(r.get("comments"), list) else []
+            if any(isinstance(c, dict) and c.get("isAutoReply") for c in cmts):
+                metrics["reviews"]["autoReplied"] += 1
+            txt = f"{r.get('productTitle', '')} {r.get('title', '')} {r.get('comment', '')}".strip()[:220]
+            if txt:
+                metrics["reviews"]["texts"].append(txt)
+        if metrics["reviews"]["total"] > 0:
+            metrics["reviews"]["avgRating"] = round(rating_sum / metrics["reviews"]["total"], 2)
+        metrics["reviews"]["sellerCount"] = len(seller_ratings)
+        ranked = []
+        for sid, rlist in seller_ratings.items():
+            avg = sum(rlist) / len(rlist)
+            pos = sum(1 for x in rlist if x >= 4) / len(rlist)
+            score = max(0, min(100, round((avg / 5.0) * 75 + pos * 25)))
+            ranked.append({"storeName": seller_names.get(sid, sid), "score": score, "avgRating": round(avg, 2), "reviews": len(rlist)})
+        ranked.sort(key=lambda x: (x["score"], x["reviews"]), reverse=True)
+        metrics["reviews"]["topSellers"] = ranked[:5]
+
+    # 5. Refunds & Replacements
+    returns = safe_read_json_list_or_dict(os.path.join(DATA_DIR, "return_requests.json"))
+    if isinstance(returns, list):
+        reason_c: Counter = Counter()
+        for rr in returns:
+            if not isinstance(rr, dict):
+                continue
+            metrics["returns"]["total"] += 1
+            rtype = str(rr.get("type") or "refund").lower()
+            if rtype == "replacement":
+                metrics["returns"]["replacements"] += 1
+            else:
+                metrics["returns"]["refunds"] += 1
+            st = str(rr.get("status") or "requested").lower()
+            if st == "completed":
+                metrics["returns"]["completed"] += 1
+            elif st != "rejected":
+                metrics["returns"]["open"] += 1
+            rc = str(rr.get("reasonCategory") or "Other").strip()
+            reason_c[rc] += 1
+            metrics["returns"]["texts"].append(f"{rtype} {st} {rc} {rr.get('productTitle', '')}".strip()[:200])
+        metrics["returns"]["topReasons"] = dict(reason_c.most_common(5))
+
+    # 6. Order Cancellations
+    cancels = safe_read_json_list_or_dict(os.path.join(DATA_DIR, "order_cancellations.json"))
+    if isinstance(cancels, list):
+        reason_c2: Counter = Counter()
+        for c in cancels:
+            if not isinstance(c, dict):
+                continue
+            metrics["cancellations"]["total"] += 1
+            actor = str(c.get("cancelledBy") or "buyer").lower()
+            if actor == "seller":
+                metrics["cancellations"]["bySeller"] += 1
+            else:
+                metrics["cancellations"]["byBuyer"] += 1
+            rc = str(c.get("reasonCategory") or "Other").strip()
+            reason_c2[rc] += 1
+            metrics["cancellations"]["texts"].append(f"cancelled by {actor} {rc} {c.get('reasonDetail', '')}".strip()[:200])
+        metrics["cancellations"]["topReasons"] = dict(reason_c2.most_common(5))
+
+    # 7. Access Registry (counts ONLY — never exposes emails/PII)
+    reg = safe_read_json_list_or_dict(os.path.join(DATA_DIR, "access_registry.json"))
+    if isinstance(reg, dict):
+        metrics["access"]["adminsCount"] = len(reg.get("adminEmails") or [])
+        metrics["access"]["employeesCount"] = len(reg.get("employees") or [])
+
+    # 8. Future Auto-Discovered Data Stores inside data/*.json!
+    known_stores = {
+        "pymodel_state.json",
+        "support_tickets.json",
+        "assisted_orders.json",
+        "delivery_dispatches.json",
+        "customer_reviews.json",
+        "return_requests.json",
+        "order_cancellations.json",
+        "access_registry.json",
+    }
+    if os.path.isdir(DATA_DIR) and is_safe_confined_path(DATA_DIR, BASE_DIR):
+        for fname in sorted(os.listdir(DATA_DIR)):
+            if not fname.endswith(".json") or fname in known_stores:
+                continue
+            raw = safe_read_json_list_or_dict(os.path.join(DATA_DIR, fname))
+            records = raw if isinstance(raw, list) else ([raw] if isinstance(raw, dict) else [])
+            sample_texts = [extract_non_pii_text_from_record(rec) for rec in records[:40]]
+            sample_texts = [s for s in sample_texts if s]
+            metrics["customStores"][fname] = {
+                "recordCount": len(records),
+                "sampleTexts": sample_texts[:25],
+            }
+
+    return metrics
+
+
+def sync_all_app_features(state: Dict[str, Any], force: bool = False) -> bool:
+    """
+    Trains the Python ML model across ALL current app features AND automatically
+    discovers & trains on any newly added React components, /api/* routes, or data/*.json stores.
+    Returns True if retraining ran (state changed), False if already up to date.
+    """
+    current_fp = compute_app_fingerprint()
+    if not force and state.get("feature_fingerprint") == current_fp and state.get("feature_registry"):
+        return False
+
+    now_iso = now_utc_iso()
+    registry: Dict[str, Dict[str, Any]] = state.setdefault("feature_registry", {})
+    # Rebuild feature classifier cleanly on full sync so weights stay balanced and drift-free
+    state["feature_doc_counts"] = {}
+    state["feature_word_counts"] = {}
+    state["feature_vocab"] = {}
+
+    known_components = set()
+    known_api_groups = {
+        "pymodel", "access", "agent", "support", "assisted_orders",
+        "delivery", "reviews", "sellers", "returns", "orders",
+    }
+
+    # 1. Register & train every built-in D-Zone app feature
+    for spec in CORE_APP_FEATURES:
+        fid = spec["featureId"]
+        for c in spec.get("components", []):
+            known_components.add(c)
+        prev = registry.get(fid, {})
+        samples = max(int(prev.get("runtimeEvents", 0)), 0)
+        entry = {
+            "featureId": fid,
+            "name": spec["name"],
+            "domain": spec["domain"],
+            "source": "core_app_feature",
+            "components": list(spec.get("components", [])),
+            "endpoints": list(spec.get("endpoints", [])),
+            "dataStores": list(spec.get("dataStores", [])),
+            "capabilities": list(spec.get("capabilities", [])),
+            "runtimeEvents": samples,
+            "trainedSamples": 1 + samples,
+            "lastTrainedAt": now_iso,
+            "autoDiscovered": False,
+        }
+        registry[fid] = entry
+        corpus = " ".join([
+            spec["name"],
+            spec["domain"],
+            " ".join(spec.get("capabilities", [])),
+            spec.get("trainingCorpus", ""),
+        ])
+        train_feature_document(state, fid, corpus, weight=3)
+
+    # 2. Auto-discover ANY newly added React feature components in src/components/*.tsx
+    infra_components = {
+        "AuthModal.tsx", "ErrorBoundary.tsx", "GlossySurface.tsx",
+        "MobileBottomNav.tsx", "Navbar.tsx", "SmartImage.tsx",
+    }
+    auto_discovered_total = 0
+
+    if os.path.isdir(COMPONENTS_DIR) and is_safe_confined_path(COMPONENTS_DIR, BASE_DIR):
+        for fname in sorted(os.listdir(COMPONENTS_DIR)):
+            if not fname.endswith(".tsx") or fname in known_components or fname in infra_components:
+                continue
+            fid = "ui_" + slugify_feature_id(fname[:-4])
+            title, headings = scan_component_keywords(fname)
+            prev = registry.get(fid, {})
+            runtime_ev = int(prev.get("runtimeEvents", 0))
+            registry[fid] = {
+                "featureId": fid,
+                "name": title,
+                "domain": "Auto-Discovered UI Feature",
+                "source": "auto_discovered_component",
+                "components": [fname],
+                "endpoints": prev.get("endpoints", []),
+                "dataStores": prev.get("dataStores", []),
+                "capabilities": headings or [f"Auto-discovered module from {fname}"],
+                "runtimeEvents": runtime_ev,
+                "trainedSamples": 1 + runtime_ev,
+                "lastTrainedAt": now_iso,
+                "autoDiscovered": True,
+            }
+            train_feature_document(state, fid, f"{title} {fname} {' '.join(headings)}", weight=2)
+            auto_discovered_total += 1
+
+    # 3. Auto-discover ANY newly added Express /api/* route groups in server.ts
+    api_groups = scan_server_api_routes()
+    for group_key, routes in api_groups.items():
+        if group_key in known_api_groups:
+            continue
+        fid = "api_" + slugify_feature_id(group_key)
+        nice_name = f"{humanize_identifier(group_key)} Service API"
+        prev = registry.get(fid, {})
+        runtime_ev = int(prev.get("runtimeEvents", 0))
+        registry[fid] = {
+            "featureId": fid,
+            "name": nice_name,
+            "domain": "Auto-Discovered API Feature",
+            "source": "auto_discovered_api",
+            "components": prev.get("components", []),
+            "endpoints": routes[:12],
+            "dataStores": prev.get("dataStores", []),
+            "capabilities": [f"Auto-discovered endpoint: {r}" for r in routes[:4]],
+            "runtimeEvents": runtime_ev,
+            "trainedSamples": len(routes) + runtime_ev,
+            "lastTrainedAt": now_iso,
+            "autoDiscovered": True,
+        }
+        train_feature_document(state, fid, f"{nice_name} {' '.join(routes)}", weight=2)
+        auto_discovered_total += 1
+
+    # 4. Ingest live non-PII operational telemetry from ALL data/*.json stores
+    ops = collect_live_operational_metrics()
+    state["ops_snapshot_metrics"] = {
+        "support": {k: v for k, v in ops["support"].items() if k != "texts"},
+        "assisted": {k: v for k, v in ops["assisted"].items() if k != "texts"},
+        "delivery": {k: v for k, v in ops["delivery"].items() if k != "texts"},
+        "reviews": {k: v for k, v in ops["reviews"].items() if k != "texts"},
+        "returns": {k: v for k, v in ops["returns"].items() if k != "texts"},
+        "cancellations": {k: v for k, v in ops["cancellations"].items() if k != "texts"},
+        "access": ops["access"],
+        "customStoresCount": len(ops["customStores"]),
+    }
+
+    # Train feature weights on live operational samples
+    ops_feature_map = [
+        ("customer_support_sla", ops["support"]["texts"], ops["support"]["total"]),
+        ("assisted_medicines_kirana", ops["assisted"]["texts"], ops["assisted"]["total"]),
+        ("delivery_boy_dispatch", ops["delivery"]["texts"], ops["delivery"]["total"]),
+        ("reviews_seller_score", ops["reviews"]["texts"], ops["reviews"]["total"]),
+        ("refunds_replacements", ops["returns"]["texts"], ops["returns"]["total"]),
+        ("cancellations_auto_reply", ops["cancellations"]["texts"], ops["cancellations"]["total"]),
+    ]
+    for fid, sample_texts, rec_count in ops_feature_map:
+        if fid in registry:
+            registry[fid]["trainedSamples"] = max(1, registry[fid].get("runtimeEvents", 0) + 1 + rec_count)
+        for txt in sample_texts[:40]:
+            train_feature_document(state, fid, txt, weight=1)
+
+    # Auto-discover & train on ANY future custom data/*.json stores!
+    for fname, store_info in ops["customStores"].items():
+        fid = "data_" + slugify_feature_id(fname[:-5])
+        nice_name = f"{humanize_identifier(fname[:-5])} Data Feature"
+        prev = registry.get(fid, {})
+        runtime_ev = int(prev.get("runtimeEvents", 0))
+        rec_count = int(store_info.get("recordCount", 0))
+        registry[fid] = {
+            "featureId": fid,
+            "name": nice_name,
+            "domain": "Auto-Discovered Data Feature",
+            "source": "auto_discovered_datastore",
+            "components": prev.get("components", []),
+            "endpoints": prev.get("endpoints", []),
+            "dataStores": [fname],
+            "capabilities": [f"Auto-trained from {rec_count} live records in {fname}"],
+            "runtimeEvents": runtime_ev,
+            "trainedSamples": 1 + rec_count + runtime_ev,
+            "lastTrainedAt": now_iso,
+            "autoDiscovered": True,
+        }
+        train_feature_document(state, fid, f"{nice_name} {fname}", weight=2)
+        for txt in store_info.get("sampleTexts", []):
+            train_feature_document(state, fid, txt, weight=1)
+        auto_discovered_total += 1
+
+    # Re-apply any runtime-discovered features from recent_feature_events
+    for ev in state.get("recent_feature_events", [])[-60:]:
+        fid = slugify_feature_id(str(ev.get("featureId") or ""))
+        if fid and fid in registry:
+            train_feature_document(state, fid, str(ev.get("summary") or ""), weight=1)
+
+    state["feature_fingerprint"] = current_fp
+    state["last_feature_sync_at"] = now_iso
+    state["auto_discovered_count"] = auto_discovered_total
+    state["trained_epochs"] = int(state.get("trained_epochs", 1)) + 1
+    state["last_trained_at"] = now_iso
+    return True
 
 
 # ==================== SSRF-SAFE URL FETCHER & PARSER ====================
@@ -436,7 +1273,6 @@ def safe_fetch_html(raw_url: str) -> Tuple[str, str, str]:
             body = raw_bytes.decode(charset, errors="replace")
             best_result = (final_url, content_type, body)
 
-            # Check if we already received meaningful OpenGraph / product metadata
             lower_body = body.lower()
             has_og = 'property="og:title"' in lower_body or "property='og:title'" in lower_body
             is_login_wall = (
@@ -475,7 +1311,6 @@ def safe_fetch_image_base64(image_url: str) -> Optional[Dict[str, str]]:
         if mime == "image/jpg":
             mime = "image/jpeg"
         if mime not in ("image/jpeg", "image/png", "image/webp"):
-            # Inspect magic bytes in case CDN omitted exact image subtype
             if raw_bytes.startswith(b"\xff\xd8\xff"):
                 mime = "image/jpeg"
             elif raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -626,10 +1461,7 @@ def extract_from_jsonld(blocks: List[str]) -> Dict[str, Any]:
     return out
 
 
-def parse_instagram_metadata(
-    meta: Dict[str, str], final_url: str
-) -> Dict[str, Any]:
-    """Parse Instagram OpenGraph tags (og:title, description, og:url, og:image) into clean product/post fields."""
+def parse_instagram_metadata(meta: Dict[str, str], final_url: str) -> Dict[str, Any]:
     og_title = html.unescape(meta.get("og:title") or "").strip()
     og_desc = html.unescape(meta.get("og:description") or meta.get("description") or "").strip()
     og_url = html.unescape(meta.get("og:url") or final_url).strip()
@@ -645,21 +1477,17 @@ def parse_instagram_metadata(
     brand = ""
     caption = ""
 
-    # Pattern 1: "Brand Name on Instagram: \"Full caption text...\""
     m_title = re.match(r'^(.+?)\s+on\s+Instagram:\s*["“](.+?)["”]?\s*$', og_title, re.DOTALL)
     if m_title:
         brand = m_title.group(1).strip()
         caption = m_title.group(2).strip()
     else:
-        # Pattern 2: "Account Name (@handle) • Instagram photos and videos"
         m_prof = re.match(r"^(.+?)\s*\(@([a-zA-Z0-9._]+)\)\s*[•\-|]\s*Instagram", og_title)
         if m_prof:
             brand = m_prof.group(1).strip() or m_prof.group(2).strip()
         elif " on instagram" in lower_title:
             brand = re.split(r"\s+on\s+instagram", og_title, flags=re.IGNORECASE)[0].strip()
 
-    # Check description for richer/longer caption & @handle:
-    # e.g. '60M likes, 4M comments - brand_handle on January 4, 2026: "Full caption..."'
     m_desc = re.search(
         r"-\s*([a-zA-Z0-9._]+)\s+on\s+[A-Za-z]+\s+\d{1,2},\s+\d{4}:\s*[\"“](.+?)[\"”]?\s*$",
         og_desc,
@@ -675,13 +1503,11 @@ def parse_instagram_metadata(
     elif not caption and og_desc and "welcome back to instagram" not in og_desc.lower():
         caption = og_desc
 
-    # Fallback brand from canonical og:url (/username/p/SHORTCODE/)
     if not brand:
         m_handle = re.search(r"instagram\.com/([a-zA-Z0-9._]+)/(?:p|reel|reels|tv)/", og_url)
         if m_handle and m_handle.group(1).lower() not in ("p", "reel", "reels", "tv", "share"):
             brand = m_handle.group(1)
 
-    # Derive a clean product title from the first meaningful non-hashtag line of the caption
     clean_title = ""
     if caption:
         caption_no_tags = re.sub(r"#[a-zA-Z0-9_]+", " ", caption)
@@ -692,7 +1518,6 @@ def parse_instagram_metadata(
                 first_line = candidate
                 break
         if first_line:
-            # Trim overly long first sentence cleanly
             if len(first_line) > 95:
                 sent = re.split(r"(?<=[.!?])\s+", first_line)[0]
                 clean_title = sent[:95].strip() if len(sent) >= 8 else first_line[:95].strip()
@@ -882,7 +1707,6 @@ def extract_url_details(
             extracted["imageBase64"] = fetched_img["base64"]
             extracted["imageMimeType"] = fetched_img["mimeType"]
 
-    # Auto-train on extracted content when real metadata was retrieved
     if not login_wall and extracted.get("title"):
         train_nb_document(
             state,
@@ -890,9 +1714,15 @@ def extract_url_details(
             f"{extracted['title']} {extracted['description']}",
             weight=1,
         )
+        train_feature_document(
+            state,
+            "conversational_agent",
+            f"url import {host} {extracted['title']} {predicted_category}",
+            weight=1,
+        )
         state["total_events"] = int(state.get("total_events", 0)) + 1
         state["trained_epochs"] = int(state.get("trained_epochs", 1)) + 1
-        state["last_trained_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        state["last_trained_at"] = now_utc_iso()
         hist = state.setdefault("url_history", [])
         hist.append({
             "url": final_url,
@@ -908,7 +1738,7 @@ def extract_url_details(
     return extracted
 
 
-# ==================== ONLINE AUTO-TRAINING FROM USER SIGNALS ====================
+# ==================== ONLINE AUTO-TRAINING FROM ALL APP FEATURES ====================
 
 def ingest_training_event(state: Dict[str, Any], payload: Dict[str, Any]) -> Dict[str, Any]:
     event_type = str(payload.get("eventType") or "activity").strip().lower()
@@ -916,16 +1746,72 @@ def ingest_training_event(state: Dict[str, Any], payload: Dict[str, Any]) -> Dic
     category = str(payload.get("category") or "").strip()[:80]
     rating = payload.get("rating")
     user_label = str(payload.get("userLabel") or "anonymous").strip()[:80]
-    now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    feature_key = str(payload.get("featureKey") or "").strip()[:48]
+    endpoint_hint = str(payload.get("endpoint") or "").strip()[:120]
+    now_iso = now_utc_iso()
 
-    if not text and not category:
+    if not text and not category and not feature_key:
         return {"ok": True, "skipped": True}
 
     predicted_cat = category
     if not predicted_cat and text:
         predicted_cat, _, _ = classify_text(state, text, PRODUCT_CATEGORIES + SERVICE_CATEGORIES)
 
-    if event_type == "search":
+    if event_type == "feature_event":
+        fid = slugify_feature_id(feature_key or "runtime_feature")
+        registry = state.setdefault("feature_registry", {})
+        if fid not in registry:
+            # Automatically register ANY brand-new future feature the very first time it is used!
+            registry[fid] = {
+                "featureId": fid,
+                "name": humanize_identifier(fid),
+                "domain": "Auto-Discovered Runtime Feature",
+                "source": "runtime_feature_event",
+                "components": [],
+                "endpoints": [endpoint_hint] if endpoint_hint else [],
+                "dataStores": [],
+                "capabilities": [f"Auto-learned from live usage on {endpoint_hint or fid}"],
+                "runtimeEvents": 0,
+                "trainedSamples": 0,
+                "lastTrainedAt": now_iso,
+                "autoDiscovered": True,
+            }
+            state["auto_discovered_count"] = int(state.get("auto_discovered_count", 0)) + 1
+
+        reg_entry = registry[fid]
+        if endpoint_hint and endpoint_hint not in reg_entry.get("endpoints", []):
+            reg_entry.setdefault("endpoints", []).append(endpoint_hint)
+            reg_entry["endpoints"] = reg_entry["endpoints"][:12]
+        reg_entry["runtimeEvents"] = int(reg_entry.get("runtimeEvents", 0)) + 1
+        reg_entry["trainedSamples"] = int(reg_entry.get("trainedSamples", 0)) + 1
+        reg_entry["lastTrainedAt"] = now_iso
+
+        summary_text = text or f"{fid} {payload.get('actionName') or 'event'}"
+        train_feature_document(state, fid, summary_text, weight=2)
+        if predicted_cat and text:
+            train_nb_document(state, predicted_cat, text, weight=1)
+
+        sent = score_sentiment(summary_text, rating if isinstance(rating, (int, float)) else None)
+        if isinstance(rating, (int, float)) or event_type == "feature_event":
+            if sent != "neutral":
+                st_sent = state.setdefault("sentiment_totals", {"positive": 0, "neutral": 0, "negative": 0})
+                st_sent[sent] = int(st_sent.get(sent, 0)) + 1
+
+        ac = state.setdefault("activity_counts", {})
+        act_key = str(payload.get("actionName") or fid).strip()[:60]
+        ac[act_key] = int(ac.get(act_key, 0)) + 1
+
+        recent_fe = state.setdefault("recent_feature_events", [])
+        recent_fe.append({
+            "featureId": fid,
+            "featureName": reg_entry.get("name", fid),
+            "action": act_key,
+            "summary": summary_text[:180],
+            "at": now_iso,
+        })
+        state["recent_feature_events"] = recent_fe[-40:]
+
+    elif event_type == "search":
         q_norm = " ".join(text.lower().split())[:100]
         if len(q_norm) >= 2:
             sc = state.setdefault("search_counts", {})
@@ -934,6 +1820,7 @@ def ingest_training_event(state: Dict[str, Any], payload: Dict[str, Any]) -> Dic
                 train_nb_document(state, predicted_cat, q_norm, weight=1)
                 ci = state.setdefault("category_interest", {})
                 ci[predicted_cat] = int(ci.get(predicted_cat, 0)) + 1
+            train_feature_document(state, "storefront_catalog", f"search {q_norm}", weight=1)
 
     elif event_type == "suggestion":
         sent = score_sentiment(text)
@@ -950,6 +1837,8 @@ def ingest_training_event(state: Dict[str, Any], payload: Dict[str, Any]) -> Dic
         st_sent[sent] = int(st_sent.get(sent, 0)) + 1
         if predicted_cat:
             train_nb_document(state, predicted_cat, text, weight=2)
+        pred_feat, _, _ = classify_feature(state, text)
+        train_feature_document(state, pred_feat, text, weight=1)
 
     elif event_type == "feedback":
         sent = score_sentiment(text, rating if isinstance(rating, (int, float)) else None)
@@ -967,6 +1856,8 @@ def ingest_training_event(state: Dict[str, Any], payload: Dict[str, Any]) -> Dic
         st_sent[sent] = int(st_sent.get(sent, 0)) + 1
         if predicted_cat:
             train_nb_document(state, predicted_cat, text, weight=2)
+        pred_feat, _, _ = classify_feature(state, text)
+        train_feature_document(state, pred_feat, text, weight=1)
 
     elif event_type == "activity":
         act_key = str(payload.get("actionName") or "interaction").strip()[:60]
@@ -977,6 +1868,8 @@ def ingest_training_event(state: Dict[str, Any], payload: Dict[str, Any]) -> Dic
             ci[predicted_cat] = int(ci.get(predicted_cat, 0)) + 1
             if text:
                 train_nb_document(state, predicted_cat, text, weight=1)
+        if feature_key:
+            train_feature_document(state, feature_key, text or act_key, weight=1)
 
     elif event_type == "teach":
         keyword = str(payload.get("keyword") or "").strip()[:100]
@@ -999,6 +1892,9 @@ def ingest_training_event(state: Dict[str, Any], payload: Dict[str, Any]) -> Dic
             })
             if predicted_cat and text:
                 train_nb_document(state, predicted_cat, text, weight=3)
+        if text:
+            pred_feat, _, _ = classify_feature(state, f"{keyword} {text}")
+            train_feature_document(state, pred_feat, f"{keyword} {text}", weight=2)
         state["learned_rules"] = rules[-100:]
 
     state["total_events"] = int(state.get("total_events", 0)) + 1
@@ -1012,7 +1908,8 @@ def ingest_training_event(state: Dict[str, Any], payload: Dict[str, Any]) -> Dic
         "predictedCategory": predicted_cat,
         "trainedEpochs": state["trained_epochs"],
         "totalEvents": state["total_events"],
-        "vocabSize": len(state.get("vocab", {})),
+        "vocabSize": len(state.get("vocab", {})) + len(state.get("feature_vocab", {})),
+        "trainedFeaturesCount": len(state.get("feature_registry", {})),
     }
 
 
@@ -1023,12 +1920,23 @@ def build_status_summary(state: Dict[str, Any]) -> Dict[str, Any]:
     top_categories = sorted(cat_interest.items(), key=lambda x: x[1], reverse=True)[:8]
     activities = state.get("activity_counts", {})
 
+    registry = state.get("feature_registry", {})
+    features_list = sorted(
+        registry.values(),
+        key=lambda f: (0 if not f.get("autoDiscovered") else 1, -int(f.get("trainedSamples", 0)), str(f.get("name", ""))),
+    )
+    combined_vocab = len(set(state.get("vocab", {}).keys()) | set(state.get("feature_vocab", {}).keys()))
+
     return {
-        "engine": "D-Zone Python ML Engine (Python " + sys.version.split()[0] + ")",
+        "engine": "D-Zone Full-App Python ML Engine v2 (Python " + sys.version.split()[0] + ")",
         "trainedEpochs": int(state.get("trained_epochs", 1)),
         "totalEvents": int(state.get("total_events", 0)),
-        "vocabSize": len(state.get("vocab", {})),
+        "vocabSize": combined_vocab,
         "categoriesCount": len(state.get("doc_counts", {})),
+        "trainedFeaturesCount": len(features_list),
+        "autoDiscoveredFeaturesCount": sum(1 for f in features_list if f.get("autoDiscovered")),
+        "autoDiscoveryActive": True,
+        "lastFeatureSyncAt": state.get("last_feature_sync_at", ""),
         "learnedRulesCount": len(state.get("learned_rules", [])),
         "urlsImportedCount": len(state.get("url_history", [])),
         "lastTrainedAt": state.get("last_trained_at", ""),
@@ -1036,6 +1944,9 @@ def build_status_summary(state: Dict[str, Any]) -> Dict[str, Any]:
         "topSearches": [{"query": q, "count": c} for q, c in top_searches],
         "topCategories": [{"category": cat, "score": sc} for cat, sc in top_categories],
         "activityBreakdown": activities,
+        "trainedFeatures": features_list[:40],
+        "opsMetrics": state.get("ops_snapshot_metrics", {}),
+        "recentFeatureEvents": list(reversed(state.get("recent_feature_events", [])[-12:])),
         "recentSuggestions": list(reversed(state.get("suggestions", [])[-10:])),
         "recentFeedback": list(reversed(state.get("feedback", [])[-10:])),
         "recentRules": list(reversed(state.get("learned_rules", [])[-10:])),
@@ -1043,7 +1954,7 @@ def build_status_summary(state: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-# ==================== GENERAL NATURAL-LANGUAGE TASK RUNNER ====================
+# ==================== GENERAL FULL-APP NATURAL-LANGUAGE TASK RUNNER ====================
 
 def handle_ask(state: Dict[str, Any], prompt: str, snapshot: Dict[str, Any]) -> Dict[str, Any]:
     clean_prompt = (prompt or "").strip()
@@ -1086,7 +1997,24 @@ def handle_ask(state: Dict[str, Any], prompt: str, snapshot: Dict[str, Any]) -> 
             "metrics": build_status_summary(state),
         }
 
-    # 2. Direct Teaching / Rule Creation ("teach: X -> Y" or "remember ...")
+    # 2. Force Re-scan & Retrain ALL App Features
+    if any(k in lower for k in ("retrain all", "sync features", "scan features", "train all features", "discover features")):
+        sync_all_app_features(state, force=True)
+        save_state(state)
+        summary = build_status_summary(state)
+        lines = [
+            f"Completed full-app ML scan & retrain (Epoch #{summary['trainedEpochs']}):",
+            f"• Trained App Features: {summary['trainedFeaturesCount']} ({summary['autoDiscoveredFeaturesCount']} auto-discovered)",
+            f"• Total Vocabulary: {summary['vocabSize']} terms across {summary['categoriesCount']} commerce/service categories + all operational modules.",
+            "• Future Auto-Training: Active — any newly added component, /api/* route, or data/*.json store will be discovered and trained automatically.",
+        ]
+        return {
+            "reply": "\n".join(lines),
+            "intent": "feature_sync",
+            "metrics": summary,
+        }
+
+    # 3. Direct Teaching / Rule Creation
     if lower.startswith(("teach:", "teach ", "train:", "remember:", "remember ", "map ")):
         rule_body = re.sub(r"^(teach|train|remember|map)\s*:?\s*", "", clean_prompt, flags=re.IGNORECASE).strip()
         arrow_match = re.search(r"(.+?)\s*(?:->|=>|belongs to|to category|as)\s*(.+)", rule_body, re.IGNORECASE)
@@ -1125,25 +2053,108 @@ def handle_ask(state: Dict[str, Any], prompt: str, snapshot: Dict[str, Any]) -> 
             "metrics": build_status_summary(state),
         }
 
-    # 3. Analyze User Searches, Suggestions, Feedback & Activities
-    if any(k in lower for k in ("search", "trend", "feedback", "suggestion", "activity", "sentiment", "user signal", "what are users")):
-        summary = build_status_summary(state)
+    # Refresh live operational metrics from data/*.json for accurate answers
+    ops = collect_live_operational_metrics()
+    summary = build_status_summary(state)
+
+    # 4. Full App Executive Report / Feature Coverage
+    if any(k in lower for k in ("full app", "all features", "what features", "health report", "executive", "overview of app")):
         lines = [
-            f"Internal Python Model Intelligence Report ({summary['totalEvents']} learned user events, {summary['trainedEpochs']} training epochs):"
+            f"D-Zone Full-App Python ML Report ({summary['trainedFeaturesCount']} trained features · Epoch #{summary['trainedEpochs']}):",
+            f"• Delivery Boy Pipeline: {ops['delivery']['total']} dispatches ({ops['delivery']['readyForPickup']} queued, {ops['delivery']['picked']} picked, {ops['delivery']['taken']} out for delivery, {ops['delivery']['delivered']} delivered)",
+            f"• Support & SLA Desk: {ops['support']['total']} tickets ({ops['support']['open']} open, {ops['support']['slaBreached']} SLA breached, {ops['support']['resolved']} resolved)",
+            f"• Assisted Medicines & Kirana: {ops['assisted']['total']} orders ({ops['assisted']['medicines']} pharmacy, {ops['assisted']['kirana']} kirana, {ops['assisted']['awaitingCall']} awaiting confirmation call)",
+            f"• Reviews & Seller Score: {ops['reviews']['total']} reviews (avg {ops['reviews']['avgRating']}★, {ops['reviews']['autoReplied']} cancellation auto-replies)",
+            f"• Refunds & Replacements: {ops['returns']['total']} requests ({ops['returns']['refunds']} refunds, {ops['returns']['replacements']} replacements, {ops['returns']['open']} open)",
+            f"• Cancellations: {ops['cancellations']['total']} recorded ({ops['cancellations']['byBuyer']} buyer, {ops['cancellations']['bySeller']} seller)",
+            f"• Auto-Discovery: Watching components, /api/* routes & data/*.json for any future features automatically.",
+        ]
+        return {"reply": "\n".join(lines), "intent": "full_app_report", "metrics": summary}
+
+    # 5. Delivery Boy Intelligence
+    if any(k in lower for k in ("delivery", "rider", "picked", "taken", "dispatch", "parcel")):
+        d = ops["delivery"]
+        lines = [
+            f"Delivery Boy Pipeline Intelligence ({d['total']} total dispatches):",
+            f"• Ready for Pickup (Packed): {d['readyForPickup']}",
+            f"• Picked from Seller/Desk: {d['picked']}",
+            f"• Taken (Out for Delivery): {d['taken']}",
+            f"• Delivered (Auto-Synced to Seller & Buyer): {d['delivered']}",
+            f"• Special Flows: {d['returnPickups']} return pickups · {d['replacements']} replacement deliveries",
+        ]
+        return {"reply": "\n".join(lines), "intent": "delivery_intel", "metrics": summary}
+
+    # 6. Support & SLA Violation Intelligence
+    if any(k in lower for k in ("support", "ticket", "sla", "breach", "violation", "escalation")):
+        s = ops["support"]
+        lines = [
+            f"Customer Support & SLA Intelligence ({s['total']} total tickets):",
+            f"• Open / Active: {s['open']} · Resolved / Closed: {s['resolved']}",
+            f"• SLA Violations / Breached: {s['slaBreached']}",
+        ]
+        if s["byCategory"]:
+            cats = ", ".join(f"{k} ({v})" for k, v in s["byCategory"].items())
+            lines.append(f"• Top Ticket Categories: {cats}")
+        return {"reply": "\n".join(lines), "intent": "support_sla_intel", "metrics": summary}
+
+    # 7. Assisted Medicines & Kirana Intelligence
+    if any(k in lower for k in ("medicine", "kirana", "prescription", "assisted", "attachment")):
+        a = ops["assisted"]
+        lines = [
+            f"Assisted Medicines & Kirana Desk Intelligence ({a['total']} total orders):",
+            f"• Pharmacy / Medicines Desk: {a['medicines']} · Kirana Desk: {a['kirana']}",
+            f"• Awaiting Support Confirmation Call: {a['awaitingCall']}",
+            f"• Packed (In Delivery Boy Queue): {a['packed']} · Delivered: {a['delivered']}",
+        ]
+        return {"reply": "\n".join(lines), "intent": "assisted_desk_intel", "metrics": summary}
+
+    # 8. Reviews & Seller Score Intelligence
+    if any(k in lower for k in ("review", "seller score", "rating", "reputation", "leaderboard")):
+        rv = ops["reviews"]
+        lines = [
+            f"Customer Reviews & Seller Score Intelligence ({rv['total']} verified reviews):",
+            f"• Marketplace Average Rating: {rv['avgRating']}★ across {rv['sellerCount']} rated sellers",
+            f"• Reviews with Cancellation Auto-Reply: {rv['autoReplied']}",
+        ]
+        if rv["topSellers"]:
+            lines.append("• Top Scored Sellers:")
+            for s in rv["topSellers"][:4]:
+                lines.append(f"  - {s['storeName']}: Score {s['score']}/100 ({s['avgRating']}★ · {s['reviews']} reviews)")
+        return {"reply": "\n".join(lines), "intent": "reviews_score_intel", "metrics": summary}
+
+    # 9. Refunds, Replacements & Cancellations Intelligence
+    if any(k in lower for k in ("refund", "replacement", "return", "cancel")):
+        rt = ops["returns"]
+        cn = ops["cancellations"]
+        lines = [
+            f"Post-Order Refunds, Replacements & Cancellations Report:",
+            f"• Refund & Replacement Requests: {rt['total']} total ({rt['refunds']} refunds, {rt['replacements']} replacements, {rt['open']} open, {rt['completed']} completed)",
+            f"• Recorded Order Cancellations: {cn['total']} ({cn['byBuyer']} by buyer, {cn['bySeller']} by seller)",
+        ]
+        if rt["topReasons"]:
+            rr = ", ".join(f"{k} ({v})" for k, v in rt["topReasons"].items())
+            lines.append(f"• Top Refund/Replacement Reasons: {rr}")
+        if cn["topReasons"]:
+            cr = ", ".join(f"{k} ({v})" for k, v in cn["topReasons"].items())
+            lines.append(f"• Top Cancellation Reasons (used for Review Auto-Replies): {cr}")
+        return {"reply": "\n".join(lines), "intent": "returns_cancel_intel", "metrics": summary}
+
+    # 10. User Searches, Suggestions, Feedback & Sentiment
+    if any(k in lower for k in ("search", "trend", "feedback", "suggestion", "activity", "sentiment", "user signal", "what are users")):
+        lines = [
+            f"User Signals & Sentiment Report ({summary['totalEvents']} learned events, {summary['trainedEpochs']} epochs):"
         ]
         if summary["topSearches"]:
             top_s = ", ".join(f"\"{s['query']}\" ({s['count']}x)" for s in summary["topSearches"][:5])
             lines.append(f"• Top User Searches: {top_s}")
         else:
             lines.append("• Top User Searches: No user searches logged yet.")
-
         if summary["topCategories"]:
             top_c = ", ".join(f"{c['category']} ({c['score']})" for c in summary["topCategories"][:4])
             lines.append(f"• Highest-Interest Categories: {top_c}")
-
         sent = summary["sentimentTotals"]
         lines.append(
-            f"• Feedback Sentiment: {sent.get('positive', 0)} positive · "
+            f"• Sentiment Balance: {sent.get('positive', 0)} positive · "
             f"{sent.get('neutral', 0)} neutral · {sent.get('negative', 0)} negative"
         )
         if summary["recentSuggestions"]:
@@ -1155,23 +2166,16 @@ def handle_ask(state: Dict[str, Any], prompt: str, snapshot: Dict[str, Any]) -> 
             for f in summary["recentFeedback"][:3]:
                 r_tag = f" ({f['rating']}/5)" if f.get("rating") else ""
                 lines.append(f"  - \"{f['text']}\"{r_tag} [{f.get('sentiment', 'neutral')}]")
+        return {"reply": "\n".join(lines), "intent": "analytics", "metrics": summary}
 
-        return {
-            "reply": "\n".join(lines),
-            "intent": "analytics",
-            "metrics": summary,
-        }
-
-    # 4. Live Catalog / Stock / Orders Inspection using passed snapshot
+    # 11. Live Catalog / Stock / Orders Inspection using passed snapshot
     products = snapshot.get("products") if isinstance(snapshot.get("products"), list) else []
     orders = snapshot.get("orders") if isinstance(snapshot.get("orders"), list) else []
     if any(k in lower for k in ("out of stock", "low stock", "inventory", "catalog", "products", "orders", "pending")):
         out_of_stock = [p for p in products if int(p.get("stock", 0) or 0) <= 0]
         low_stock = [p for p in products if 0 < int(p.get("stock", 0) or 0) <= 3]
         pending_orders = [o for o in orders if o.get("status") in ("placed", "confirmed", "packed")]
-        lines = [
-            f"Live Operations Scan ({len(products)} products · {len(orders)} orders):"
-        ]
+        lines = [f"Live Operations Scan ({len(products)} products · {len(orders)} orders):"]
         if out_of_stock:
             names = ", ".join(str(p.get("title", "Untitled")) for p in out_of_stock[:6])
             lines.append(f"• Out of Stock ({len(out_of_stock)}): {names}")
@@ -1181,20 +2185,17 @@ def handle_ask(state: Dict[str, Any], prompt: str, snapshot: Dict[str, Any]) -> 
             names = ", ".join(f"{p.get('title')} ({p.get('stock')} left)" for p in low_stock[:5])
             lines.append(f"• Low Stock Alert ({len(low_stock)}): {names}")
         lines.append(f"• Active Orders Needing Fulfillment: {len(pending_orders)}")
-        return {
-            "reply": "\n".join(lines),
-            "intent": "ops_audit",
-            "metrics": build_status_summary(state),
-        }
+        return {"reply": "\n".join(lines), "intent": "ops_audit", "metrics": summary}
 
-    # 5. Classify / Categorize / Draft Copy / General Retrieval
+    # 12. General Classification (Product/Service Category + App Feature Routing + Memory Retrieval)
     target_cats = SERVICE_CATEGORIES if "service" in lower else PRODUCT_CATEGORIES
     best_cat, conf, top3 = classify_text(state, clean_prompt, target_cats)
+    best_feat_id, feat_conf, _ = classify_feature(state, clean_prompt)
+    feat_name = state.get("feature_registry", {}).get(best_feat_id, {}).get("name", best_feat_id)
     price = parse_price_number(clean_prompt)
 
-    # Check matching learned rules or user suggestions via token overlap (TF-IDF-lite)
     prompt_toks = set(tokenize(clean_prompt))
-    matched_notes: List[str] = []
+    matched_notes: List[Tuple[int, str]] = []
     for item in state.get("learned_rules", []) + state.get("suggestions", []) + state.get("feedback", []):
         item_text = str(item.get("text", ""))
         overlap = len(prompt_toks & set(tokenize(item_text)))
@@ -1204,8 +2205,9 @@ def handle_ask(state: Dict[str, Any], prompt: str, snapshot: Dict[str, Any]) -> 
 
     alt_str = ", ".join(f"{c} ({int(p * 100)}%)" for c, p in top3)
     lines = [
-        f"Python Model Classification: {best_cat} ({int(conf * 100)}% confidence)",
-        f"• Top Candidates: {alt_str}",
+        f"Python Model Prediction: {best_cat} ({int(conf * 100)}% confidence)",
+        f"• Matched App Feature: {feat_name} ({int(feat_conf * 100)}% feature match)",
+        f"• Top Category Candidates: {alt_str}",
     ]
     if price:
         lines.append(f"• Detected Price: ₹{price:,} (Suggested MRP: ₹{int(round(price * 1.15)):,})")
@@ -1214,7 +2216,8 @@ def handle_ask(state: Dict[str, Any], prompt: str, snapshot: Dict[str, Any]) -> 
         for _, txt in matched_notes[:3]:
             lines.append(f"  - {txt}")
     lines.append(
-        "Tip: Paste any product/service URL to fetch & update details, type 'teach: <keyword> -> <category>' to train a new rule, or ask for 'user feedback & search trends'."
+        "Tip: Ask for 'full app health report', 'delivery boy status', 'support SLA violations', "
+        "'seller score leaderboard', 'refunds & cancellations', or 'retrain all features'."
     )
 
     return {
@@ -1223,9 +2226,10 @@ def handle_ask(state: Dict[str, Any], prompt: str, snapshot: Dict[str, Any]) -> 
         "classification": {
             "category": best_cat,
             "confidence": conf,
+            "matchedFeature": feat_name,
             "detectedPrice": price,
         },
-        "metrics": build_status_summary(state),
+        "metrics": summary,
     }
 
 
@@ -1243,6 +2247,16 @@ def main() -> None:
     try:
         if action == "status":
             result = build_status_summary(state)
+        elif action == "sync_features":
+            force = bool(req.get("force", True))
+            changed = sync_all_app_features(state, force=force)
+            if changed:
+                save_state(state)
+            result = {
+                "ok": True,
+                "retrained": changed,
+                "status": build_status_summary(state),
+            }
         elif action == "extract_url":
             url = str(req.get("url") or "").strip()
             target_type = str(req.get("targetType") or "product").strip().lower()

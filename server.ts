@@ -891,7 +891,9 @@ function resolveCallerAccess(caller: VerifiedCaller) {
 
 // ==================== INTERNAL PYTHON MODEL PROCESS RUNNER ====================
 
-function runPythonModel(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+let pythonQueue: Promise<unknown> = Promise.resolve();
+
+function execPythonProcess(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const child = spawn('python3', [PYTHON_SCRIPT_PATH], {
       shell: false,
@@ -908,7 +910,7 @@ function runPythonModel(payload: Record<string, unknown>): Promise<Record<string
         child.kill('SIGKILL');
         reject(new Error('Internal Python model timed out.'));
       }
-    }, 15000);
+    }, 18000);
 
     child.stdout.on('data', (chunk: Buffer) => {
       stdout += chunk.toString('utf8');
@@ -946,6 +948,74 @@ function runPythonModel(payload: Record<string, unknown>): Promise<Record<string
     child.stdin.write(JSON.stringify(payload));
     child.stdin.end();
   });
+}
+
+// Serialize Python model calls so concurrent auto-training signals never corrupt pymodel_state.json
+function runPythonModel(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const run = pythonQueue.then(() => execPythonProcess(payload));
+  pythonQueue = run.catch(() => undefined);
+  return run;
+}
+
+const ROUTE_TO_FEATURE_MAP: Record<string, string> = {
+  support: 'customer_support_sla',
+  'assisted-orders': 'assisted_medicines_kirana',
+  delivery: 'delivery_boy_dispatch',
+  reviews: 'reviews_seller_score',
+  sellers: 'reviews_seller_score',
+  returns: 'refunds_replacements',
+  orders: 'cancellations_auto_reply',
+  agent: 'conversational_agent',
+};
+
+function resolveFeatureKeyFromApiPath(apiPath: string): string {
+  const segs = apiPath.split('/').filter(Boolean);
+  const first = (segs[0] || '').toLowerCase();
+  if (!first) return 'general_feature';
+  if (ROUTE_TO_FEATURE_MAP[first]) return ROUTE_TO_FEATURE_MAP[first];
+  return `api_${first.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'custom'}`;
+}
+
+function buildSafeFeatureEventSummary(
+  method: string,
+  normalizedEndpoint: string,
+  body: unknown
+): { text: string; category?: string; rating?: number } {
+  const rec = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+  const safeParts: string[] = [method.toUpperCase(), normalizedEndpoint];
+  const allowKeys = [
+    'stage',
+    'status',
+    'type',
+    'desk',
+    'category',
+    'priority',
+    'reasonCategory',
+    'orderOutcome',
+    'sourceType',
+    'mode',
+    'productTitle',
+    'title',
+    'subject',
+  ];
+
+  for (const key of allowKeys) {
+    const val = rec[key];
+    if (typeof val === 'string') {
+      const clean = val.replace(/\S+@\S+\.\S+/g, '').trim().slice(0, 80);
+      if (clean) safeParts.push(`${key}:${clean}`);
+    }
+  }
+
+  const category = typeof rec.category === 'string' ? rec.category.trim().slice(0, 80) : undefined;
+  const rating =
+    typeof rec.rating === 'number' && Number.isFinite(rec.rating) ? rec.rating : undefined;
+
+  return {
+    text: safeParts.join(' ').slice(0, 420),
+    category,
+    rating,
+  };
 }
 
 // Lightweight per-IP rate limiter for public user signal auto-training endpoint
@@ -989,6 +1059,43 @@ function extractFirstUrlFromMessage(text: string): string | null {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '8mb' }));
+
+  // Universal Automatic Feature Auto-Training Hook:
+  // Captures safe, non-PII operational telemetry from EVERY existing & future /api/* mutation
+  // so any newly added feature automatically registers and trains the internal Python ML engine.
+  app.use('/api', (req: Request, res: Response, next) => {
+    const method = req.method.toUpperCase();
+    if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(method)) {
+      next();
+      return;
+    }
+    const subPath = (req.path || '').trim();
+    if (subPath.startsWith('/pymodel') || subPath.startsWith('/access')) {
+      next();
+      return;
+    }
+
+    res.on('finish', () => {
+      if (res.statusCode < 200 || res.statusCode >= 300) return;
+      const featureKey = resolveFeatureKeyFromApiPath(subPath);
+      const normalizedEndpoint = `/api${subPath.replace(/\/[A-Za-z0-9_-]{12,}/g, '/:id')}`;
+      const summary = buildSafeFeatureEventSummary(method, normalizedEndpoint, req.body);
+      void runPythonModel({
+        action: 'train',
+        eventType: 'feature_event',
+        featureKey,
+        endpoint: `${method} ${normalizedEndpoint}`,
+        actionName: `${featureKey}:${method.toLowerCase()}`,
+        text: summary.text,
+        category: summary.category || '',
+        rating: summary.rating,
+      }).catch(() => {
+        // Non-blocking background training hook
+      });
+    });
+
+    next();
+  });
 
   // 1. Verified Role & Access Check (Admin / Employee Portal Gate)
   app.get('/api/access/me', async (req: Request, res: Response) => {
@@ -1119,14 +1226,20 @@ async function startServer() {
         text?: string;
         category?: string;
         action?: string;
+        featureKey?: string;
         rating?: number;
         userLabel?: string;
       };
       const eventType = String(body?.eventType || '').trim().toLowerCase();
-      if (!['search', 'suggestion', 'feedback', 'activity'].includes(eventType)) {
+      if (!['search', 'suggestion', 'feedback', 'activity', 'feature_event'].includes(eventType)) {
         res.status(400).json({ error: 'Invalid signal event type.' });
         return;
       }
+
+      const rawFeatureKey =
+        typeof body.featureKey === 'string'
+          ? body.featureKey.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 48)
+          : '';
 
       const result = await runPythonModel({
         action: 'train',
@@ -1134,6 +1247,7 @@ async function startServer() {
         text: typeof body.text === 'string' ? body.text.slice(0, 500) : '',
         category: typeof body.category === 'string' ? body.category.slice(0, 80) : '',
         actionName: typeof body.action === 'string' ? body.action.slice(0, 60) : '',
+        featureKey: rawFeatureKey,
         rating: typeof body.rating === 'number' ? body.rating : undefined,
         userLabel: typeof body.userLabel === 'string' ? body.userLabel.slice(0, 80) : 'shopper',
       });
@@ -1260,6 +1374,28 @@ async function startServer() {
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Unable to train Python model.';
       const code = msg.includes('Authentication') || msg.includes('Token') ? 401 : 400;
+      res.status(code).json({ error: msg });
+    }
+  });
+
+  // 9B. Full-App Feature Scan & Retrain (Admin & Employee ONLY)
+  app.post('/api/pymodel/sync-features', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isAdmin && !access.isEmployee) {
+        res.status(403).json({ error: 'Restricted to authorized Admin and Employee accounts.' });
+        return;
+      }
+
+      const synced = await runPythonModel({
+        action: 'sync_features',
+        force: true,
+      });
+      res.json(synced);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unable to sync app features.';
+      const code = msg.includes('Authentication') || msg.includes('Token') ? 401 : 500;
       res.status(code).json({ error: msg });
     }
   });
@@ -4248,6 +4384,10 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`D-Zone server listening on http://0.0.0.0:${PORT}`);
+    // Automatically discover & train on all current + newly added app features on server boot
+    void runPythonModel({ action: 'sync_features', force: false }).catch((err) => {
+      console.warn('Initial Python ML feature sync skipped:', err instanceof Error ? err.message : err);
+    });
   });
 }
 

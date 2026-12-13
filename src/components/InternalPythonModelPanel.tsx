@@ -4,6 +4,7 @@ import {
   Check,
   Cpu,
   Globe,
+  Layers,
   Loader2,
   RefreshCw,
   Send,
@@ -15,6 +16,7 @@ import {
   askPyModel,
   extractUrlWithPyModel,
   fetchPyModelStatus,
+  syncPyModelFeatures,
   teachPyModel,
   type ExtractedUrlData,
   type PyModelStatus,
@@ -68,15 +70,16 @@ export function InternalPythonModelPanel({
   const [commandHistory, setCommandHistory] = useState<ModelTurn[]>([
     {
       role: 'model',
-      text: 'D-Zone Internal Python Model is active. Paste any product/service URL to fetch and update details, ask for user search & feedback insights, audit out-of-stock items, or type "teach: <keyword> -> <category>" to train a rule.',
+      text: 'D-Zone Full-App Python ML Engine is active and trained across all app features (Storefront, Services, Agent URL Extractor, Seller Hub, Assisted Medicines/Kirana, Support & SLA, Delivery Boy, Reviews & Seller Score, Refunds/Replacements, Cancellations Auto-Reply, and Admin RBAC). Any newly added future feature is automatically discovered and trained.',
     },
   ]);
 
-  // Manual Teach / Retrain form
+  // Manual Teach / Retrain & Full Feature Sync state
   const [teachKeyword, setTeachKeyword] = useState('');
   const [teachCategory, setTeachCategory] = useState<string>(VALID_CATEGORIES[0]);
   const [teachNote, setTeachNote] = useState('');
   const [trainingRule, setTrainingRule] = useState(false);
+  const [syncingFeatures, setSyncingFeatures] = useState(false);
 
   const loadStatus = useCallback(async () => {
     setLoadingStatus(true);
@@ -227,6 +230,22 @@ export function InternalPythonModelPanel({
     }
   };
 
+  const handleSyncAllFeatures = async () => {
+    if (syncingFeatures) return;
+    setSyncingFeatures(true);
+    try {
+      const updated = await syncPyModelFeatures();
+      setStatus(updated);
+      onNotify(
+        `Python ML retrained across ${updated.trainedFeaturesCount ?? 12} app features (${updated.vocabSize} terms, Epoch #${updated.trainedEpochs}).`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to scan and retrain app features.');
+    } finally {
+      setSyncingFeatures(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Live Python Engine KPI Strip */}
@@ -241,20 +260,35 @@ export function InternalPythonModelPanel({
               Internal Python Model &amp; Auto-Training Hub
             </h2>
             <p className="text-xs text-[#57524C] mt-0.5">
-              Fetches public URLs to update product details, executes operational commands, and
-              continuously auto-trains from real customer searches, suggestions, feedback, and
-              activities.
+              Trained across all D-Zone features &amp; live operational data stores. Automatically
+              discovers and auto-trains on newly added UI modules, API routes, data stores, and live
+              usage in the future.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void loadStatus()}
-            disabled={loadingStatus}
-            className="min-h-[38px] px-3 border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium text-[#171514] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingStatus ? 'animate-spin' : ''}`} />
-            <span>Refresh Metrics</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSyncAllFeatures()}
+              disabled={syncingFeatures}
+              className="gloss-btn min-h-[38px] px-3.5 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {syncingFeatures ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Layers className="w-3.5 h-3.5" />
+              )}
+              <span>{syncingFeatures ? 'Scanning & Retraining...' : 'Scan & Retrain All Features'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadStatus()}
+              disabled={loadingStatus}
+              className="min-h-[38px] px-3 border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium text-[#171514] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingStatus ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
         {statusError && (
@@ -264,7 +298,18 @@ export function InternalPythonModelPanel({
           </div>
         )}
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 pt-4">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-4 pt-4">
+          <div className="border-r border-[#EFECE6] pr-3 last:border-r-0">
+            <p className="text-xs text-[#6A625A]">Trained Features</p>
+            <p className="text-2xl font-mono font-semibold tabular-nums text-[#9E1B32] mt-1">
+              {status ? (status.trainedFeaturesCount ?? 12) : '—'}
+            </p>
+            <p className="text-[11px] text-[#6A625A] mt-0.5">
+              {status?.autoDiscoveredFeaturesCount
+                ? `+${status.autoDiscoveredFeaturesCount} auto-discovered`
+                : 'Auto-discovery active'}
+            </p>
+          </div>
           <div className="border-r border-[#EFECE6] pr-3 last:border-r-0">
             <p className="text-xs text-[#6A625A]">Training Epochs</p>
             <p className="text-2xl font-mono font-semibold tabular-nums text-[#171514] mt-1">
@@ -272,7 +317,7 @@ export function InternalPythonModelPanel({
             </p>
           </div>
           <div className="border-r border-[#EFECE6] pr-3 last:border-r-0">
-            <p className="text-xs text-[#6A625A]">Learned User Events</p>
+            <p className="text-xs text-[#6A625A]">Learned Events</p>
             <p className="text-2xl font-mono font-semibold tabular-nums text-[#171514] mt-1">
               {status ? status.totalEvents : '—'}
             </p>
@@ -291,7 +336,7 @@ export function InternalPythonModelPanel({
           </div>
           <div>
             <p className="text-xs text-[#6A625A]">Taught Rules</p>
-            <p className="text-2xl font-mono font-semibold tabular-nums text-[#9E1B32] mt-1">
+            <p className="text-2xl font-mono font-semibold tabular-nums text-[#171514] mt-1">
               {status ? status.learnedRulesCount : '—'}
             </p>
           </div>
@@ -345,13 +390,17 @@ export function InternalPythonModelPanel({
             )}
           </div>
 
-          {/* Quick Command Presets */}
+          {/* Quick Command Presets across ALL App Features */}
           <div className="px-4 py-2.5 bg-white border-t border-[#EFECE6] flex flex-wrap gap-1.5">
             {[
-              'Summarize user searches, suggestions & feedback',
+              'Full app health report across all features',
+              'Delivery boy dispatch status',
+              'Support tickets & SLA violations',
+              'Seller score & customer reviews leaderboard',
+              'Refunds, replacements & cancellation reasons',
+              'Assisted medicines & kirana desk status',
               'Show out of stock & low stock products',
-              'Categorize wireless noise cancelling earbuds ₹2499',
-              'teach: bamboo toothbrush -> Health & Wellness',
+              'Summarize user searches, suggestions & feedback',
             ].map((preset) => (
               <button
                 key={preset}
@@ -678,6 +727,91 @@ export function InternalPythonModelPanel({
           )}
         </section>
       </div>
+      {/* Full-App Trained Features & Future Auto-Discovery Registry */}
+      {status && status.trainedFeatures && status.trainedFeatures.length > 0 && (
+        <section className="bg-white border border-[#E7E3DC] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EFECE6]">
+            <div>
+              <h3 className="text-base font-semibold text-[#171514] inline-flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#9E1B32] shrink-0" />
+                <span>
+                  Trained App Features &amp; Future Auto-Discovery Registry (
+                  {status.trainedFeatures.length})
+                </span>
+              </h3>
+              <p className="text-xs text-[#6A625A] mt-0.5">
+                Every existing feature is trained into the Python ML classifier, and any newly added
+                UI module, API endpoint, or operational data store is automatically discovered and
+                retrained on boot and on live usage.
+              </p>
+            </div>
+            {status.lastFeatureSyncAt && (
+              <span className="text-[11px] font-mono text-[#6A625A] tabular-nums">
+                Last sync: {new Date(status.lastFeatureSyncAt).toLocaleString('en-IN')}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+            {status.trainedFeatures.map((feat) => (
+              <div
+                key={feat.featureId}
+                className="border border-[#EAE5DD] bg-[#FAF9F7] p-3.5 flex flex-col justify-between gap-2"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#171514]">{feat.name}</p>
+                    <span
+                      className={`text-[10px] font-mono shrink-0 ${
+                        feat.autoDiscovered ? 'text-[#9E1B32] font-semibold' : 'text-[#6A625A]'
+                      }`}
+                    >
+                      {feat.autoDiscovered ? 'Auto-Discovered' : feat.domain}
+                    </span>
+                  </div>
+                  {feat.capabilities && feat.capabilities.length > 0 && (
+                    <p className="text-[11px] text-[#57524C] mt-1 line-clamp-2 leading-relaxed">
+                      {feat.capabilities[0]}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#6A625A] pt-2 border-t border-[#EFECE6]">
+                  <span>{feat.trainedSamples} trained samples</span>
+                  <span>
+                    {feat.endpoints.length > 0
+                      ? `${feat.endpoints.length} API`
+                      : feat.components.length > 0
+                        ? `${feat.components.length} UI`
+                        : 'Live'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {status.recentFeatureEvents && status.recentFeatureEvents.length > 0 && (
+            <div className="pt-3 border-t border-[#EFECE6] space-y-2">
+              <p className="text-xs font-semibold text-[#171514]">
+                Recent Live Auto-Training Events Across App Features
+              </p>
+              <div className="divide-y divide-[#EFECE6] text-xs">
+                {status.recentFeatureEvents.slice(0, 6).map((ev, idx) => (
+                  <div
+                    key={`${ev.featureId}-${idx}`}
+                    className="py-1.5 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span className="text-[#171514] font-medium">{ev.featureName}</span>
+                    <span className="text-[#57524C] truncate max-w-md">{ev.summary}</span>
+                    <span className="text-[11px] font-mono text-[#8A8178]">
+                      {new Date(ev.at).toLocaleTimeString('en-IN')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }
