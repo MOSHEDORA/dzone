@@ -950,6 +950,139 @@
         }
       },
       "required": ["uid", "email", "grantedAt"]
+    },
+    "ServiceProvider": {
+      "title": "ServiceProvider",
+      "description": "Public service supplier profile without PII enabling surrounding GPS/PIN/city discovery.",
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "categories": { "type": "array" },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "cityKey": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "areaName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "postalCode": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "pinPrefix": { "type": "string", "minLength": 3, "maxLength": 6 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "hasCoords": { "type": "boolean" },
+        "radiusKm": { "type": "integer" },
+        "experienceYears": { "type": "integer" },
+        "isOnline": { "type": "boolean" },
+        "completedJobs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "providerId", "businessName", "ownerName", "categories", "city", "cityKey",
+        "areaName", "postalCode", "pinPrefix", "lat", "lng", "hasCoords", "radiusKm",
+        "experienceYears", "isOnline", "completedJobs", "createdAt", "updatedAt"
+      ]
+    },
+    "ServiceOffering": {
+      "title": "ServiceOffering",
+      "description": "Custom service package published by a registered service supplier.",
+      "type": "object",
+      "properties": {
+        "offeringId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": { "type": "string" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "durationMins": { "type": "integer" },
+        "price": { "type": "number" },
+        "mrp": { "type": "number" },
+        "warrantyDays": { "type": "integer" },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "stock": { "type": "integer" },
+        "lastBookingId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "paused"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "offeringId", "providerId", "businessName", "category", "title", "description",
+        "durationMins", "price", "mrp", "warrantyDays", "city", "stock", "lastBookingId",
+        "status", "createdAt", "updatedAt"
+      ]
+    },
+    "ServiceBooking": {
+      "title": "ServiceBooking",
+      "description": "Home service booking synced between service buyer and assigned service supplier.",
+      "type": "object",
+      "properties": {
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "bookingNumber": { "type": "string", "minLength": 5, "maxLength": 24 },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "buyerPhone": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "serviceAddress": { "type": "string", "minLength": 4, "maxLength": 200 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "cityKey": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "postalCode": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "pinPrefix": { "type": "string", "minLength": 3, "maxLength": 6 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "hasCoords": { "type": "boolean" },
+        "category": { "type": "string" },
+        "serviceTitle": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "packageId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "durationMins": { "type": "integer" },
+        "price": { "type": "number" },
+        "platformFee": { "type": "number" },
+        "providerNetAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "CARD", "COD"] },
+        "scheduledDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "scheduledSlot": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["searching", "accepted", "en_route", "in_progress", "completed", "cancelled"] },
+        "assignedProviderId": { "type": "string", "maxLength": 128 },
+        "assignedBusinessName": { "type": "string", "maxLength": 80 },
+        "completionOtp": { "type": "string", "pattern": "^[0-9]{4}$" },
+        "notifiedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingId", "bookingNumber", "buyerId", "buyerName", "buyerPhone", "serviceAddress",
+        "city", "cityKey", "postalCode", "pinPrefix", "lat", "lng", "hasCoords", "category",
+        "serviceTitle", "packageId", "durationMins", "price", "platformFee", "providerNetAmount",
+        "paymentMethod", "scheduledDate", "scheduledSlot", "notes", "status",
+        "assignedProviderId", "assignedBusinessName", "completionOtp", "notifiedCount",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ServiceAlert": {
+      "title": "ServiceAlert",
+      "description": "Real-time surrounding job alert dispatched to nearby online service owners without buyer PII.",
+      "type": "object",
+      "properties": {
+        "alertId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "bookingNumber": { "type": "string", "minLength": 5, "maxLength": 24 },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "category": { "type": "string" },
+        "serviceTitle": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "areaLabel": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "distanceKm": { "type": "number" },
+        "matchReason": { "type": "string", "enum": ["GPS Nearby", "Same PIN Zone", "Same City"] },
+        "price": { "type": "number" },
+        "providerNetAmount": { "type": "number" },
+        "scheduledDate": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "scheduledSlot": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["new", "seen", "accepted", "declined", "expired"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "alertId", "bookingId", "bookingNumber", "providerId", "buyerId", "category",
+        "serviceTitle", "areaLabel", "distanceKm", "matchReason", "price",
+        "providerNetAmount", "scheduledDate", "scheduledSlot", "status", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1000,6 +1133,22 @@
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Read-only admin authorization lookup collection."
+    },
+    "/serviceProviders/{providerId}": {
+      "schema": { "$ref": "#/entities/ServiceProvider" },
+      "description": "Public online service supplier coverage profiles for surrounding alert matching."
+    },
+    "/serviceOfferings/{offeringId}": {
+      "schema": { "$ref": "#/entities/ServiceOffering" },
+      "description": "Custom home service packages published by service suppliers."
+    },
+    "/serviceBookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/ServiceBooking" },
+      "description": "Home service bookings with OTP verification and live status tracking."
+    },
+    "/serviceAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/ServiceAlert" },
+      "description": "Real-time nearby job alerts dispatched to surrounding online service owners."
     }
   }
 }

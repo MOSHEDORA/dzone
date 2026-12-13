@@ -3,19 +3,23 @@ import { motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
+  BellRing,
   LogOut,
   RefreshCw,
   ShieldCheck,
   ShoppingBag,
+  Sparkles,
   Store,
 } from 'lucide-react';
 import { useState } from 'react';
-import type { SellerStore, UserProfile, UserRole } from '../types';
+import type { SellerStore, ServiceProviderProfile, UserProfile, UserRole } from '../types';
 
 interface RoleSelectorScreenProps {
   firebaseUser: User;
   userProfile: UserProfile | null;
   sellerStore: SellerStore | null;
+  serviceProvider: ServiceProviderProfile | null;
+  newServiceAlertCount: number;
   canAccessAdmin: boolean;
   currentRole: UserRole | null;
   canDismiss: boolean;
@@ -41,6 +45,8 @@ export function RoleSelectorScreen({
   firebaseUser,
   userProfile,
   sellerStore,
+  serviceProvider,
+  newServiceAlertCount,
   canAccessAdmin,
   currentRole,
   canDismiss,
@@ -57,7 +63,7 @@ export function RoleSelectorScreen({
   const roleCards: RoleCardConfig[] = [
     {
       role: 'buyer',
-      kicker: 'Marketplace Storefront',
+      kicker: 'Product Marketplace',
       title: 'Continue as Buyer',
       description:
         'Browse all 12 D-Zone departments, save wishlist favorites, check out across sellers, and track live deliveries.',
@@ -69,7 +75,7 @@ export function RoleSelectorScreen({
     },
     {
       role: 'seller',
-      kicker: 'Partner Console',
+      kicker: 'Product Partner Console',
       title: 'Continue as Seller',
       description:
         'List products with multi-photo galleries and size-level stock, manage incoming orders, and settle payouts.',
@@ -80,6 +86,35 @@ export function RoleSelectorScreen({
       orbGradient: 'linear-gradient(135deg, #9E1B32 0%, #D9465F 100%)',
       bubbleTint: 'rgba(158, 27, 50, 0.14)',
       icon: Store,
+    },
+    {
+      role: 'service_buyer',
+      kicker: 'Home Services Storefront',
+      title: 'Continue as Service Buyer',
+      description:
+        'Book salon at home, AC servicing, deep cleaning, electricians, and repairs. Instantly alerts surrounding pros.',
+      cta: 'Book Home Services',
+      meta: 'Upfront Rate Cards · Nearby Radar · OTP Tracking',
+      orbGradient: 'linear-gradient(135deg, #059669 0%, #34D399 100%)',
+      bubbleTint: 'rgba(5, 150, 105, 0.15)',
+      icon: Sparkles,
+    },
+    {
+      role: 'service_supplier',
+      kicker:
+        newServiceAlertCount > 0
+          ? `${newServiceAlertCount} Live Nearby Alerts`
+          : 'Service Partner Hub',
+      title: 'Continue as Service Supplier',
+      description:
+        'Receive real-time alerts when nearby customers order your services, accept jobs first, and publish custom menus.',
+      cta: serviceProvider ? 'Open Service Supplier Hub' : 'Register as Service Supplier',
+      meta: serviceProvider
+        ? `${serviceProvider.businessName} · ${serviceProvider.city} (${serviceProvider.isOnline ? 'Online' : 'Offline'})`
+        : 'Live Nearby Job Radar · First-Come Claim · 92% Payout',
+      orbGradient: 'linear-gradient(135deg, #D97706 0%, #F59E0B 100%)',
+      bubbleTint: 'rgba(217, 119, 6, 0.15)',
+      icon: BellRing,
     },
   ];
 
@@ -108,7 +143,7 @@ export function RoleSelectorScreen({
   };
 
   return (
-    <main className="min-h-[calc(100dvh-4rem)] max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 flex flex-col justify-center">
+    <main className="min-h-[calc(100dvh-4rem)] max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 flex flex-col justify-center">
       <div className="mb-8 sm:mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#E7E3DC]">
         <div className="min-w-0">
           <p className="text-xs font-medium tracking-[0.12em] uppercase text-[#9E1B32] mb-2">
@@ -118,8 +153,8 @@ export function RoleSelectorScreen({
             How would you like to continue, {displayName}?
           </h1>
           <p className="text-sm text-[#57524C] mt-2 truncate">
-            Signed in as {firebaseUser.email || firebaseUser.displayName} · Select a role to load its
-            dedicated D-Zone screen.
+            Signed in as {firebaseUser.email || firebaseUser.displayName} · Select a workspace to
+            load its dedicated D-Zone screen.
           </p>
         </div>
 
@@ -154,11 +189,7 @@ export function RoleSelectorScreen({
         </div>
       </div>
 
-      <div
-        className={`grid grid-cols-1 gap-5 sm:gap-6 ${
-          canAccessAdmin ? 'md:grid-cols-3' : 'md:grid-cols-2 max-w-4xl'
-        }`}
-      >
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
         {roleCards.map((card, index) => {
           const Icon = card.icon;
           const isCurrent = currentRole === card.role && canDismiss;
@@ -171,13 +202,13 @@ export function RoleSelectorScreen({
               animate={{ opacity: 1, y: 0 }}
               transition={{
                 duration: 0.28,
-                delay: index * 0.06,
+                delay: index * 0.05,
                 ease: [0.16, 1, 0.3, 1],
               }}
               whileHover={{ y: -4, scale: 1.01 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => onSelectRole(card.role)}
-              className={`bubble-tile group text-left p-6 sm:p-7 flex flex-col justify-between min-h-[270px] border transition-colors cursor-pointer ${
+              className={`bubble-tile group text-left p-6 sm:p-7 flex flex-col justify-between min-h-[260px] border transition-colors cursor-pointer ${
                 isCurrent
                   ? 'border-[#9E1B32] ring-1 ring-[#9E1B32]/25'
                   : 'border-[#E7E3DC] hover:border-[#171514]'
@@ -187,7 +218,6 @@ export function RoleSelectorScreen({
                   'linear-gradient(155deg, rgba(255,255,255,0.96) 0%, rgba(250,249,247,0.92) 100%)',
               }}
             >
-              {/* Soft glossy ambient bubbles */}
               <span
                 aria-hidden="true"
                 className="bubble-orb-a"
@@ -207,18 +237,24 @@ export function RoleSelectorScreen({
                   >
                     <Icon className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] font-medium text-[#6A625A]">
+                  <span
+                    className={`text-[11px] font-medium ${
+                      card.role === 'service_supplier' && newServiceAlertCount > 0
+                        ? 'text-[#9E1B32] font-semibold'
+                        : 'text-[#6A625A]'
+                    }`}
+                  >
                     {isCurrent ? 'Active workspace' : card.kicker}
                   </span>
                 </div>
 
-                <h2 className="text-xl sm:text-2xl font-semibold text-[#171514] leading-snug mb-2.5">
+                <h2 className="text-xl sm:text-2xl font-semibold text-[#171514] leading-snug mb-2">
                   {card.title}
                 </h2>
                 <p className="text-sm text-[#57524C] leading-relaxed">{card.description}</p>
               </div>
 
-              <div className="relative z-10 pt-5 mt-6 border-t border-[#EFECE6] space-y-3">
+              <div className="relative z-10 pt-5 mt-5 border-t border-[#EFECE6] space-y-2.5">
                 <p className="text-xs text-[#6A625A] truncate">{card.meta}</p>
                 <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#171514] group-hover:text-[#9E1B32] transition-colors">
                   <span>{card.cta}</span>

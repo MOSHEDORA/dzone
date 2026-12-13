@@ -1,7 +1,7 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export type AccountMode = 'buyer' | 'seller';
-export type UserRole = 'buyer' | 'seller' | 'admin';
+export type UserRole = 'buyer' | 'seller' | 'service_buyer' | 'service_supplier' | 'admin';
 
 export const ADMIN_EMAILS = new Set(['jpavisualsmedia@gmail.com']);
 
@@ -661,4 +661,232 @@ export interface FinanceEntry {
   updatedAt: Timestamp;
 }
 
-export type AppView = 'shop' | 'orders' | 'seller' | 'admin';
+// ==================== URBAN-STYLE HOME SERVICES ====================
+
+export type ServiceCategory =
+  | "Women's Salon & Spa"
+  | "Men's Salon & Grooming"
+  | 'AC & Appliance Repair'
+  | 'Cleaning & Pest Control'
+  | 'Electrician, Plumber & Carpenter'
+  | 'Home Painting & Waterproofing'
+  | 'RO & Water Purifier Care'
+  | 'Smart Locks & CCTV Install';
+
+export const VALID_SERVICE_CATEGORIES: readonly ServiceCategory[] = [
+  "Women's Salon & Spa",
+  "Men's Salon & Grooming",
+  'AC & Appliance Repair',
+  'Cleaning & Pest Control',
+  'Electrician, Plumber & Carpenter',
+  'Home Painting & Waterproofing',
+  'RO & Water Purifier Care',
+  'Smart Locks & CCTV Install',
+];
+
+export type ServiceBookingStatus =
+  | 'searching'
+  | 'accepted'
+  | 'en_route'
+  | 'in_progress'
+  | 'completed'
+  | 'cancelled';
+
+export type ServiceAlertStatus = 'new' | 'seen' | 'accepted' | 'declined' | 'expired';
+export type ServiceMatchReason = 'GPS Nearby' | 'Same PIN Zone' | 'Same City';
+
+export const SERVICE_TIME_SLOTS: readonly string[] = [
+  '09:00 AM - 11:00 AM',
+  '11:00 AM - 01:00 PM',
+  '01:00 PM - 03:00 PM',
+  '03:00 PM - 05:00 PM',
+  '05:00 PM - 07:00 PM',
+  '07:00 PM - 09:00 PM',
+];
+
+export interface ServiceCategoryTileMeta {
+  id: ServiceCategory;
+  shortTitle: string;
+  subtitle: string;
+  warrantyNote: string;
+  orbGradient: string;
+  bubbleTint: string;
+  accentHex: string;
+}
+
+export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
+  {
+    id: "Women's Salon & Spa",
+    shortTitle: "Women's Salon",
+    subtitle: 'Facials, Waxing & Spa at Home',
+    warrantyNote: 'Single-Use Hygiene Kits',
+    orbGradient: 'linear-gradient(135deg, #BE185D 0%, #F472B6 100%)',
+    bubbleTint: 'rgba(190, 24, 93, 0.14)',
+    accentHex: '#BE185D',
+  },
+  {
+    id: "Men's Salon & Grooming",
+    shortTitle: "Men's Grooming",
+    subtitle: 'Haircut, Beard Styling & Massage',
+    warrantyNote: 'Sanitized Pro Tools',
+    orbGradient: 'linear-gradient(135deg, #1E293B 0%, #475569 100%)',
+    bubbleTint: 'rgba(30, 41, 59, 0.14)',
+    accentHex: '#334155',
+  },
+  {
+    id: 'AC & Appliance Repair',
+    shortTitle: 'AC & Appliances',
+    subtitle: 'Foam-Jet Service, Gas & Repair',
+    warrantyNote: 'Verified Technicians',
+    orbGradient: 'linear-gradient(135deg, #0284C7 0%, #38BDF8 100%)',
+    bubbleTint: 'rgba(2, 132, 199, 0.15)',
+    accentHex: '#0369A1',
+  },
+  {
+    id: 'Cleaning & Pest Control',
+    shortTitle: 'Deep Cleaning',
+    subtitle: 'Bathroom, Kitchen, Sofa & Pest',
+    warrantyNote: 'Eco-Safe Chemicals',
+    orbGradient: 'linear-gradient(135deg, #059669 0%, #34D399 100%)',
+    bubbleTint: 'rgba(5, 150, 105, 0.15)',
+    accentHex: '#047857',
+  },
+  {
+    id: 'Electrician, Plumber & Carpenter',
+    shortTitle: 'Quick Repairs',
+    subtitle: 'Switchboards, Leaks & Hinges',
+    warrantyNote: 'Rapid Dispatch',
+    orbGradient: 'linear-gradient(135deg, #D97706 0%, #FBBF24 100%)',
+    bubbleTint: 'rgba(217, 119, 6, 0.15)',
+    accentHex: '#B45309',
+  },
+  {
+    id: 'Home Painting & Waterproofing',
+    shortTitle: 'Home Painting',
+    subtitle: 'Rooms, Textured Walls & Seepage',
+    warrantyNote: 'Certified Painters',
+    orbGradient: 'linear-gradient(135deg, #9E1B32 0%, #E11D48 100%)',
+    bubbleTint: 'rgba(158, 27, 50, 0.14)',
+    accentHex: '#9E1B32',
+  },
+  {
+    id: 'RO & Water Purifier Care',
+    shortTitle: 'RO & Purifier',
+    subtitle: 'Filter Replacement & TDS Check',
+    warrantyNote: 'Genuine Spare Parts',
+    orbGradient: 'linear-gradient(135deg, #0F766E 0%, #2DD4BF 100%)',
+    bubbleTint: 'rgba(15, 118, 110, 0.15)',
+    accentHex: '#0F766E',
+  },
+  {
+    id: 'Smart Locks & CCTV Install',
+    shortTitle: 'Smart Home Tech',
+    subtitle: 'Digital Door Locks & Wi-Fi CCTV',
+    warrantyNote: 'Verified Security Pros',
+    orbGradient: 'linear-gradient(135deg, #4F46E5 0%, #818CF8 100%)',
+    bubbleTint: 'rgba(79, 70, 229, 0.15)',
+    accentHex: '#4338CA',
+  },
+];
+
+export interface ServiceProviderProfile {
+  providerId: string;
+  businessName: string;
+  ownerName: string;
+  categories: ServiceCategory[];
+  city: string;
+  cityKey: string;
+  areaName: string;
+  postalCode: string;
+  pinPrefix: string;
+  lat: number;
+  lng: number;
+  hasCoords: boolean;
+  radiusKm: number;
+  experienceYears: number;
+  isOnline: boolean;
+  completedJobs: number;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface ServiceOffering {
+  offeringId: string;
+  providerId: string;
+  businessName: string;
+  category: ServiceCategory;
+  title: string;
+  description: string;
+  durationMins: number;
+  price: number;
+  mrp: number;
+  warrantyDays: number;
+  city: string;
+  stock: number;
+  lastBookingId: string;
+  status: 'active' | 'paused';
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export function getServiceOfferingStock(offering: ServiceOffering): number {
+  return typeof offering.stock === 'number' && Number.isFinite(offering.stock)
+    ? Math.max(0, Math.floor(offering.stock))
+    : 1;
+}
+
+export interface ServiceBooking {
+  bookingId: string;
+  bookingNumber: string;
+  buyerId: string;
+  buyerName: string;
+  buyerPhone: string;
+  serviceAddress: string;
+  city: string;
+  cityKey: string;
+  postalCode: string;
+  pinPrefix: string;
+  lat: number;
+  lng: number;
+  hasCoords: boolean;
+  category: ServiceCategory;
+  serviceTitle: string;
+  packageId: string;
+  durationMins: number;
+  price: number;
+  platformFee: number;
+  providerNetAmount: number;
+  paymentMethod: PaymentMethod;
+  scheduledDate: string;
+  scheduledSlot: string;
+  notes: string;
+  status: ServiceBookingStatus;
+  assignedProviderId: string;
+  assignedBusinessName: string;
+  completionOtp: string;
+  notifiedCount: number;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface ServiceAlert {
+  alertId: string;
+  bookingId: string;
+  bookingNumber: string;
+  providerId: string;
+  buyerId: string;
+  category: ServiceCategory;
+  serviceTitle: string;
+  areaLabel: string;
+  distanceKm: number;
+  matchReason: ServiceMatchReason;
+  price: number;
+  providerNetAmount: number;
+  scheduledDate: string;
+  scheduledSlot: string;
+  status: ServiceAlertStatus;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export type AppView = 'shop' | 'services' | 'service_supplier' | 'orders' | 'seller' | 'admin';

@@ -175,78 +175,59 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidStockEntry(m, k) {
-      return !(k in m) || (m[k] is int && m[k] >= 0 && m[k] <= 100000);
+    function isValidQty(m, k) {
+      return k in m && m[k] is int && m[k] >= 0 && m[k] <= 100000;
     }
 
-    function stockVal(m, k) {
-      return k in m ? m[k] : 0;
-    }
-
-    function isValidSizeStock(m) {
+    function isValidSizeStock(m, sizes) {
       return m is map
-        && m.size() >= 1
-        && m.size() <= 20
-        && m.keys().hasOnly([
-          'XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size',
-          'Standard', '250g', '500g', '1 kg', '5 kg', '500 ml', '1 L',
-          'Pack of 2', 'Pack of 4', '64 GB', '128 GB', '256 GB', '512 GB'
-        ])
-        && isValidStockEntry(m, 'XS')
-        && isValidStockEntry(m, 'S')
-        && isValidStockEntry(m, 'M')
-        && isValidStockEntry(m, 'L')
-        && isValidStockEntry(m, 'XL')
-        && isValidStockEntry(m, 'XXL')
-        && isValidStockEntry(m, 'Free Size')
-        && isValidStockEntry(m, 'Standard')
-        && isValidStockEntry(m, '250g')
-        && isValidStockEntry(m, '500g')
-        && isValidStockEntry(m, '1 kg')
-        && isValidStockEntry(m, '5 kg')
-        && isValidStockEntry(m, '500 ml')
-        && isValidStockEntry(m, '1 L')
-        && isValidStockEntry(m, 'Pack of 2')
-        && isValidStockEntry(m, 'Pack of 4')
-        && isValidStockEntry(m, '64 GB')
-        && isValidStockEntry(m, '128 GB')
-        && isValidStockEntry(m, '256 GB')
-        && isValidStockEntry(m, '512 GB');
+        && m.size() == sizes.size()
+        && m.keys().hasOnly(sizes)
+        && isValidQty(m, sizes[0])
+        && (sizes.size() < 2 || isValidQty(m, sizes[1]))
+        && (sizes.size() < 3 || isValidQty(m, sizes[2]))
+        && (sizes.size() < 4 || isValidQty(m, sizes[3]))
+        && (sizes.size() < 5 || isValidQty(m, sizes[4]))
+        && (sizes.size() < 6 || isValidQty(m, sizes[5]))
+        && (sizes.size() < 7 || isValidQty(m, sizes[6]))
+        && (sizes.size() < 8 || isValidQty(m, sizes[7]))
+        && (sizes.size() < 9 || isValidQty(m, sizes[8]))
+        && (sizes.size() < 10 || isValidQty(m, sizes[9]));
     }
 
-    function sumSizeStock(m) {
-      return stockVal(m, 'XS') + stockVal(m, 'S') + stockVal(m, 'M')
-        + stockVal(m, 'L') + stockVal(m, 'XL') + stockVal(m, 'XXL')
-        + stockVal(m, 'Free Size') + stockVal(m, 'Standard')
-        + stockVal(m, '250g') + stockVal(m, '500g') + stockVal(m, '1 kg')
-        + stockVal(m, '5 kg') + stockVal(m, '500 ml') + stockVal(m, '1 L')
-        + stockVal(m, 'Pack of 2') + stockVal(m, 'Pack of 4')
-        + stockVal(m, '64 GB') + stockVal(m, '128 GB') + stockVal(m, '256 GB')
-        + stockVal(m, '512 GB');
+    function sumSizeStock(m, sizes) {
+      let n = sizes.size();
+      let a = m[sizes[0]]
+        + (n > 1 ? m[sizes[1]] : 0)
+        + (n > 2 ? m[sizes[2]] : 0)
+        + (n > 3 ? m[sizes[3]] : 0)
+        + (n > 4 ? m[sizes[4]] : 0);
+      let b = (n > 5 ? m[sizes[5]] : 0)
+        + (n > 6 ? m[sizes[6]] : 0)
+        + (n > 7 ? m[sizes[7]] : 0)
+        + (n > 8 ? m[sizes[8]] : 0)
+        + (n > 9 ? m[sizes[9]] : 0);
+      return a + b;
+    }
+
+    function isValidImageUrl(u) {
+      return u is string && u.size() >= 1 && u.size() <= 500;
     }
 
     function isValidImageUrls(urls, coverUrl) {
       return urls is list
         && urls.size() >= 1
         && urls.size() <= 6
-        && urls[0] is string
         && urls[0] == coverUrl
-        && urls[0].size() >= 1 && urls[0].size() <= 500
-        && (urls.size() < 2 || (urls[1] is string && urls[1].size() >= 1 && urls[1].size() <= 500))
-        && (urls.size() < 3 || (urls[2] is string && urls[2].size() >= 1 && urls[2].size() <= 500))
-        && (urls.size() < 4 || (urls[3] is string && urls[3].size() >= 1 && urls[3].size() <= 500))
-        && (urls.size() < 5 || (urls[4] is string && urls[4].size() >= 1 && urls[4].size() <= 500))
-        && (urls.size() < 6 || (urls[5] is string && urls[5].size() >= 1 && urls[5].size() <= 500));
+        && (urls.size() < 2 || isValidImageUrl(urls[1]))
+        && (urls.size() < 3 || isValidImageUrl(urls[2]))
+        && (urls.size() < 4 || isValidImageUrl(urls[3]))
+        && (urls.size() < 5 || isValidImageUrl(urls[4]))
+        && (urls.size() < 6 || isValidImageUrl(urls[5]));
     }
 
     function isValidProduct(data) {
-      return data.keys().hasAll([
-          'productId', 'sellerId', 'storeName', 'title', 'brand', 'category',
-          'subCategory', 'description', 'price', 'mrp', 'stock', 'sizes',
-          'color', 'fabric', 'imageUrl', 'status', 'soldCount', 'lastOrderId',
-          'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
+      return data.keys().hasOnly([
           'productId', 'sellerId', 'storeName', 'title', 'brand', 'category',
           'subCategory', 'description', 'price', 'mrp', 'stock', 'sizes', 'sizeStock',
           'color', 'fabric', 'imageUrl', 'imageUrls', 'status', 'soldCount', 'lastOrderId',
@@ -263,7 +244,6 @@ service cloud.firestore {
         && data.price is number && data.price > 0 && data.price <= 1000000
         && data.mrp is number && data.mrp >= data.price && data.mrp <= 1000000
         && data.stock is int && data.stock >= 0 && data.stock <= 2000000
-        && (!('sizeStock' in data) || (isValidSizeStock(data.sizeStock) && data.stock == sumSizeStock(data.sizeStock)))
         && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 10
         && data.sizes[0] is string
         && data.sizes.hasOnly([
@@ -271,6 +251,7 @@ service cloud.firestore {
           'Standard', '250g', '500g', '1 kg', '5 kg', '500 ml', '1 L',
           'Pack of 2', 'Pack of 4', '64 GB', '128 GB', '256 GB', '512 GB'
         ])
+        && (!('sizeStock' in data) || (isValidSizeStock(data.sizeStock, data.sizes) && data.stock == sumSizeStock(data.sizeStock, data.sizes)))
         && data.color is string && data.color.size() >= 1 && data.color.size() <= 40
         && data.fabric is string && data.fabric.size() >= 2 && data.fabric.size() <= 60
         && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500
@@ -280,6 +261,78 @@ service cloud.firestore {
         && data.lastOrderId is string && data.lastOrderId.size() <= 128
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function canCreateProduct(productId) {
+      let d = request.resource.data;
+      return isVerifiedUser()
+        && isValidId(productId)
+        && d.productId == productId
+        && d.sellerId == request.auth.uid
+        && d.soldCount == 0
+        && d.lastOrderId == ''
+        && d.createdAt == request.time
+        && d.updatedAt == request.time
+        && 'sizeStock' in d
+        && 'imageUrls' in d
+        && isValidProduct(d)
+        && exists(/databases/$(database)/documents/sellers/$(request.auth.uid));
+    }
+
+    function matchesOrderAfter(productId, d, prev, delta) {
+      let ord = getAfter(/databases/$(database)/documents/orders/$(d.lastOrderId)).data;
+      return ord.buyerId == request.auth.uid
+        && ord.productId == productId
+        && ord.quantity == delta
+        && (
+          (
+            'sizeStock' in prev
+            && d.diff(prev).affectedKeys().hasOnly(['stock', 'sizeStock', 'soldCount', 'lastOrderId', 'updatedAt'])
+            && d.sizeStock.diff(prev.sizeStock).affectedKeys().hasOnly([ord.size])
+            && d.sizeStock[ord.size] == prev.sizeStock[ord.size] - ord.quantity
+          )
+          ||
+          (
+            !('sizeStock' in prev)
+            && d.diff(prev).affectedKeys().hasOnly(['stock', 'soldCount', 'lastOrderId', 'updatedAt'])
+          )
+        );
+    }
+
+    function isValidCheckoutStockUpdate(productId, d, prev) {
+      let delta = prev.stock - d.stock;
+      return prev.status == 'active'
+        && isValidId(d.lastOrderId)
+        && d.stock >= 0
+        && d.stock < prev.stock
+        && d.soldCount == prev.soldCount + delta
+        && existsAfter(/databases/$(database)/documents/orders/$(d.lastOrderId))
+        && matchesOrderAfter(productId, d, prev, delta);
+    }
+
+    function canUpdateProduct(productId) {
+      let d = request.resource.data;
+      let prev = resource.data;
+      return isVerifiedUser()
+        && isValidId(productId)
+        && d.productId == prev.productId
+        && d.sellerId == prev.sellerId
+        && d.createdAt == prev.createdAt
+        && d.updatedAt == request.time
+        && isValidProduct(d)
+        && (
+          (
+            prev.sellerId == request.auth.uid
+            && d.soldCount == prev.soldCount
+            && d.lastOrderId == prev.lastOrderId
+            && d.diff(prev).affectedKeys().hasOnly([
+              'storeName', 'title', 'brand', 'category', 'subCategory', 'description',
+              'price', 'mrp', 'stock', 'sizes', 'sizeStock', 'color', 'fabric',
+              'imageUrl', 'imageUrls', 'status', 'updatedAt'
+            ])
+          )
+          || isValidCheckoutStockUpdate(productId, d, prev)
+        );
     }
 
     function isValidOrder(data) {
@@ -550,71 +603,9 @@ service cloud.firestore {
       allow list: if existing().status == 'active'
         || (isSignedIn() && existing().sellerId == request.auth.uid)
         || isAdmin();
-      allow create: if isVerifiedUser()
-        && isValidId(productId)
-        && isValidProduct(incoming())
-        && 'sizeStock' in incoming()
-        && 'imageUrls' in incoming()
-        && incoming().productId == productId
-        && incoming().sellerId == request.auth.uid
-        && incoming().soldCount == 0
-        && incoming().lastOrderId == ''
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/sellers/$(request.auth.uid));
-      allow update: if isVerifiedUser()
-        && isValidId(productId)
-        && isValidProduct(incoming())
-        && incoming().productId == existing().productId
-        && incoming().sellerId == existing().sellerId
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          // Action 1: Seller edits their own product listing
-          (
-            existing().sellerId == request.auth.uid
-            && incoming().soldCount == existing().soldCount
-            && incoming().lastOrderId == existing().lastOrderId
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'storeName', 'title', 'brand', 'category', 'subCategory', 'description',
-              'price', 'mrp', 'stock', 'sizes', 'sizeStock', 'color', 'fabric',
-              'imageUrl', 'imageUrls', 'status', 'updatedAt'
-            ])
-          )
-          ||
-          // Action 2: Atomic buyer checkout decrements stock (and per-size stock when present) paired with order creation
-          (
-            existing().status == 'active'
-            && isValidId(incoming().lastOrderId)
-            && incoming().stock >= 0
-            && incoming().stock < existing().stock
-            && incoming().soldCount == existing().soldCount + (existing().stock - incoming().stock)
-            && existsAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId))
-            && getAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId)).data.buyerId == request.auth.uid
-            && getAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId)).data.productId == productId
-            && getAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId)).data.quantity == (existing().stock - incoming().stock)
-            && (
-              (
-                'sizeStock' in existing()
-                && incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'sizeStock', 'soldCount', 'lastOrderId', 'updatedAt'])
-                && incoming().sizeStock.diff(existing().sizeStock).affectedKeys().hasOnly([
-                  getAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId)).data.size
-                ])
-                && incoming().sizeStock[getAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId)).data.size]
-                  == existing().sizeStock[getAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId)).data.size]
-                     - getAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId)).data.quantity
-              )
-              ||
-              (
-                !('sizeStock' in existing())
-                && incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'soldCount', 'lastOrderId', 'updatedAt'])
-              )
-            )
-          )
-        );
-      allow delete: if isVerifiedUser()
-        && isValidId(productId)
-        && existing().sellerId == request.auth.uid;
+      allow create: if canCreateProduct(productId);
+      allow update: if canUpdateProduct(productId);
+      allow delete: if false;
     }
 
     // 4. Orders (Strictly Buyer, Seller & Admin Isolated + Terminal State Locking)
@@ -788,6 +779,359 @@ service cloud.firestore {
       allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
       allow list: if isAdmin();
       allow create, update, delete: if false;
+    }
+
+    // ==================== HOME SERVICES VALIDATION & RULES ====================
+
+    function isValidServiceCategory(c) {
+      return c in [
+        "Women's Salon & Spa",
+        "Men's Salon & Grooming",
+        'AC & Appliance Repair',
+        'Cleaning & Pest Control',
+        'Electrician, Plumber & Carpenter',
+        'Home Painting & Waterproofing',
+        'RO & Water Purifier Care',
+        'Smart Locks & CCTV Install'
+      ];
+    }
+
+    function isValidServiceProvider(d) {
+      return d.keys().hasAll([
+          'providerId', 'businessName', 'ownerName', 'categories', 'city', 'cityKey',
+          'areaName', 'postalCode', 'pinPrefix', 'lat', 'lng', 'hasCoords', 'radiusKm',
+          'experienceYears', 'isOnline', 'completedJobs', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'providerId', 'businessName', 'ownerName', 'categories', 'city', 'cityKey',
+          'areaName', 'postalCode', 'pinPrefix', 'lat', 'lng', 'hasCoords', 'radiusKm',
+          'experienceYears', 'isOnline', 'completedJobs', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.providerId)
+        && d.businessName is string && d.businessName.size() >= 2 && d.businessName.size() <= 80
+        && d.ownerName is string && d.ownerName.size() >= 2 && d.ownerName.size() <= 80
+        && d.categories is list && d.categories.size() >= 1 && d.categories.size() <= 8
+        && d.categories.hasOnly([
+          "Women's Salon & Spa", "Men's Salon & Grooming", 'AC & Appliance Repair',
+          'Cleaning & Pest Control', 'Electrician, Plumber & Carpenter',
+          'Home Painting & Waterproofing', 'RO & Water Purifier Care', 'Smart Locks & CCTV Install'
+        ])
+        && d.city is string && d.city.size() >= 2 && d.city.size() <= 80
+        && d.cityKey is string && d.cityKey.size() >= 2 && d.cityKey.size() <= 80
+        && d.areaName is string && d.areaName.size() >= 2 && d.areaName.size() <= 80
+        && d.postalCode is string && d.postalCode.size() >= 4 && d.postalCode.size() <= 16
+        && d.pinPrefix is string && d.pinPrefix.size() >= 3 && d.pinPrefix.size() <= 6
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lng is number && d.lng >= -180 && d.lng <= 180
+        && d.hasCoords is bool
+        && d.radiusKm is int && d.radiusKm >= 1 && d.radiusKm <= 100
+        && d.experienceYears is int && d.experienceYears >= 0 && d.experienceYears <= 60
+        && d.isOnline is bool
+        && d.completedJobs is int && d.completedJobs >= 0 && d.completedJobs <= 1000000
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidServiceOffering(d) {
+      return d.keys().hasAll([
+          'offeringId', 'providerId', 'businessName', 'category', 'title', 'description',
+          'durationMins', 'price', 'mrp', 'warrantyDays', 'city', 'status', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'offeringId', 'providerId', 'businessName', 'category', 'title', 'description',
+          'durationMins', 'price', 'mrp', 'warrantyDays', 'city', 'stock', 'lastBookingId',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.offeringId)
+        && isValidId(d.providerId)
+        && d.businessName is string && d.businessName.size() >= 2 && d.businessName.size() <= 80
+        && isValidServiceCategory(d.category)
+        && d.title is string && d.title.size() >= 3 && d.title.size() <= 120
+        && d.description is string && d.description.size() >= 10 && d.description.size() <= 500
+        && d.durationMins is int && d.durationMins >= 15 && d.durationMins <= 480
+        && d.price is number && d.price > 0 && d.price <= 500000
+        && d.mrp is number && d.mrp >= d.price && d.mrp <= 500000
+        && d.warrantyDays is int && d.warrantyDays >= 0 && d.warrantyDays <= 365
+        && d.city is string && d.city.size() >= 2 && d.city.size() <= 80
+        && (!('stock' in d) || (d.stock is int && d.stock >= 0 && d.stock <= 100000))
+        && (!('lastBookingId' in d) || (d.lastBookingId is string && d.lastBookingId.size() <= 128))
+        && d.status in ['active', 'paused']
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidServiceBookingStockDecrement(offeringId, d, prev) {
+      let prevStock = 'stock' in prev ? prev.stock : 1;
+      return prev.status == 'active'
+        && 'stock' in d
+        && d.stock == prevStock - 1
+        && d.stock >= 0
+        && 'lastBookingId' in d
+        && isValidId(d.lastBookingId)
+        && d.diff(prev).affectedKeys().hasOnly(['stock', 'lastBookingId', 'updatedAt'])
+        && existsAfter(/databases/$(database)/documents/serviceBookings/$(d.lastBookingId))
+        && getAfter(/databases/$(database)/documents/serviceBookings/$(d.lastBookingId)).data.buyerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/serviceBookings/$(d.lastBookingId)).data.packageId == offeringId;
+    }
+
+    function canUpdateServiceOffering(offeringId) {
+      let d = request.resource.data;
+      let prev = resource.data;
+      return isVerifiedUser()
+        && isValidId(offeringId)
+        && isValidServiceOffering(d)
+        && d.offeringId == prev.offeringId
+        && d.providerId == prev.providerId
+        && d.createdAt == prev.createdAt
+        && d.updatedAt == request.time
+        && (
+          (
+            prev.providerId == request.auth.uid
+            && (!('lastBookingId' in prev) || d.lastBookingId == prev.lastBookingId)
+            && d.diff(prev).affectedKeys().hasOnly([
+              'businessName', 'category', 'title', 'description', 'durationMins',
+              'price', 'mrp', 'warrantyDays', 'city', 'stock', 'status', 'updatedAt'
+            ])
+          )
+          || isValidServiceBookingStockDecrement(offeringId, d, prev)
+        );
+    }
+
+    function isValidServiceBooking(d) {
+      return d.keys().hasAll([
+          'bookingId', 'bookingNumber', 'buyerId', 'buyerName', 'buyerPhone', 'serviceAddress',
+          'city', 'cityKey', 'postalCode', 'pinPrefix', 'lat', 'lng', 'hasCoords', 'category',
+          'serviceTitle', 'packageId', 'durationMins', 'price', 'platformFee', 'providerNetAmount',
+          'paymentMethod', 'scheduledDate', 'scheduledSlot', 'notes', 'status',
+          'assignedProviderId', 'assignedBusinessName', 'completionOtp', 'notifiedCount',
+          'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'bookingId', 'bookingNumber', 'buyerId', 'buyerName', 'buyerPhone', 'serviceAddress',
+          'city', 'cityKey', 'postalCode', 'pinPrefix', 'lat', 'lng', 'hasCoords', 'category',
+          'serviceTitle', 'packageId', 'durationMins', 'price', 'platformFee', 'providerNetAmount',
+          'paymentMethod', 'scheduledDate', 'scheduledSlot', 'notes', 'status',
+          'assignedProviderId', 'assignedBusinessName', 'completionOtp', 'notifiedCount',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.bookingId)
+        && d.bookingNumber is string && d.bookingNumber.size() >= 5 && d.bookingNumber.size() <= 24 && d.bookingNumber.matches('^SRV-[0-9A-Z]+$')
+        && isValidId(d.buyerId)
+        && d.buyerName is string && d.buyerName.size() >= 1 && d.buyerName.size() <= 80
+        && d.buyerPhone is string && d.buyerPhone.size() >= 6 && d.buyerPhone.size() <= 24
+        && d.serviceAddress is string && d.serviceAddress.size() >= 4 && d.serviceAddress.size() <= 200
+        && d.city is string && d.city.size() >= 2 && d.city.size() <= 80
+        && d.cityKey is string && d.cityKey.size() >= 2 && d.cityKey.size() <= 80
+        && d.postalCode is string && d.postalCode.size() >= 4 && d.postalCode.size() <= 16
+        && d.pinPrefix is string && d.pinPrefix.size() >= 3 && d.pinPrefix.size() <= 6
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lng is number && d.lng >= -180 && d.lng <= 180
+        && d.hasCoords is bool
+        && isValidServiceCategory(d.category)
+        && d.serviceTitle is string && d.serviceTitle.size() >= 3 && d.serviceTitle.size() <= 120
+        && isValidId(d.packageId)
+        && d.durationMins is int && d.durationMins >= 15 && d.durationMins <= 480
+        && d.price is number && d.price > 0 && d.price <= 500000
+        && d.platformFee is number && d.platformFee >= 0 && d.platformFee <= d.price
+        && d.providerNetAmount is number && d.providerNetAmount == d.price - d.platformFee && d.providerNetAmount >= 0
+        && d.paymentMethod in ['UPI', 'CARD', 'COD']
+        && d.scheduledDate is string && d.scheduledDate.size() >= 4 && d.scheduledDate.size() <= 20
+        && d.scheduledSlot is string && d.scheduledSlot.size() >= 4 && d.scheduledSlot.size() <= 40
+        && d.notes is string && d.notes.size() <= 240
+        && d.status in ['searching', 'accepted', 'en_route', 'in_progress', 'completed', 'cancelled']
+        && d.assignedProviderId is string && d.assignedProviderId.size() <= 128
+        && d.assignedBusinessName is string && d.assignedBusinessName.size() <= 80
+        && d.completionOtp is string && d.completionOtp.matches('^[0-9]{4}$')
+        && d.notifiedCount is int && d.notifiedCount >= 0 && d.notifiedCount <= 50
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidServiceAlert(d) {
+      return d.keys().hasAll([
+          'alertId', 'bookingId', 'bookingNumber', 'providerId', 'buyerId', 'category',
+          'serviceTitle', 'areaLabel', 'distanceKm', 'matchReason', 'price',
+          'providerNetAmount', 'scheduledDate', 'scheduledSlot', 'status', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'alertId', 'bookingId', 'bookingNumber', 'providerId', 'buyerId', 'category',
+          'serviceTitle', 'areaLabel', 'distanceKm', 'matchReason', 'price',
+          'providerNetAmount', 'scheduledDate', 'scheduledSlot', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(d.alertId)
+        && isValidId(d.bookingId)
+        && d.bookingNumber is string && d.bookingNumber.size() >= 5 && d.bookingNumber.size() <= 24
+        && isValidId(d.providerId)
+        && isValidId(d.buyerId)
+        && isValidServiceCategory(d.category)
+        && d.serviceTitle is string && d.serviceTitle.size() >= 3 && d.serviceTitle.size() <= 120
+        && d.areaLabel is string && d.areaLabel.size() >= 2 && d.areaLabel.size() <= 120
+        && d.distanceKm is number && d.distanceKm >= -1 && d.distanceKm <= 500
+        && d.matchReason in ['GPS Nearby', 'Same PIN Zone', 'Same City']
+        && d.price is number && d.price > 0 && d.price <= 500000
+        && d.providerNetAmount is number && d.providerNetAmount >= 0 && d.providerNetAmount <= d.price
+        && d.scheduledDate is string && d.scheduledDate.size() >= 4 && d.scheduledDate.size() <= 20
+        && d.scheduledSlot is string && d.scheduledSlot.size() >= 4 && d.scheduledSlot.size() <= 40
+        && d.status in ['new', 'seen', 'accepted', 'declined', 'expired']
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function canUpdateServiceBooking(bookingId) {
+      let d = request.resource.data;
+      let prev = resource.data;
+      return isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidServiceBooking(d)
+        && d.bookingId == prev.bookingId
+        && d.bookingNumber == prev.bookingNumber
+        && d.buyerId == prev.buyerId
+        && d.price == prev.price
+        && d.platformFee == prev.platformFee
+        && d.providerNetAmount == prev.providerNetAmount
+        && d.completionOtp == prev.completionOtp
+        && d.createdAt == prev.createdAt
+        && d.updatedAt == request.time
+        && prev.status != 'completed'
+        && prev.status != 'cancelled'
+        && (
+          (
+            prev.status == 'searching'
+            && d.status == 'accepted'
+            && d.assignedProviderId == request.auth.uid
+            && d.assignedBusinessName.size() >= 2
+            && d.diff(prev).affectedKeys().hasOnly(['status', 'assignedProviderId', 'assignedBusinessName', 'updatedAt'])
+            && exists(/databases/$(database)/documents/serviceProviders/$(request.auth.uid))
+          )
+          ||
+          (
+            prev.assignedProviderId == request.auth.uid
+            && d.diff(prev).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && (
+              (prev.status == 'accepted' && d.status in ['en_route', 'cancelled'])
+              || (prev.status == 'en_route' && d.status == 'in_progress')
+              || (prev.status == 'in_progress' && d.status == 'completed')
+            )
+          )
+          ||
+          (
+            prev.buyerId == request.auth.uid
+            && prev.status in ['searching', 'accepted']
+            && d.status == 'cancelled'
+            && d.diff(prev).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+    }
+
+    // 10. Public Service Supplier Profiles (No PII stored; enables nearby discovery)
+    match /serviceProviders/{providerId} {
+      allow get: if isValidId(providerId);
+      allow list: if existing().isOnline == true
+        || (isSignedIn() && existing().providerId == request.auth.uid)
+        || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(providerId)
+        && isOwner(providerId)
+        && isValidServiceProvider(incoming())
+        && incoming().providerId == providerId
+        && incoming().completedJobs == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(providerId)
+        && isOwner(providerId)
+        && isValidServiceProvider(incoming())
+        && incoming().providerId == existing().providerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().completedJobs >= existing().completedJobs
+        && incoming().completedJobs <= existing().completedJobs + 1
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessName', 'ownerName', 'categories', 'city', 'cityKey', 'areaName',
+          'postalCode', 'pinPrefix', 'lat', 'lng', 'hasCoords', 'radiusKm',
+          'experienceYears', 'isOnline', 'completedJobs', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 11. Custom Service Offerings Published by Service Suppliers
+    match /serviceOfferings/{offeringId} {
+      allow get: if isValidId(offeringId)
+        && (existing().status == 'active' || (isSignedIn() && existing().providerId == request.auth.uid) || isAdmin());
+      allow list: if existing().status == 'active'
+        || (isSignedIn() && existing().providerId == request.auth.uid)
+        || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(offeringId)
+        && isValidServiceOffering(incoming())
+        && incoming().offeringId == offeringId
+        && incoming().providerId == request.auth.uid
+        && 'stock' in incoming() && incoming().stock >= 1
+        && 'lastBookingId' in incoming() && incoming().lastBookingId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/serviceProviders/$(request.auth.uid));
+      allow update: if canUpdateServiceOffering(offeringId);
+      allow delete: if false;
+    }
+
+    // 12. Home Service Bookings (Buyer, Assigned Provider, Admin, or Registered Provider claiming searching job)
+    match /serviceBookings/{bookingId} {
+      allow get: if isSignedIn()
+        && isValidId(bookingId)
+        && (
+          existing().buyerId == request.auth.uid
+          || existing().assignedProviderId == request.auth.uid
+          || isAdmin()
+          || (existing().status == 'searching' && exists(/databases/$(database)/documents/serviceProviders/$(request.auth.uid)))
+        );
+      allow list: if isSignedIn()
+        && (existing().buyerId == request.auth.uid || existing().assignedProviderId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidServiceBooking(incoming())
+        && incoming().bookingId == bookingId
+        && incoming().buyerId == request.auth.uid
+        && incoming().status == 'searching'
+        && incoming().assignedProviderId == ''
+        && incoming().assignedBusinessName == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if canUpdateServiceBooking(bookingId);
+      allow delete: if false;
+    }
+
+    // 13. Real-Time Surrounding Service Owner Alerts (No buyer phone/street address stored)
+    match /serviceAlerts/{alertId} {
+      allow get: if isSignedIn()
+        && isValidId(alertId)
+        && (existing().providerId == request.auth.uid || existing().buyerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (existing().providerId == request.auth.uid || existing().buyerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidServiceAlert(incoming())
+        && incoming().alertId == alertId
+        && incoming().buyerId == request.auth.uid
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/serviceProviders/$(incoming().providerId))
+        && existsAfter(/databases/$(database)/documents/serviceBookings/$(incoming().bookingId));
+      allow update: if isVerifiedUser()
+        && isValidId(alertId)
+        && existing().providerId == request.auth.uid
+        && isValidServiceAlert(incoming())
+        && incoming().alertId == existing().alertId
+        && incoming().bookingId == existing().bookingId
+        && incoming().providerId == existing().providerId
+        && incoming().buyerId == existing().buyerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status in ['new', 'seen']
+        && incoming().status in ['seen', 'accepted', 'declined', 'expired']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
     }
   }
 }

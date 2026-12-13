@@ -168,10 +168,18 @@ export function formatAuthError(err: unknown): string {
   if (rawMessage.startsWith('{') && rawMessage.includes('"error"')) {
     try {
       const parsed = JSON.parse(rawMessage) as { error?: string };
-      if (parsed.error) return parsed.error;
+      if (parsed.error) {
+        if (parsed.error.toLowerCase().includes('missing or insufficient permissions')) {
+          return `Firestore rules on "${FIREBASE_PROJECT_ID}" blocked this action. Copy the latest firestore.rules into Firebase Console → Firestore Database → Rules, click Publish, and try again.`;
+        }
+        return parsed.error;
+      }
     } catch {
       // fall through
     }
+  }
+  if (rawMessage.toLowerCase().includes('missing or insufficient permissions')) {
+    return `Firestore rules on "${FIREBASE_PROJECT_ID}" blocked this action. Copy the latest firestore.rules into Firebase Console → Firestore Database → Rules, click Publish, and try again.`;
   }
   return rawMessage.replace(/^Firebase:\s*/i, '') || 'Could not complete Google Sign-In.';
 }

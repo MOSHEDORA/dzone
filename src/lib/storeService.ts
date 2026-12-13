@@ -1,16 +1,22 @@
 import {
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  limit,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import {
   createEmptySizeStock,
   getProductSizeStock,
   getSizeAvailableStock,
+  normalizeCategory,
   PLATFORM_FEE_RATE,
   SCHEMA_LIMITS,
   VALID_CATEGORIES,
@@ -308,6 +314,10 @@ export interface ProductFormInput {
   status: 'active' | 'paused';
 }
 
+function codePointLength(value: string): number {
+  return Array.from(value).length;
+}
+
 function validateProductFields(input: ProductFormInput) {
   const title = clampText(input.title, SCHEMA_LIMITS.MAX_TITLE);
   const brand = clampText(input.brand, SCHEMA_LIMITS.MAX_BRAND);
@@ -321,12 +331,20 @@ function validateProductFields(input: ProductFormInput) {
     .filter((u) => isFirestoreImageRef(u))
     .slice(0, SCHEMA_LIMITS.MAX_PRODUCT_IMAGES);
 
-  if (title.length < 2) throw new Error('Product title must be at least 2 characters.');
-  if (brand.length < 2) throw new Error('Brand or label must be at least 2 characters.');
-  if (subCategory.length < 2) throw new Error('Sub-category must be at least 2 characters.');
-  if (description.length < 10) throw new Error('Description must be at least 10 characters.');
-  if (color.length < 1) throw new Error('Please enter a colour, finish, or pack variant.');
-  if (fabric.length < 2) throw new Error('Please enter key specs, material, or shelf-life details.');
+  if (codePointLength(title) < 2) throw new Error('Product title must be at least 2 characters.');
+  if (codePointLength(brand) < 2) throw new Error('Brand or label must be at least 2 characters.');
+  if (codePointLength(subCategory) < 2) {
+    throw new Error('Sub-category must be at least 2 characters.');
+  }
+  if (codePointLength(description) < 10) {
+    throw new Error('Description must be at least 10 characters.');
+  }
+  if (codePointLength(color) < 1) {
+    throw new Error('Please enter a colour, finish, or pack variant.');
+  }
+  if (codePointLength(fabric) < 2) {
+    throw new Error('Please enter key specs, material, or shelf-life details.');
+  }
   if (cleanImageUrls.length === 0) {
     throw new Error('Please attach at least one real product photo from your device.');
   }
@@ -337,7 +355,9 @@ function validateProductFields(input: ProductFormInput) {
     0,
     10
   );
-  if (validSizes.length === 0) throw new Error('Please select at least one available size or variant.');
+  if (validSizes.length === 0) {
+    throw new Error('Please select at least one available size or variant.');
+  }
 
   const cleanSizeStock = createEmptySizeStock();
   let totalStock = 0;
@@ -348,6 +368,7 @@ function validateProductFields(input: ProductFormInput) {
   }
 
   const category = VALID_CATEGORIES.includes(input.category) ? input.category : 'Apparel & Fashion';
+  const status: 'active' | 'paused' = input.status === 'paused' ? 'paused' : 'active';
 
   return {
     title,
@@ -364,31 +385,121 @@ function validateProductFields(input: ProductFormInput) {
     fabric,
     imageUrl: cleanImageUrls[0],
     imageUrls: cleanImageUrls,
-    status: input.status,
+    status,
   };
+}
+
+export interface CreateProductResult {
+  productId: string;
+  restocked: boolean;
+  totalStock: number;
 }
 
 export async function createProductListing(
   sellerId: string,
   storeName: string,
   input: ProductFormInput
-): Promise<string> {
-  const productId = generateSafeId('prod');
-  const path = `products/${productId}`;
+): Promise<CreateProductResult> {
+  const cleanStoreName = clampText(storeName, SCHEMA_LIMITS.MAX_STORE_NAME);
+  if (codePointLength(cleanStoreName) < 2) {
+    throw new Error('Your seller store name must be at least 2 characters before publishing.');
+  }
   const clean = validateProductFields(input);
 
+  // Check if this seller already has a product with the same title + category (including Out-of-Stock items).
+  // If so, increase its stock instead of creating a duplicate listing.
+  const normalizedIncomingTitle = clean.title.trim().toLowerCase();
+  const normalizedIncomingCategory = normalizeCategory(clean.category);
+
+  let matchingExisting: Product | null = null;
+  try {
+    const existingSnap = await getDocs(
+      query(collection(db, 'products'), where('sellerId', '==', sellerId), limit(100))
+    );
+    for (const d of existingSnap.docs) {
+      const candidate = d.data() as Product;
+      if (
+        candidate.title.trim().toLowerCase() === normalizedIncomingTitle &&
+        normalizeCategory(candidate.category) === normalizedIncomingCategory
+      ) {
+        matchingExisting = candidate;
+        break;
+      }
+    }
+  } catch {
+    // Proceed to create if lookup fails transiently
+  }
+
+  if (matchingExisting) {
+    const existingPath = `products/${matchingExisting.productId}`;
+    const existingSizeMap = getProductSizeStock(matchingExisting);
+    const mergedSizes = Array.from(
+      new Set<GarmentSize>([...(matchingExisting.sizes || []), ...clean.sizes])
+    ).slice(0, 10);
+
+    const incomingAddedTotal = Object.values(clean.sizeStock).reduce(
+      (sum, qty) => sum + (Number(qty) || 0),
+      0
+    );
+    const mergedSizeStock = createEmptySizeStock();
+    let mergedTotalStock = 0;
+    for (const sz of mergedSizes) {
+      const prevQty = existingSizeMap[sz] ?? 0;
+      const incomingQty = clean.sizeStock[sz] ?? 0;
+      const fallbackBump = incomingAddedTotal <= 0 && sz === clean.sizes[0] ? 1 : 0;
+      const nextQty = Math.min(SCHEMA_LIMITS.MAX_STOCK, prevQty + incomingQty + fallbackBump);
+      mergedSizeStock[sz] = nextQty;
+      mergedTotalStock += nextQty;
+    }
+
+    try {
+      await updateDoc(doc(db, 'products', matchingExisting.productId), {
+        storeName: cleanStoreName,
+        title: clean.title,
+        brand: clean.brand,
+        category: clean.category,
+        subCategory: clean.subCategory,
+        description: clean.description,
+        price: clean.price,
+        mrp: clean.mrp,
+        stock: mergedTotalStock,
+        sizes: mergedSizes,
+        sizeStock: mergedSizeStock,
+        color: clean.color,
+        fabric: clean.fabric,
+        imageUrl: clean.imageUrl,
+        imageUrls: clean.imageUrls,
+        status: 'active',
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        productId: matchingExisting.productId,
+        restocked: true,
+        totalStock: mergedTotalStock,
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, existingPath);
+    }
+  }
+
+  const productId = generateSafeId('prod');
+  const path = `products/${productId}`;
   try {
     await setDoc(doc(db, 'products', productId), {
       productId,
       sellerId,
-      storeName: clampText(storeName, SCHEMA_LIMITS.MAX_STORE_NAME),
+      storeName: cleanStoreName,
       ...clean,
       soldCount: 0,
       lastOrderId: '',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    return productId;
+    return {
+      productId,
+      restocked: false,
+      totalStock: clean.stock,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -413,12 +524,59 @@ export async function updateProductListing(
   }
 }
 
-export async function deleteProductListing(productId: string): Promise<void> {
-  const path = `products/${productId}`;
+/**
+ * Never hard-deletes a product; sets total & per-size stock to 0 so it stays visible
+ * in the catalog as "Out of Stock" and can be restocked whenever added again.
+ */
+export async function markProductOutOfStock(product: Product): Promise<void> {
+  const path = `products/${product.productId}`;
+  const sizes: GarmentSize[] =
+    Array.isArray(product.sizes) && product.sizes.length > 0 ? product.sizes : ['Standard'];
+  const zeroSizeStock = createEmptySizeStock();
+  for (const sz of sizes) {
+    zeroSizeStock[sz] = 0;
+  }
+
   try {
-    await deleteDoc(doc(db, 'products', productId));
+    await updateDoc(doc(db, 'products', product.productId), {
+      stock: 0,
+      sizes,
+      sizeStock: zeroSizeStock,
+      status: 'active',
+      updatedAt: serverTimestamp(),
+    });
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function increaseProductStock(product: Product, addQty = 1): Promise<number> {
+  const path = `products/${product.productId}`;
+  const bump = Math.max(1, Math.floor(addQty));
+  const sizes: GarmentSize[] =
+    Array.isArray(product.sizes) && product.sizes.length > 0 ? product.sizes : ['Standard'];
+  const existingMap = getProductSizeStock(product);
+  const nextSizeStock = createEmptySizeStock();
+  let totalStock = 0;
+
+  sizes.forEach((sz, idx) => {
+    const prevQty = existingMap[sz] ?? 0;
+    const nextQty = Math.min(SCHEMA_LIMITS.MAX_STOCK, prevQty + (idx === 0 ? bump : 0));
+    nextSizeStock[sz] = nextQty;
+    totalStock += nextQty;
+  });
+
+  try {
+    await updateDoc(doc(db, 'products', product.productId), {
+      stock: totalStock,
+      sizes,
+      sizeStock: nextSizeStock,
+      status: 'active',
+      updatedAt: serverTimestamp(),
+    });
+    return totalStock;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

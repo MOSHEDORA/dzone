@@ -1,0 +1,1426 @@
+import type { User } from 'firebase/auth';
+import {
+  ArrowLeftRight,
+  Bell,
+  BellOff,
+  BellRing,
+  Briefcase,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  LocateFixed,
+  LogOut,
+  MapPin,
+  Pause,
+  Phone,
+  Play,
+  Plus,
+  Power,
+  Radio,
+  Settings,
+  Trash2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { formatAuthError } from '../lib/firebase';
+import { formatINR, formatTimestamp } from '../lib/format';
+import {
+  acceptServiceBookingAtomic,
+  advanceServiceBookingStatus,
+  createServiceOffering,
+  declineServiceAlert,
+  increaseServiceOfferingStock,
+  markServiceAlertSeen,
+  markServiceOfferingOutOfStock,
+  requestBrowserNotificationAccess,
+  saveServiceProviderProfile,
+  toggleServiceOfferingStatus,
+  toggleServiceProviderOnline,
+} from '../lib/serviceEngine';
+import {
+  getServiceOfferingStock,
+  SERVICE_CATEGORY_TILES,
+  VALID_SERVICE_CATEGORIES,
+  type ServiceAlert,
+  type ServiceBooking,
+  type ServiceCategory,
+  type ServiceOffering,
+  type ServiceProviderProfile,
+  type UserProfile,
+} from '../types';
+
+interface ServiceSupplierDashboardProps {
+  firebaseUser: User | null;
+  userProfile: UserProfile | null;
+  providerProfile: ServiceProviderProfile | null;
+  incomingAlerts: ServiceAlert[];
+  assignedBookings: ServiceBooking[];
+  providerOfferings: ServiceOffering[];
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  onOpenAuth: () => void;
+  onOpenRolePicker: () => void;
+  onSignOut: () => Promise<void>;
+  onNotify: (msg: string) => void;
+}
+
+type SupplierTab = 'alerts' | 'jobs' | 'menu' | 'profile';
+
+export function ServiceSupplierDashboard({
+  firebaseUser,
+  userProfile,
+  providerProfile,
+  incomingAlerts,
+  assignedBookings,
+  providerOfferings,
+  soundEnabled,
+  onToggleSound,
+  onOpenAuth,
+  onOpenRolePicker,
+  onSignOut,
+  onNotify,
+}: ServiceSupplierDashboardProps) {
+  const [activeTab, setActiveTab] = useState<SupplierTab>('alerts');
+  const [notifPerm, setNotifPerm] = useState<string>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
+
+  // Registration & Profile state
+  const [businessName, setBusinessName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<ServiceCategory[]>([
+    'AC & Appliance Repair',
+  ]);
+  const [city, setCity] = useState('');
+  const [areaName, setAreaName] = useState('');
+  const [postalCode, setPostalCode] = useState('');
+  const [coords, setCoords] = useState<{ lat: number; lng: number; hasCoords: boolean }>({
+    lat: 0,
+    lng: 0,
+    hasCoords: false,
+  });
+  const [radiusKm, setRadiusKm] = useState(15);
+  const [experienceYears, setExperienceYears] = useState(1);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [togglingOnline, setTogglingOnline] = useState(false);
+
+  // Alert & Job action state
+  const [busyAlertId, setBusyAlertId] = useState<string | null>(null);
+  const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
+  const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
+
+  // Custom Service Offering form state
+  const [offCategory, setOffCategory] = useState<ServiceCategory>('AC & Appliance Repair');
+  const [offTitle, setOffTitle] = useState('');
+  const [offDescription, setOffDescription] = useState('');
+  const [offDuration, setOffDuration] = useState('');
+  const [offPrice, setOffPrice] = useState('');
+  const [offMrp, setOffMrp] = useState('');
+  const [offWarranty, setOffWarranty] = useState('0');
+  const [offStock, setOffStock] = useState('');
+  const [savingOffering, setSavingOffering] = useState(false);
+  const [offeringError, setOfferingError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (providerProfile) {
+      setBusinessName(providerProfile.businessName);
+      setOwnerName(providerProfile.ownerName);
+      setSelectedCategories(providerProfile.categories);
+      setCity(providerProfile.city);
+      setAreaName(providerProfile.areaName);
+      setPostalCode(providerProfile.postalCode);
+      setCoords({
+        lat: providerProfile.lat,
+        lng: providerProfile.lng,
+        hasCoords: providerProfile.hasCoords,
+      });
+      setRadiusKm(providerProfile.radiusKm);
+      setExperienceYears(providerProfile.experienceYears);
+      if (providerProfile.categories[0]) {
+        setOffCategory(providerProfile.categories[0]);
+      }
+    } else if (userProfile || firebaseUser) {
+      setOwnerName(userProfile?.displayName || firebaseUser?.displayName || '');
+      if (userProfile?.city) setCity(userProfile.city);
+      if (userProfile?.postalCode) setPostalCode(userProfile.postalCode);
+    }
+  }, [providerProfile, userProfile, firebaseUser]);
+
+  // Mark unseen incoming alerts as seen when viewing the Alerts tab
+  useEffect(() => {
+    if (activeTab !== 'alerts' || !providerProfile) return;
+    const unseen = incomingAlerts.filter((a) => a.status === 'new');
+    if (unseen.length === 0) return;
+    const timer = window.setTimeout(() => {
+      for (const a of unseen.slice(0, 10)) {
+        void markServiceAlertSeen(a.alertId).catch(() => {});
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, incomingAlerts, providerProfile]);
+
+  const toggleCategory = (cat: ServiceCategory) => {
+    setSelectedCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const handleDetectGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      onNotify('GPS is unavailable in this browser. PIN code & City matching remain active.');
+      return;
+    }
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCoords({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          hasCoords: true,
+        });
+        setLocatingGps(false);
+        onNotify('GPS coordinates captured for live radius-based job alerts.');
+      },
+      () => {
+        setLocatingGps(false);
+        onNotify('GPS permission declined. Alerts will match customers by your PIN & City.');
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!firebaseUser) return;
+    setProfileError(null);
+
+    if (businessName.trim().length < 2 || ownerName.trim().length < 2) {
+      setProfileError('Enter both Business Name and Owner / Specialist Name.');
+      return;
+    }
+    if (selectedCategories.length === 0) {
+      setProfileError('Select at least one service category you cover.');
+      return;
+    }
+    if (city.trim().length < 2 || areaName.trim().length < 2 || postalCode.trim().length < 4) {
+      setProfileError('Enter your City, Area / Locality, and PIN Code.');
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      await saveServiceProviderProfile(firebaseUser.uid, providerProfile, {
+        businessName,
+        ownerName,
+        categories: selectedCategories,
+        city,
+        areaName,
+        postalCode,
+        lat: coords.lat,
+        lng: coords.lng,
+        hasCoords: coords.hasCoords,
+        radiusKm,
+        experienceYears,
+        isOnline: providerProfile ? providerProfile.isOnline : true,
+      });
+      onNotify(
+        providerProfile
+          ? 'Service coverage profile updated.'
+          : 'You are now live! Surrounding service requests will alert you in real time.'
+      );
+      setActiveTab('alerts');
+    } catch (err) {
+      setProfileError(formatAuthError(err));
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleToggleOnline = async () => {
+    if (!firebaseUser || !providerProfile) return;
+    setTogglingOnline(true);
+    try {
+      await toggleServiceProviderOnline(firebaseUser.uid, !providerProfile.isOnline);
+      onNotify(
+        !providerProfile.isOnline
+          ? 'You are Online — receiving live nearby service alerts.'
+          : 'You are Offline — nearby job alerts paused.'
+      );
+    } catch (err) {
+      onNotify(formatAuthError(err));
+    } finally {
+      setTogglingOnline(false);
+    }
+  };
+
+  const handleEnableBrowserNotifs = async () => {
+    const res = await requestBrowserNotificationAccess();
+    setNotifPerm(res);
+    if (res === 'granted') {
+      onNotify('Desktop notifications enabled for incoming nearby service requests.');
+    } else if (res === 'unsupported') {
+      onNotify('This browser does not support desktop notifications; in-app alerts & chime stay active.');
+    } else {
+      onNotify('Browser notifications blocked. In-app live alert radar & chime remain active.');
+    }
+  };
+
+  const handleAcceptAlert = async (alert: ServiceAlert) => {
+    if (!providerProfile) return;
+    setBusyAlertId(alert.alertId);
+    try {
+      const res = await acceptServiceBookingAtomic(alert, providerProfile);
+      onNotify(res.reason);
+      if (res.accepted) {
+        setActiveTab('jobs');
+      }
+    } catch (err) {
+      onNotify(formatAuthError(err));
+    } finally {
+      setBusyAlertId(null);
+    }
+  };
+
+  const handleDeclineAlert = async (alert: ServiceAlert) => {
+    setBusyAlertId(alert.alertId);
+    try {
+      await declineServiceAlert(alert.alertId);
+      onNotify('Alert declined.');
+    } catch (err) {
+      onNotify(formatAuthError(err));
+    } finally {
+      setBusyAlertId(null);
+    }
+  };
+
+  const handleAdvanceJob = async (booking: ServiceBooking, nextStatus: 'en_route' | 'in_progress' | 'completed') => {
+    if (nextStatus === 'completed') {
+      const entered = (otpInputs[booking.bookingId] || '').trim();
+      if (entered !== booking.completionOtp) {
+        onNotify('Enter the exact 4-digit Completion OTP shared by the customer to finish this job.');
+        return;
+      }
+    }
+    setBusyBookingId(booking.bookingId);
+    try {
+      await advanceServiceBookingStatus(booking, nextStatus, providerProfile);
+      onNotify(
+        nextStatus === 'en_route'
+          ? 'Customer notified that you are on the way.'
+          : nextStatus === 'in_progress'
+            ? 'Service started! Ask customer for the 4-digit OTP upon completion.'
+            : `Job ${booking.bookingNumber} completed! Payout credited to your ledger.`
+      );
+    } catch (err) {
+      onNotify(formatAuthError(err));
+    } finally {
+      setBusyBookingId(null);
+    }
+  };
+
+  const handleCreateOffering = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!providerProfile) return;
+    setOfferingError(null);
+
+    if (offTitle.trim().length < 3 || offDescription.trim().length < 10) {
+      setOfferingError('Provide a clear service title (3+ chars) and description (10+ chars).');
+      return;
+    }
+    const parsedPrice = Number(offPrice);
+    const parsedMrp = Number(offMrp);
+    const parsedDuration = Number(offDuration);
+    const parsedStock = Math.floor(Number(offStock));
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      setOfferingError('Enter a valid service price.');
+      return;
+    }
+    if (!Number.isFinite(parsedDuration) || parsedDuration < 15 || parsedDuration > 480) {
+      setOfferingError('Enter a valid duration between 15 and 480 minutes.');
+      return;
+    }
+    if (!Number.isFinite(parsedStock) || parsedStock < 1 || parsedStock > 100000) {
+      setOfferingError('Enter available stock / slots (at least 1).');
+      return;
+    }
+
+    setSavingOffering(true);
+    try {
+      const submittedTitle = offTitle.trim();
+      const result = await createServiceOffering(providerProfile, {
+        category: offCategory,
+        title: submittedTitle,
+        description: offDescription,
+        durationMins: parsedDuration,
+        price: parsedPrice,
+        mrp: Number.isFinite(parsedMrp) && parsedMrp >= parsedPrice ? parsedMrp : parsedPrice,
+        warrantyDays: Math.max(0, Number(offWarranty) || 0),
+        stock: parsedStock,
+      });
+      setOffTitle('');
+      setOffDescription('');
+      setOffPrice('');
+      setOffMrp('');
+      setOffDuration('');
+      setOffStock('');
+      if (result.restocked) {
+        onNotify(
+          `Restocked existing "${submittedTitle}" — available stock increased to ${result.newStock}.`
+        );
+      } else {
+        onNotify(
+          `Published "${submittedTitle}" live with ${result.newStock} in stock!`
+        );
+      }
+    } catch (err) {
+      setOfferingError(formatAuthError(err));
+    } finally {
+      setSavingOffering(false);
+    }
+  };
+
+  const openAlerts = useMemo(
+    () => incomingAlerts.filter((a) => a.status === 'new' || a.status === 'seen'),
+    [incomingAlerts]
+  );
+  const pastAlerts = useMemo(
+    () => incomingAlerts.filter((a) => a.status !== 'new' && a.status !== 'seen'),
+    [incomingAlerts]
+  );
+  const activeJobs = useMemo(
+    () => assignedBookings.filter((b) => b.status !== 'completed' && b.status !== 'cancelled'),
+    [assignedBookings]
+  );
+  const netEarnings = useMemo(
+    () =>
+      assignedBookings
+        .filter((b) => b.status === 'completed')
+        .reduce((sum, b) => sum + b.providerNetAmount, 0),
+    [assignedBookings]
+  );
+
+  // Guest state
+  if (!firebaseUser) {
+    return (
+      <main className="max-w-[960px] mx-auto px-4 sm:px-6 py-16 text-center">
+        <div className="bg-white border border-[#E7E3DC] p-8 sm:p-12">
+          <Radio className="w-9 h-9 text-[#9E1B32] mx-auto mb-3" />
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9E1B32]">
+            D-Zone Service Partner Network
+          </p>
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#171514] mt-2">
+            Receive live job alerts from surrounding customers
+          </h1>
+          <p className="text-sm text-[#57524C] mt-3 max-w-lg mx-auto leading-relaxed">
+            Register your salon, appliance repair, cleaning, plumbing, or electrical service in 60
+            seconds and get notified the instant someone nearby books your category.
+          </p>
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="mt-6 gloss-btn px-6 min-h-[46px] bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium cursor-pointer"
+          >
+            Sign In with Google to Register
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  // First-time Service Supplier Onboarding
+  if (!providerProfile) {
+    return (
+      <main className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#E7E3DC]">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9E1B32]">
+              Service Supplier Onboarding
+            </p>
+            <h1 className="font-editorial text-3xl font-semibold text-[#171514] mt-1">
+              Set up your surrounding alert radar
+            </h1>
+            <p className="text-sm text-[#57524C] mt-1">
+              Tell us which services you provide and your city/PIN/GPS radius so nearby bookings
+              ping you immediately.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenRolePicker}
+            className="min-h-[40px] px-3.5 bg-white border border-[#DCD5CA] text-xs font-medium text-[#171514] inline-flex items-center gap-1.5 self-start cursor-pointer"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span>Switch Role</span>
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => void handleSaveProfile(e)}
+          className="bg-white border border-[#E7E3DC] p-6 sm:p-8 space-y-6"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                Business / Service Studio Name
+              </label>
+              <input
+                type="text"
+                required
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                placeholder="Enter business or studio name"
+                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm focus:outline-none focus:border-[#171514]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                Owner / Lead Specialist Name
+              </label>
+              <input
+                type="text"
+                required
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                placeholder="Enter your full name"
+                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm focus:outline-none focus:border-[#171514]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#4A453F] mb-2">
+              Service Categories You Cover (Select 1 to 8)
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {SERVICE_CATEGORY_TILES.map((tile) => {
+                const active = selectedCategories.includes(tile.id);
+                return (
+                  <button
+                    key={tile.id}
+                    type="button"
+                    onClick={() => toggleCategory(tile.id)}
+                    className={`min-h-[44px] px-3.5 py-2.5 text-left border flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#171514] text-white border-[#171514]'
+                        : 'bg-[#FAF9F7] text-[#171514] border-[#E7E3DC] hover:border-[#171514]'
+                    }`}
+                  >
+                    <span className="text-xs font-medium">{tile.id}</span>
+                    {active && <Check className="w-4 h-4 shrink-0 text-emerald-400" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">City</label>
+              <input
+                type="text"
+                required
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="Enter city"
+                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm focus:outline-none focus:border-[#171514]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                Locality / Area
+              </label>
+              <input
+                type="text"
+                required
+                value={areaName}
+                onChange={(e) => setAreaName(e.target.value)}
+                placeholder="Enter area or locality"
+                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm focus:outline-none focus:border-[#171514]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">PIN Code</label>
+              <input
+                type="text"
+                required
+                value={postalCode}
+                onChange={(e) => setPostalCode(e.target.value)}
+                placeholder="Enter PIN code"
+                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums focus:outline-none focus:border-[#171514]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                Alert Radius (km)
+              </label>
+              <select
+                value={radiusKm}
+                onChange={(e) => setRadiusKm(Number(e.target.value))}
+                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] bg-white text-sm font-mono tabular-nums"
+              >
+                {[5, 10, 15, 25, 40].map((km) => (
+                  <option key={km} value={km}>
+                    Within {km} km
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                Experience (Years)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={60}
+                value={experienceYears}
+                onChange={(e) => setExperienceYears(Number(e.target.value))}
+                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums"
+              />
+            </div>
+            <div>
+              <button
+                type="button"
+                onClick={handleDetectGps}
+                disabled={locatingGps}
+                className="w-full min-h-[44px] px-3 border border-[#171514] text-xs font-medium text-[#171514] hover:bg-[#FAF9F7] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <LocateFixed className="w-4 h-4 text-[#9E1B32]" />
+                <span>
+                  {locatingGps
+                    ? 'Locating...'
+                    : coords.hasCoords
+                      ? `GPS Locked (${coords.lat.toFixed(2)}, ${coords.lng.toFixed(2)})`
+                      : 'Lock Current GPS'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {profileError && (
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 p-3">
+              {profileError}
+            </p>
+          )}
+
+          <div className="pt-2 flex justify-end">
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="gloss-btn min-h-[46px] px-7 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
+            >
+              {savingProfile ? 'Going Online...' : 'Go Online & Activate Nearby Alerts'}
+            </button>
+          </div>
+        </form>
+      </main>
+    );
+  }
+
+  return (
+    <main className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      {/* Partner Header */}
+      <div className="bg-white border border-[#E7E3DC] p-5 sm:p-6 mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#6A625A]">
+            <span className="font-semibold uppercase tracking-[0.12em] text-[#9E1B32]">
+              Service Supplier Hub
+            </span>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5" />
+              {providerProfile.areaName}, {providerProfile.city} ({providerProfile.postalCode}) ·{' '}
+              {providerProfile.radiusKm} km radius
+            </span>
+          </div>
+          <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#171514] mt-1">
+            {providerProfile.businessName}
+          </h1>
+          <p className="text-xs text-[#57524C] mt-1">
+            Owner: {providerProfile.ownerName} · Covers {providerProfile.categories.join(', ')}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={togglingOnline}
+            onClick={() => void handleToggleOnline()}
+            className={`min-h-[40px] px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+              providerProfile.isOnline
+                ? 'bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800'
+                : 'bg-[#FAF9F7] text-[#57524C] border-[#DCD5CA] hover:border-[#171514]'
+            }`}
+          >
+            <Power className="w-3.5 h-3.5" />
+            <span>{providerProfile.isOnline ? 'Online · Receiving Alerts' : 'Offline · Paused'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleSound}
+            title={soundEnabled ? 'Mute alert chime' : 'Unmute alert chime'}
+            className="min-h-[40px] px-3 bg-white border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium text-[#171514] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-[#9E1B32]" /> : <VolumeX className="w-3.5 h-3.5 text-[#6A625A]" />}
+            <span>{soundEnabled ? 'Chime On' : 'Muted'}</span>
+          </button>
+
+          {notifPerm !== 'granted' && notifPerm !== 'unsupported' && (
+            <button
+              type="button"
+              onClick={() => void handleEnableBrowserNotifs()}
+              className="min-h-[40px] px-3 bg-white border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium text-[#171514] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Bell className="w-3.5 h-3.5 text-[#9E1B32]" />
+              <span>Enable Desktop Alerts</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onOpenRolePicker}
+            className="min-h-[40px] px-3 bg-white border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium text-[#171514] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span>Switch Role</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void onSignOut()}
+            className="min-h-[40px] px-3 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-6">
+        <div className="bg-white border border-[#E7E3DC] p-4 sm:p-5">
+          <p className="text-xs text-[#6A625A]">Open Nearby Alerts</p>
+          <p className="text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-[#9E1B32] mt-1">
+            {openAlerts.length}
+          </p>
+        </div>
+        <div className="bg-white border border-[#E7E3DC] p-4 sm:p-5">
+          <p className="text-xs text-[#6A625A]">Active Assigned Jobs</p>
+          <p className="text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-[#171514] mt-1">
+            {activeJobs.length}
+          </p>
+        </div>
+        <div className="bg-white border border-[#E7E3DC] p-4 sm:p-5">
+          <p className="text-xs text-[#6A625A]">Completed Jobs</p>
+          <p className="text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-emerald-700 mt-1">
+            {providerProfile.completedJobs}
+          </p>
+        </div>
+        <div className="bg-white border border-[#E7E3DC] p-4 sm:p-5">
+          <p className="text-xs text-[#6A625A]">Net Service Earnings (92%)</p>
+          <p className="text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-[#171514] mt-1">
+            {formatINR(netEarnings)}
+          </p>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-2 pb-4 mb-6 border-b border-[#E7E3DC]">
+        {[
+          { id: 'alerts' as const, label: `Nearby Job Alerts (${openAlerts.length})`, icon: BellRing },
+          { id: 'jobs' as const, label: `Assigned Jobs (${assignedBookings.length})`, icon: Briefcase },
+          { id: 'menu' as const, label: `My Service Menu (${providerOfferings.length})`, icon: ClipboardList },
+          { id: 'profile' as const, label: 'Coverage & Profile', icon: Settings },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`min-h-[42px] px-4 text-xs sm:text-sm font-medium border inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#171514] text-white border-[#171514]'
+                  : 'bg-white text-[#4A453F] border-[#E7E3DC] hover:border-[#171514]'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="tabular-nums">{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: NEARBY JOB ALERTS RADAR */}
+      {activeTab === 'alerts' && (
+        <section className="space-y-6">
+          {openAlerts.length === 0 ? (
+            <div className="bg-white border border-[#E7E3DC] p-10 text-center">
+              {providerProfile.isOnline ? (
+                <>
+                  <Radio className="w-8 h-8 text-emerald-700 mx-auto mb-3" />
+                  <h2 className="text-lg font-semibold text-[#171514]">
+                    Listening for surrounding service requests...
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#57524C] mt-1 max-w-lg mx-auto">
+                    Whenever a customer in <strong>{providerProfile.city}</strong> (PIN{' '}
+                    <span className="font-mono">{providerProfile.postalCode}</span> or within{' '}
+                    {providerProfile.radiusKm} km) orders a service in your categories, it will
+                    appear here instantly with a live chime.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <BellOff className="w-8 h-8 text-[#6A625A] mx-auto mb-3" />
+                  <h2 className="text-lg font-semibold text-[#171514]">You are currently Offline</h2>
+                  <p className="text-xs text-[#57524C] mt-1">
+                    Switch your status to Online above to receive surrounding customer alerts.
+                  </p>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {openAlerts.map((alert) => {
+                const distText =
+                  alert.distanceKm >= 0
+                    ? `${alert.distanceKm.toFixed(1)} km away · GPS Nearby`
+                    : alert.matchReason;
+
+                return (
+                  <article
+                    key={alert.alertId}
+                    className={`bg-white border p-5 sm:p-6 flex flex-col justify-between ${
+                      alert.status === 'new'
+                        ? 'border-[#9E1B32] ring-1 ring-[#9E1B32]/20'
+                        : 'border-[#E7E3DC]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 text-xs mb-2">
+                        <span className="font-semibold text-[#9E1B32] uppercase tracking-wider">
+                          {alert.category}
+                        </span>
+                        <span className="font-mono font-medium text-emerald-700 tabular-nums">
+                          {distText}
+                        </span>
+                      </div>
+
+                      <h3 className="text-lg font-semibold text-[#171514]">{alert.serviceTitle}</h3>
+                      <p className="text-xs text-[#57524C] mt-1">
+                        {alert.areaLabel} · {alert.scheduledDate} · {alert.scheduledSlot}
+                      </p>
+                      <p className="text-[11px] text-[#8A8178] mt-1">
+                        Ref {alert.bookingNumber} · Received {formatTimestamp(alert.createdAt)}
+                      </p>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-[#EFECE6] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] text-[#6A625A]">Your Net Payout</p>
+                        <p className="text-xl font-semibold font-mono tabular-nums text-[#171514]">
+                          {formatINR(alert.providerNetAmount)}{' '}
+                          <span className="text-xs font-normal text-[#6A625A]">
+                            (Order {formatINR(alert.price)})
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busyAlertId === alert.alertId}
+                          onClick={() => void handleDeclineAlert(alert)}
+                          className="min-h-[42px] px-3.5 border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium text-[#57524C] cursor-pointer disabled:opacity-50"
+                        >
+                          Decline
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyAlertId === alert.alertId}
+                          onClick={() => void handleAcceptAlert(alert)}
+                          className="gloss-btn min-h-[42px] px-5 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                        >
+                          {busyAlertId === alert.alertId ? 'Claiming...' : 'Accept Job'}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {pastAlerts.length > 0 && (
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6A625A] mb-3">
+                Recent Alert History
+              </h3>
+              <div className="bg-white border border-[#E7E3DC] divide-y divide-[#F2EFE9]">
+                {pastAlerts.slice(0, 12).map((a) => (
+                  <div
+                    key={a.alertId}
+                    className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-semibold text-[#171514]">{a.serviceTitle}</span>
+                      <span className="text-[#6A625A]">
+                        {' '}
+                        · {a.areaLabel} · {a.bookingNumber}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono tabular-nums text-[#171514]">
+                        {formatINR(a.providerNetAmount)}
+                      </span>
+                      <span
+                        className={`uppercase font-semibold ${
+                          a.status === 'accepted' ? 'text-emerald-700' : 'text-[#8A8178]'
+                        }`}
+                      >
+                        {a.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* TAB 2: ASSIGNED JOBS */}
+      {activeTab === 'jobs' && (
+        <section className="space-y-4">
+          {assignedBookings.length === 0 ? (
+            <div className="bg-white border border-[#E7E3DC] p-10 text-center text-sm text-[#57524C]">
+              No assigned jobs yet. Accept an incoming request from Nearby Job Alerts to unlock full
+              customer contact details.
+            </div>
+          ) : (
+            assignedBookings.map((job) => (
+              <article key={job.bookingId} className="bg-white border border-[#E7E3DC] p-5 sm:p-6">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#F2EFE9]">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#6A625A]">
+                      <span className="font-mono font-semibold text-[#171514]">
+                        {job.bookingNumber}
+                      </span>
+                      <span>·</span>
+                      <span>{job.category}</span>
+                      <span>·</span>
+                      <span className="font-semibold uppercase text-[#9E1B32]">
+                        {job.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-semibold text-[#171514] mt-1">{job.serviceTitle}</h3>
+                    <p className="text-xs text-[#57524C] mt-1">
+                      Slot: <strong>{job.scheduledDate}</strong> · {job.scheduledSlot} ·{' '}
+                      {job.durationMins} min
+                    </p>
+                  </div>
+
+                  <div className="text-left sm:text-right">
+                    <p className="text-lg font-semibold font-mono tabular-nums text-[#171514]">
+                      {formatINR(job.providerNetAmount)}
+                    </p>
+                    <p className="text-[11px] text-[#6A625A]">
+                      Net Payout · {job.paymentMethod}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Unlocked Customer Details */}
+                <div className="py-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="bg-[#FAF9F7] border border-[#EFECE6] p-3">
+                    <p className="text-[11px] text-[#6A625A] mb-1">Customer Contact</p>
+                    <p className="font-semibold text-[#171514]">{job.buyerName}</p>
+                    <p className="text-[#4A453F] mt-0.5 inline-flex items-center gap-1.5 font-mono">
+                      <Phone className="w-3.5 h-3.5 text-[#9E1B32]" />
+                      {job.buyerPhone}
+                    </p>
+                  </div>
+                  <div className="bg-[#FAF9F7] border border-[#EFECE6] p-3">
+                    <p className="text-[11px] text-[#6A625A] mb-1">Service Address</p>
+                    <p className="text-[#171514]">
+                      {job.serviceAddress}, {job.city} - {job.postalCode}
+                    </p>
+                    {job.notes && <p className="text-[#6A625A] mt-1">Note: {job.notes}</p>}
+                  </div>
+                </div>
+
+                {/* Step-by-Step Fulfillment Controls */}
+                <div className="pt-3 border-t border-[#F2EFE9] flex flex-wrap items-center justify-between gap-3">
+                  {job.status === 'accepted' && (
+                    <button
+                      type="button"
+                      disabled={busyBookingId === job.bookingId}
+                      onClick={() => void handleAdvanceJob(job, 'en_route')}
+                      className="gloss-btn min-h-[42px] px-5 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium cursor-pointer"
+                    >
+                      Mark On the Way
+                    </button>
+                  )}
+
+                  {job.status === 'en_route' && (
+                    <button
+                      type="button"
+                      disabled={busyBookingId === job.bookingId}
+                      onClick={() => void handleAdvanceJob(job, 'in_progress')}
+                      className="gloss-btn min-h-[42px] px-5 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium cursor-pointer"
+                    >
+                      Arrived · Start Service
+                    </button>
+                  )}
+
+                  {job.status === 'in_progress' && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={4}
+                        value={otpInputs[job.bookingId] || ''}
+                        onChange={(e) =>
+                          setOtpInputs((prev) => ({
+                            ...prev,
+                            [job.bookingId]: e.target.value.replace(/\D/g, '').slice(0, 4),
+                          }))
+                        }
+                        placeholder="Customer 4-digit OTP"
+                        className="min-h-[42px] w-44 px-3 border border-[#DCD5CA] text-xs font-mono tracking-widest tabular-nums focus:outline-none focus:border-[#171514]"
+                      />
+                      <button
+                        type="button"
+                        disabled={busyBookingId === job.bookingId}
+                        onClick={() => void handleAdvanceJob(job, 'completed')}
+                        className="gloss-btn min-h-[42px] px-5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium cursor-pointer"
+                      >
+                        Verify OTP &amp; Complete Job
+                      </button>
+                    </div>
+                  )}
+
+                  {job.status === 'completed' && (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Completed &amp; Verified
+                    </span>
+                  )}
+                </div>
+              </article>
+            ))
+          )}
+        </section>
+      )}
+
+      {/* TAB 3: MY CUSTOM SERVICE MENU */}
+      {activeTab === 'menu' && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={(e) => void handleCreateOffering(e)}
+            className="lg:col-span-5 bg-white border border-[#E7E3DC] p-5 sm:p-6 space-y-4 h-fit"
+          >
+            <div className="flex items-center gap-2 pb-3 border-b border-[#EFECE6]">
+              <Plus className="w-4 h-4 text-[#9E1B32]" />
+              <h2 className="text-base font-semibold text-[#171514]">Publish Custom Service</h2>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">Category</label>
+              <select
+                value={offCategory}
+                onChange={(e) => setOffCategory(e.target.value as ServiceCategory)}
+                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] bg-white text-sm"
+              >
+                {VALID_SERVICE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                Service Package Title
+              </label>
+              <input
+                type="text"
+                required
+                value={offTitle}
+                onChange={(e) => setOffTitle(e.target.value)}
+                placeholder="Enter service title"
+                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">Description</label>
+              <textarea
+                rows={3}
+                required
+                value={offDescription}
+                onChange={(e) => setOffDescription(e.target.value)}
+                placeholder="Describe what is included, tools used, and hygiene standards..."
+                className="w-full px-3 py-2 border border-[#DCD5CA] text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#4A453F] mb-1">Price (₹)</label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={offPrice}
+                  onChange={(e) => setOffPrice(e.target.value)}
+                  placeholder="Enter price"
+                  className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#4A453F] mb-1">MRP (₹)</label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={offMrp}
+                  onChange={(e) => setOffMrp(e.target.value)}
+                  placeholder="Enter MRP"
+                  className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                  Duration (Mins)
+                </label>
+                <input
+                  type="number"
+                  min={15}
+                  max={480}
+                  required
+                  value={offDuration}
+                  onChange={(e) => setOffDuration(e.target.value)}
+                  placeholder="e.g. 60"
+                  className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                  Warranty (Days)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={365}
+                  value={offWarranty}
+                  onChange={(e) => setOffWarranty(e.target.value)}
+                  className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                  Stock / Slots
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100000}
+                  required
+                  value={offStock}
+                  onChange={(e) => setOffStock(e.target.value)}
+                  placeholder="e.g. 5"
+                  className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums"
+                />
+              </div>
+            </div>
+
+            {offeringError && (
+              <p className="text-xs text-red-700 bg-red-50 border border-red-200 p-2.5">
+                {offeringError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={savingOffering}
+              className="w-full gloss-btn min-h-[44px] bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
+            >
+              {savingOffering ? 'Saving...' : 'Publish / Increase Service Stock'}
+            </button>
+            <p className="text-[11px] text-[#6A625A] leading-relaxed">
+              Adding a service with the same title &amp; category increases its existing stock
+              automatically instead of creating a duplicate.
+            </p>
+          </form>
+
+          <div className="lg:col-span-7 space-y-3">
+            {providerOfferings.length === 0 ? (
+              <div className="bg-white border border-[#E7E3DC] p-8 text-center text-sm text-[#57524C]">
+                No services published yet. Publish your real services using the form so customers
+                can discover and book them in the Service Buyer tab.
+              </div>
+            ) : (
+              providerOfferings.map((o) => {
+                const stockCount = getServiceOfferingStock(o);
+                const isOutOfStock = stockCount <= 0;
+                return (
+                  <article
+                    key={o.offeringId}
+                    className={`bg-white border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                      isOutOfStock ? 'border-[#E7E3DC] opacity-90' : 'border-[#E7E3DC]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#6A625A]">
+                        <span className="font-medium text-[#9E1B32]">{o.category}</span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                          <Clock className="w-3 h-3" /> {o.durationMins} min
+                        </span>
+                        <span>·</span>
+                        <span
+                          className={
+                            isOutOfStock
+                              ? 'text-[#9E1B32] font-semibold'
+                              : o.status === 'active'
+                                ? 'text-emerald-700 font-semibold'
+                                : 'text-[#8A8178] font-semibold'
+                          }
+                        >
+                          {isOutOfStock
+                            ? 'OUT OF STOCK'
+                            : o.status === 'active'
+                              ? `${stockCount} IN STOCK`
+                              : `PAUSED (${stockCount})`}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-semibold text-[#171514] mt-1">{o.title}</h3>
+                      <p className="text-xs text-[#57524C] mt-0.5">{o.description}</p>
+                      <p className="text-sm font-mono font-semibold tabular-nums text-[#171514] mt-2">
+                        {formatINR(o.price)}{' '}
+                        {o.mrp > o.price && (
+                          <span className="text-xs text-[#8A8178] line-through font-normal">
+                            {formatINR(o.mrp)}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const nextStock = await increaseServiceOfferingStock(o, 1);
+                          onNotify(`Restocked "${o.title}" — stock is now ${nextStock}.`);
+                        }}
+                        className="min-h-[38px] px-3 border border-[#DCD5CA] hover:border-[#171514] text-xs font-mono font-semibold text-[#171514] cursor-pointer"
+                      >
+                        +1 Stock
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void toggleServiceOfferingStatus(o)}
+                        className="min-h-[38px] px-3 border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {o.status === 'active' ? (
+                          <>
+                            <Pause className="w-3.5 h-3.5" /> Pause
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5" /> Activate
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isOutOfStock}
+                        title={
+                          isOutOfStock
+                            ? 'Already Out of Stock'
+                            : 'Mark Out of Stock (keeps service visible in catalog)'
+                        }
+                        aria-label={`Mark ${o.title} out of stock`}
+                        onClick={async () => {
+                          await markServiceOfferingOutOfStock(o.offeringId);
+                          onNotify(
+                            `Marked "${o.title}" as Out of Stock. Add it again or tap +1 Stock anytime to restock.`
+                          );
+                        }}
+                        className="min-h-[38px] px-3 border border-[#DCD5CA] hover:border-red-700 text-xs font-medium text-[#57524C] hover:text-red-700 inline-flex items-center gap-1 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* TAB 4: COVERAGE & PROFILE */}
+      {activeTab === 'profile' && (
+        <form
+          onSubmit={(e) => void handleSaveProfile(e)}
+          className="bg-white border border-[#E7E3DC] p-6 sm:p-8 max-w-3xl space-y-5"
+        >
+          <h2 className="font-editorial text-2xl font-semibold text-[#171514]">
+            Update Coverage Zone &amp; Categories
+          </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">Business Name</label>
+              <input
+                type="text"
+                required
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">Owner Name</label>
+              <input
+                type="text"
+                required
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-[#4A453F] mb-2">
+              Active Service Categories
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {SERVICE_CATEGORY_TILES.map((tile) => {
+                const active = selectedCategories.includes(tile.id);
+                return (
+                  <button
+                    key={tile.id}
+                    type="button"
+                    onClick={() => toggleCategory(tile.id)}
+                    className={`min-h-[42px] px-3 text-left border flex items-center justify-between text-xs font-medium cursor-pointer ${
+                      active
+                        ? 'bg-[#171514] text-white border-[#171514]'
+                        : 'bg-[#FAF9F7] text-[#171514] border-[#E7E3DC]'
+                    }`}
+                  >
+                    <span>{tile.id}</span>
+                    {active && <Check className="w-4 h-4 text-emerald-400" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">City</label>
+              <input
+                type="text"
+                required
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">Area</label>
+              <input
+                type="text"
+                required
+                value={areaName}
+                onChange={(e) => setAreaName(e.target.value)}
+                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">PIN Code</label>
+              <input
+                type="text"
+                required
+                value={postalCode}
+                onChange={(e) => setPostalCode(e.target.value)}
+                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                Alert Radius (km)
+              </label>
+              <select
+                value={radiusKm}
+                onChange={(e) => setRadiusKm(Number(e.target.value))}
+                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] bg-white text-sm font-mono"
+              >
+                {[5, 10, 15, 25, 40].map((km) => (
+                  <option key={km} value={km}>
+                    {km} km
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                Experience (Years)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={60}
+                value={experienceYears}
+                onChange={(e) => setExperienceYears(Number(e.target.value))}
+                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm font-mono"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleDetectGps}
+              disabled={locatingGps}
+              className="min-h-[42px] px-3 border border-[#171514] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <LocateFixed className="w-4 h-4 text-[#9E1B32]" />
+              <span>{coords.hasCoords ? 'Update GPS' : 'Add GPS'}</span>
+            </button>
+          </div>
+
+          {profileError && (
+            <p className="text-xs text-red-700 bg-red-50 border border-red-200 p-3">
+              {profileError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={savingProfile}
+            className="gloss-btn min-h-[44px] px-6 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium cursor-pointer"
+          >
+            {savingProfile ? 'Saving...' : 'Save Coverage Settings'}
+          </button>
+        </form>
+      )}
+    </main>
+  );
+}

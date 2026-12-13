@@ -41,8 +41,9 @@ import { uploadAttachedProductImage } from '../lib/imageUpload';
 import {
   advanceOrderStatusBySeller,
   createProductListing,
-  deleteProductListing,
+  increaseProductStock,
   markPayoutSettled,
+  markProductOutOfStock,
   requestSellerPayout,
   saveSellerPayoutAccount,
   saveSellerStore,
@@ -140,6 +141,7 @@ export function SellerDashboard({
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [productForm, setProductForm] = useState<ProductFormInput>(() => createInitialProductForm());
   const [savingProduct, setSavingProduct] = useState(false);
+  const [productSaveError, setProductSaveError] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingProgress, setUploadingProgress] = useState('');
   const [imageUploadError, setImageUploadError] = useState('');
@@ -317,6 +319,7 @@ export function SellerDashboard({
     setEditingProductId(null);
     setUploadingProgress('');
     setImageUploadError('');
+    setProductSaveError('');
     setProductForm(createInitialProductForm(sellerStore.storeName));
     setShowProductForm(true);
   };
@@ -325,6 +328,7 @@ export function SellerDashboard({
     setEditingProductId(prod.productId);
     setUploadingProgress('');
     setImageUploadError('');
+    setProductSaveError('');
     const existingSizeStock = getProductSizeStock(prod);
     const existingImages = getProductImages(prod);
     setProductForm({
@@ -438,21 +442,35 @@ export function SellerDashboard({
       setImageUploadError('Please attach at least one real product photo before publishing.');
       return;
     }
+    setProductSaveError('');
     setSavingProduct(true);
     try {
       if (editingProductId) {
         await updateProductListing(editingProductId, sellerStore.storeName, productForm);
         onNotify(`Updated "${productForm.title}" across all devices.`);
       } else {
-        await createProductListing(firebaseUser.uid, sellerStore.storeName, productForm);
-        onNotify(`Published "${productForm.title}" live on D-Zone.`);
+        const result = await createProductListing(
+          firebaseUser.uid,
+          sellerStore.storeName,
+          productForm
+        );
+        if (result.restocked) {
+          onNotify(
+            `Restocked existing "${productForm.title}" — total stock increased to ${result.totalStock}.`
+          );
+        } else {
+          onNotify(`Published "${productForm.title}" live on D-Zone.`);
+        }
       }
       setShowProductForm(false);
       setEditingProductId(null);
       setUploadingProgress('');
       setImageUploadError('');
+      setProductSaveError('');
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Unable to save product.');
+      const msg = formatAuthError(err);
+      setProductSaveError(msg);
+      onNotify(msg);
     } finally {
       setSavingProduct(false);
     }
@@ -521,7 +539,7 @@ export function SellerDashboard({
       });
       onNotify('Settlement bank & GST profile saved securely.');
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Unable to save settlement profile.');
+      onNotify(formatAuthError(err));
     } finally {
       setSavingBank(false);
     }
@@ -551,7 +569,7 @@ export function SellerDashboard({
       setWithdrawNote('');
       onNotify(`Payout ${ref} requested for ${formatINR(numericAmount)}.`);
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Unable to request payout.');
+      onNotify(formatAuthError(err));
     } finally {
       setRequestingPayout(false);
     }
@@ -1588,6 +1606,12 @@ export function SellerDashboard({
                         />
                       </div>
 
+                      {productSaveError && (
+                        <div className="p-3.5 border border-[#F5C2C7] bg-[#FDF2F2] text-xs text-[#9E1B32] leading-relaxed">
+                          {productSaveError}
+                        </div>
+                      )}
+
                       <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 pt-2 border-t border-[#EFECE6]">
                         <button
                           type="button"
@@ -1666,11 +1690,19 @@ export function SellerDashboard({
                                     {prod.title}
                                   </p>
                                   <span
-                                    className={`text-xs font-medium capitalize shrink-0 ${
-                                      prod.status === 'active' ? 'text-[#16A34A]' : 'text-[#6A625A]'
+                                    className={`text-xs font-medium shrink-0 ${
+                                      prod.stock <= 0
+                                        ? 'text-[#9E1B32] font-semibold'
+                                        : prod.status === 'active'
+                                          ? 'text-[#16A34A]'
+                                          : 'text-[#6A625A]'
                                     }`}
                                   >
-                                    {prod.status}
+                                    {prod.stock <= 0
+                                      ? 'Out of Stock'
+                                      : prod.status === 'active'
+                                        ? 'Active'
+                                        : 'Paused'}
                                   </span>
                                 </div>
                                 <p className="text-xs text-[#6A625A] mt-0.5 truncate">
@@ -1686,12 +1718,34 @@ export function SellerDashboard({
                                       {formatINR(prod.price)}
                                     </span>{' '}
                                     · Total{' '}
-                                    <span className={prod.stock <= 3 ? 'text-[#D97706]' : ''}>
+                                    <span
+                                      className={
+                                        prod.stock <= 0
+                                          ? 'text-[#9E1B32] font-semibold'
+                                          : prod.stock <= 3
+                                            ? 'text-[#D97706]'
+                                            : ''
+                                      }
+                                    >
                                       {prod.stock}
                                     </span>{' '}
                                     · Sold {prod.soldCount}
                                   </div>
                                   <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      aria-label={`Add stock to ${prod.title}`}
+                                      title="Increase stock by 1"
+                                      onClick={async () => {
+                                        const nextTotal = await increaseProductStock(prod, 1);
+                                        onNotify(
+                                          `Restocked "${prod.title}" — total stock is now ${nextTotal}.`
+                                        );
+                                      }}
+                                      className="min-h-[36px] px-2 border border-[#DCD5CA] hover:border-[#171514] text-[11px] font-mono font-semibold text-[#171514] cursor-pointer"
+                                    >
+                                      +1
+                                    </button>
                                     <button
                                       type="button"
                                       aria-label={`Edit ${prod.title}`}
@@ -1702,12 +1756,20 @@ export function SellerDashboard({
                                     </button>
                                     <button
                                       type="button"
-                                      aria-label={`Delete ${prod.title}`}
+                                      disabled={prod.stock <= 0}
+                                      aria-label={`Mark ${prod.title} out of stock`}
+                                      title={
+                                        prod.stock <= 0
+                                          ? 'Already Out of Stock'
+                                          : 'Mark Out of Stock (keeps product in catalog)'
+                                      }
                                       onClick={async () => {
-                                        await deleteProductListing(prod.productId);
-                                        onNotify(`Removed "${prod.title}" from store.`);
+                                        await markProductOutOfStock(prod);
+                                        onNotify(
+                                          `Marked "${prod.title}" as Out of Stock. Add it again anytime to increase stock.`
+                                        );
                                       }}
-                                      className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#8A8178] hover:text-[#DC2626] cursor-pointer"
+                                      className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#8A8178] hover:text-[#DC2626] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                                     >
                                       <Trash2 className="w-4 h-4" />
                                     </button>
@@ -1782,7 +1844,11 @@ export function SellerDashboard({
                                   </td>
                                   <td
                                     className={`py-3 px-4 text-right font-mono tabular-nums font-medium ${
-                                      prod.stock <= 3 ? 'text-[#D97706]' : 'text-[#171514]'
+                                      prod.stock <= 0
+                                        ? 'text-[#9E1B32] font-semibold'
+                                        : prod.stock <= 3
+                                          ? 'text-[#D97706]'
+                                          : 'text-[#171514]'
                                     }`}
                                   >
                                     {prod.stock}
@@ -1792,15 +1858,37 @@ export function SellerDashboard({
                                   </td>
                                   <td className="py-3 px-4">
                                     <span
-                                      className={`text-xs font-medium capitalize ${
-                                        prod.status === 'active' ? 'text-[#16A34A]' : 'text-[#6A625A]'
+                                      className={`text-xs font-medium ${
+                                        prod.stock <= 0
+                                          ? 'text-[#9E1B32] font-semibold'
+                                          : prod.status === 'active'
+                                            ? 'text-[#16A34A]'
+                                            : 'text-[#6A625A]'
                                       }`}
                                     >
-                                      {prod.status}
+                                      {prod.stock <= 0
+                                        ? 'Out of Stock'
+                                        : prod.status === 'active'
+                                          ? 'Active'
+                                          : 'Paused'}
                                     </span>
                                   </td>
                                   <td className="py-3 px-5 text-right whitespace-nowrap">
                                     <div className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        aria-label={`Add stock to ${prod.title}`}
+                                        title="Increase stock by 1"
+                                        onClick={async () => {
+                                          const nextTotal = await increaseProductStock(prod, 1);
+                                          onNotify(
+                                            `Restocked "${prod.title}" — total stock is now ${nextTotal}.`
+                                          );
+                                        }}
+                                        className="px-2 py-1 border border-[#DCD5CA] hover:border-[#171514] text-xs font-mono font-semibold text-[#171514] cursor-pointer"
+                                      >
+                                        +1 Stock
+                                      </button>
                                       <button
                                         type="button"
                                         aria-label={`Edit ${prod.title}`}
@@ -1811,12 +1899,20 @@ export function SellerDashboard({
                                       </button>
                                       <button
                                         type="button"
-                                        aria-label={`Delete ${prod.title}`}
+                                        disabled={prod.stock <= 0}
+                                        aria-label={`Mark ${prod.title} out of stock`}
+                                        title={
+                                          prod.stock <= 0
+                                            ? 'Already Out of Stock'
+                                            : 'Mark Out of Stock (keeps product in catalog)'
+                                        }
                                         onClick={async () => {
-                                          await deleteProductListing(prod.productId);
-                                          onNotify(`Removed "${prod.title}" from store.`);
+                                          await markProductOutOfStock(prod);
+                                          onNotify(
+                                            `Marked "${prod.title}" as Out of Stock. Add it again anytime to increase stock.`
+                                          );
                                         }}
-                                        className="p-2 text-[#8A8178] hover:text-[#DC2626] cursor-pointer"
+                                        className="p-2 text-[#8A8178] hover:text-[#DC2626] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                                       >
                                         <Trash2 className="w-4 h-4" />
                                       </button>

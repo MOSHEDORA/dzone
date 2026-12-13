@@ -10,6 +10,7 @@ import {
   where,
   type DocumentReference,
 } from 'firebase/firestore';
+import { BellRing, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -24,6 +25,8 @@ import { Navbar } from './components/Navbar';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { RoleSelectorScreen } from './components/RoleSelectorScreen';
 import { SellerDashboard } from './components/SellerDashboard';
+import { ServiceBuyerView } from './components/ServiceBuyerView';
+import { ServiceSupplierDashboard } from './components/ServiceSupplierDashboard';
 import { WishlistDrawer } from './components/WishlistDrawer';
 import {
   auth,
@@ -34,6 +37,10 @@ import {
   signInWithGoogle,
   signOutAccount,
 } from './lib/firebase';
+import {
+  dispatchBrowserAlertNotification,
+  playServiceAlertChime,
+} from './lib/serviceEngine';
 import {
   addOrIncrementCartItem,
   ensureUserProfileExists,
@@ -54,6 +61,10 @@ import {
   type ProductCategory,
   type SellerPayoutAccount,
   type SellerStore,
+  type ServiceAlert,
+  type ServiceBooking,
+  type ServiceOffering,
+  type ServiceProviderProfile,
   type UserProfile,
   type UserRole,
   type WishlistItem,
@@ -87,7 +98,14 @@ const ROLE_STORAGE_PREFIX = 'dzone_session_role_';
 function readSessionRole(uid: string, canAdmin: boolean): UserRole | null {
   try {
     const raw = window.sessionStorage.getItem(`${ROLE_STORAGE_PREFIX}${uid}`);
-    if (raw === 'buyer' || raw === 'seller') return raw;
+    if (
+      raw === 'buyer' ||
+      raw === 'seller' ||
+      raw === 'service_buyer' ||
+      raw === 'service_supplier'
+    ) {
+      return raw;
+    }
     if (raw === 'admin' && canAdmin) return 'admin';
     return null;
   } catch {
@@ -123,7 +141,7 @@ function DivineFashionsApp() {
   const [authDefaultMode, setAuthDefaultMode] = useState<AccountMode>('buyer');
   const [toast, setToast] = useState<string | null>(null);
 
-  // Real synced Firestore state only
+  // Real synced Firestore state (Shop & Seller)
   const [liveProducts, setLiveProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -137,6 +155,18 @@ function DivineFashionsApp() {
   const [sellerOrders, setSellerOrders] = useState<Order[]>([]);
   const [sellerPayouts, setSellerPayouts] = useState<Payout[]>([]);
 
+  // Real synced Firestore state (Home Services: Buyer & Supplier)
+  const [serviceProvider, setServiceProvider] = useState<ServiceProviderProfile | null>(null);
+  const [onlineServiceProviders, setOnlineServiceProviders] = useState<ServiceProviderProfile[]>([]);
+  const [liveServiceOfferings, setLiveServiceOfferings] = useState<ServiceOffering[]>([]);
+  const [loadingServices, setLoadingServices] = useState(true);
+  const [supplierServiceOfferings, setSupplierServiceOfferings] = useState<ServiceOffering[]>([]);
+  const [buyerServiceBookings, setBuyerServiceBookings] = useState<ServiceBooking[]>([]);
+  const [assignedServiceBookings, setAssignedServiceBookings] = useState<ServiceBooking[]>([]);
+  const [incomingServiceAlerts, setIncomingServiceAlerts] = useState<ServiceAlert[]>([]);
+  const [alertSoundEnabled, setAlertSoundEnabled] = useState(true);
+  const [liveAlertBanner, setLiveAlertBanner] = useState<ServiceAlert | null>(null);
+
   // Admin-only live Firestore state
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [allSellers, setAllSellers] = useState<SellerStore[]>([]);
@@ -148,6 +178,9 @@ function DivineFashionsApp() {
 
   const purgedDocsRef = useRef<Set<string>>(new Set());
   const ensuringProfileUidRef = useRef<string | null>(null);
+  const alertsInitializedRef = useRef(false);
+  const alertSoundRef = useRef(true);
+  alertSoundRef.current = alertSoundEnabled;
 
   const purgeLegacyDocOnce = (key: string, ref: DocumentReference) => {
     if (purgedDocsRef.current.has(key)) return;
@@ -161,11 +194,17 @@ function DivineFashionsApp() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3200);
+    const timer = window.setTimeout(() => setToast(null), 3800);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // Role Resolution: Signed-in users explicitly pick Buyer, Seller, or (if authorized) Admin
+  useEffect(() => {
+    if (!liveAlertBanner) return;
+    const timer = window.setTimeout(() => setLiveAlertBanner(null), 9000);
+    return () => window.clearTimeout(timer);
+  }, [liveAlertBanner]);
+
+  // Role Resolution
   const isAdmin = Boolean(firebaseUser && isAdminEmail(firebaseUser.email));
   const showRoleChooser = Boolean(firebaseUser && (sessionRole === null || rolePickerOpen));
   const userRole: UserRole = !firebaseUser
@@ -174,9 +213,15 @@ function DivineFashionsApp() {
       ? 'admin'
       : sessionRole === 'seller'
         ? 'seller'
-        : 'buyer';
+        : sessionRole === 'service_supplier'
+          ? 'service_supplier'
+          : sessionRole === 'service_buyer'
+            ? 'service_buyer'
+            : 'buyer';
 
-  // Enforce strict role-isolated page visibility
+  const isMarketplaceUser = userRole !== 'seller' && userRole !== 'admin';
+
+  // Enforce role-scoped view constraints
   useEffect(() => {
     if (showRoleChooser) {
       setCartOpen(false);
@@ -196,7 +241,13 @@ function DivineFashionsApp() {
       setSelectedProduct(null);
     } else {
       if (activeView === 'admin' || activeView === 'seller') {
-        setActiveView('shop');
+        if (userRole === 'service_supplier') {
+          setActiveView('service_supplier');
+        } else if (userRole === 'service_buyer') {
+          setActiveView('services');
+        } else {
+          setActiveView('shop');
+        }
       }
     }
   }, [userRole, activeView, showRoleChooser]);
@@ -211,6 +262,7 @@ function DivineFashionsApp() {
         setUserProfile(null);
         setProfileLoaded(false);
         setSellerStore(null);
+        setServiceProvider(null);
         setPayoutAccount(null);
         setCartItems([]);
         setWishlistItems([]);
@@ -218,6 +270,10 @@ function DivineFashionsApp() {
         setSellerProducts([]);
         setSellerOrders([]);
         setSellerPayouts([]);
+        setBuyerServiceBookings([]);
+        setAssignedServiceBookings([]);
+        setIncomingServiceAlerts([]);
+        setSupplierServiceOfferings([]);
         setAllUsers([]);
         setAllSellers([]);
         setAllProducts([]);
@@ -225,20 +281,24 @@ function DivineFashionsApp() {
         setAllPayouts([]);
         setEmployees([]);
         setFinanceLedger([]);
+        alertsInitializedRef.current = false;
       } else {
         const restored = readSessionRole(user.uid, isAdminEmail(user.email));
         setSessionRole(restored);
-        if (!restored) {
-          setRolePickerOpen(true);
-        }
+        if (restored === 'service_buyer') setActiveView('services');
+        else if (restored === 'service_supplier') setActiveView('service_supplier');
+        else if (restored === 'seller') setActiveView('seller');
+        else if (restored === 'admin') setActiveView('admin');
+        else if (restored === 'buyer') setActiveView('shop');
+        else setRolePickerOpen(true);
       }
     });
     return unsubscribe;
   }, []);
 
-  // Buyer catalog listener (only when auth is ready, viewing as Buyer, and not in role chooser)
+  // Shop catalog listener
   useEffect(() => {
-    if (!authReady || showRoleChooser || userRole !== 'buyer') return;
+    if (!authReady || showRoleChooser || !isMarketplaceUser) return;
     setLoadingProducts(true);
     const productsQuery = query(
       collection(db, 'products'),
@@ -260,17 +320,18 @@ function DivineFashionsApp() {
       }
     );
     return unsubscribe;
-  }, [authReady, userRole, showRoleChooser]);
+  }, [authReady, isMarketplaceUser, showRoleChooser]);
 
   const uid = firebaseUser?.uid ?? null;
 
-  // Identity listeners for signed-in user (profile + sellerStore check for role resolution)
+  // Identity listeners for signed-in user (profile, sellerStore, serviceProvider)
   useEffect(() => {
     if (!authReady || !uid) return;
 
     setProfileLoaded(false);
     setUserProfile(null);
     setSellerStore(null);
+    setServiceProvider(null);
 
     const unsubProfile = onSnapshot(
       doc(db, 'users', uid),
@@ -294,15 +355,164 @@ function DivineFashionsApp() {
       (error) => handleFirestoreError(error, OperationType.GET, `sellers/${uid}`)
     );
 
+    const unsubServiceProvider = onSnapshot(
+      doc(db, 'serviceProviders', uid),
+      (snap) => {
+        setServiceProvider(snap.exists() ? (snap.data() as ServiceProviderProfile) : null);
+      },
+      (error) => {
+        console.warn('serviceProviders listener awaiting published rules:', error.message);
+      }
+    );
+
     return () => {
       unsubProfile();
       unsubSellerStore();
+      unsubServiceProvider();
     };
   }, [authReady, uid]);
 
-  // Buyer-only listeners
+  // Real-time Surrounding Job Alerts listener (stays active across tabs whenever user is a registered Service Supplier!)
   useEffect(() => {
-    if (!authReady || !uid || showRoleChooser || userRole !== 'buyer') {
+    if (!authReady || !uid || !serviceProvider) {
+      setIncomingServiceAlerts([]);
+      alertsInitializedRef.current = false;
+      return;
+    }
+
+    const alertsQuery = query(
+      collection(db, 'serviceAlerts'),
+      where('providerId', '==', uid),
+      limit(50)
+    );
+
+    const unsubAlerts = onSnapshot(
+      alertsQuery,
+      (snap) => {
+        const docs = sortByCreatedDesc(snap.docs.map((d) => d.data() as ServiceAlert));
+        setIncomingServiceAlerts(docs);
+
+        if (!alertsInitializedRef.current) {
+          alertsInitializedRef.current = true;
+          return;
+        }
+
+        for (const change of snap.docChanges()) {
+          if (change.type === 'added') {
+            const alert = change.doc.data() as ServiceAlert;
+            if (alert.status === 'new') {
+              if (alertSoundRef.current) {
+                playServiceAlertChime();
+              }
+              dispatchBrowserAlertNotification(alert);
+              setLiveAlertBanner(alert);
+            }
+          }
+        }
+      },
+      (error) => {
+        console.warn('serviceAlerts listener:', error.message);
+      }
+    );
+
+    return unsubAlerts;
+  }, [authReady, uid, serviceProvider]);
+
+  // Service Buyer live discovery & bookings listeners
+  useEffect(() => {
+    if (!authReady || showRoleChooser || activeView !== 'services') {
+      return;
+    }
+
+    setLoadingServices(true);
+
+    const unsubOnlinePros = onSnapshot(
+      query(collection(db, 'serviceProviders'), where('isOnline', '==', true), limit(80)),
+      (snap) => {
+        setOnlineServiceProviders(snap.docs.map((d) => d.data() as ServiceProviderProfile));
+      },
+      (error) => {
+        showToast(formatAuthError(error));
+      }
+    );
+
+    const unsubLiveOfferings = onSnapshot(
+      query(collection(db, 'serviceOfferings'), where('status', '==', 'active'), limit(60)),
+      (snap) => {
+        setLiveServiceOfferings(
+          sortByCreatedDesc(snap.docs.map((d) => d.data() as ServiceOffering))
+        );
+        setLoadingServices(false);
+      },
+      (error) => {
+        setLoadingServices(false);
+        console.warn('serviceOfferings listener:', error.message);
+      }
+    );
+
+    let unsubBuyerBookings: (() => void) | null = null;
+    if (uid) {
+      unsubBuyerBookings = onSnapshot(
+        query(collection(db, 'serviceBookings'), where('buyerId', '==', uid), limit(50)),
+        (snap) => {
+          setBuyerServiceBookings(
+            sortByCreatedDesc(snap.docs.map((d) => d.data() as ServiceBooking))
+          );
+        },
+        (error) => {
+          console.warn('buyer serviceBookings listener:', error.message);
+        }
+      );
+    } else {
+      setBuyerServiceBookings([]);
+    }
+
+    return () => {
+      unsubOnlinePros();
+      unsubLiveOfferings();
+      if (unsubBuyerBookings) unsubBuyerBookings();
+    };
+  }, [authReady, uid, activeView, showRoleChooser]);
+
+  // Service Supplier assigned bookings & custom offerings listeners
+  useEffect(() => {
+    if (!authReady || !uid || showRoleChooser || activeView !== 'service_supplier') {
+      return;
+    }
+
+    const unsubAssigned = onSnapshot(
+      query(collection(db, 'serviceBookings'), where('assignedProviderId', '==', uid), limit(60)),
+      (snap) => {
+        setAssignedServiceBookings(
+          sortByCreatedDesc(snap.docs.map((d) => d.data() as ServiceBooking))
+        );
+      },
+      (error) => {
+        showToast(formatAuthError(error));
+      }
+    );
+
+    const unsubMyOfferings = onSnapshot(
+      query(collection(db, 'serviceOfferings'), where('providerId', '==', uid), limit(50)),
+      (snap) => {
+        setSupplierServiceOfferings(
+          sortByCreatedDesc(snap.docs.map((d) => d.data() as ServiceOffering))
+        );
+      },
+      (error) => {
+        console.warn('supplier serviceOfferings listener:', error.message);
+      }
+    );
+
+    return () => {
+      unsubAssigned();
+      unsubMyOfferings();
+    };
+  }, [authReady, uid, activeView, showRoleChooser]);
+
+  // Buyer-scoped product cart/wishlist/orders listeners
+  useEffect(() => {
+    if (!authReady || !uid || showRoleChooser || !isMarketplaceUser) {
       setCartItems([]);
       setWishlistItems([]);
       setBuyerOrders([]);
@@ -361,7 +571,7 @@ function DivineFashionsApp() {
       unsubWishlist();
       unsubBuyerOrders();
     };
-  }, [authReady, uid, userRole, showRoleChooser]);
+  }, [authReady, uid, isMarketplaceUser, showRoleChooser]);
 
   // Seller-only listeners
   useEffect(() => {
@@ -422,7 +632,7 @@ function DivineFashionsApp() {
     };
   }, [authReady, uid, userRole, showRoleChooser]);
 
-  // Admin-only listeners (never mounted when Admin is browsing as Buyer or Seller, or for non-admins)
+  // Admin-only listeners
   useEffect(() => {
     if (!authReady || !uid || !isAdmin || showRoleChooser || userRole !== 'admin') {
       setAllUsers([]);
@@ -493,7 +703,7 @@ function DivineFashionsApp() {
     };
   }, [authReady, uid, isAdmin, userRole, showRoleChooser]);
 
-  // Auto-provision user profile if authenticated user lacks one yet
+  // Auto-provision user profile
   useEffect(() => {
     if (
       authReady &&
@@ -520,6 +730,11 @@ function DivineFashionsApp() {
   const bagCount = useMemo(
     () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
     [cartItems]
+  );
+
+  const newServiceAlertCount = useMemo(
+    () => incomingServiceAlerts.filter((a) => a.status === 'new').length,
+    [incomingServiceAlerts]
   );
 
   const openAuthForMode = (mode: AccountMode) => {
@@ -549,6 +764,12 @@ function DivineFashionsApp() {
     } else if (resolvedRole === 'seller') {
       setActiveView('seller');
       showToast('Opened D-Zone Seller Hub.');
+    } else if (resolvedRole === 'service_buyer') {
+      setActiveView('services');
+      showToast('Opened D-Zone Home Services (Service Buyer).');
+    } else if (resolvedRole === 'service_supplier') {
+      setActiveView('service_supplier');
+      showToast('Opened D-Zone Service Supplier Partner Hub.');
     } else {
       setActiveView('shop');
       showToast('Opened D-Zone Buyer Storefront.');
@@ -633,10 +854,37 @@ function DivineFashionsApp() {
     showToast(exists ? 'Removed from wishlist.' : `Saved ${product.title} to wishlist.`);
   };
 
+  const handleNavigateMarketplaceView = (view: AppView) => {
+    if (showRoleChooser) return;
+    if (userRole === 'admin') {
+      setActiveView('admin');
+    } else if (userRole === 'seller') {
+      setActiveView('seller');
+    } else if (
+      view === 'shop' ||
+      view === 'services' ||
+      view === 'service_supplier' ||
+      view === 'orders'
+    ) {
+      setActiveView(view);
+      if (firebaseUser) {
+        const nextRole: UserRole =
+          view === 'services'
+            ? 'service_buyer'
+            : view === 'service_supplier'
+              ? 'service_supplier'
+              : 'buyer';
+        writeSessionRole(firebaseUser.uid, nextRole);
+        setSessionRole(nextRole);
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div
       className={`min-h-screen bg-[#FAF9F7] text-[#171514] ${
-        userRole === 'buyer'
+        isMarketplaceUser
           ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
           : 'pb-6'
       }`}
@@ -646,22 +894,13 @@ function DivineFashionsApp() {
         activeView={activeView}
         activeCategory={activeCategory}
         bagCount={bagCount}
+        newServiceAlertCount={newServiceAlertCount}
         isSignedIn={Boolean(firebaseUser)}
         choosingRole={showRoleChooser}
-        onNavigateView={(view) => {
-          if (showRoleChooser) return;
-          if (userRole === 'admin') {
-            setActiveView('admin');
-          } else if (userRole === 'seller') {
-            setActiveView('seller');
-          } else if (view === 'shop' || view === 'orders') {
-            setActiveView(view);
-          }
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onNavigateView={handleNavigateMarketplaceView}
         onQuickCategory={(cat) => {
           setActiveCategory(cat);
-          if (!showRoleChooser && userRole === 'buyer') {
+          if (!showRoleChooser && isMarketplaceUser) {
             setActiveView('shop');
             window.setTimeout(() => {
               if (cat === 'All') {
@@ -687,6 +926,8 @@ function DivineFashionsApp() {
               firebaseUser={firebaseUser}
               userProfile={userProfile}
               sellerStore={sellerStore}
+              serviceProvider={serviceProvider}
+              newServiceAlertCount={newServiceAlertCount}
               canAccessAdmin={isAdmin}
               currentRole={sessionRole}
               canDismiss={sessionRole !== null}
@@ -735,7 +976,7 @@ function DivineFashionsApp() {
               </GlossyViewTransition>
             )}
 
-            {userRole === 'buyer' && activeView === 'shop' && (
+            {isMarketplaceUser && activeView === 'shop' && (
               <GlossyViewTransition key="view-shop">
                 <BuyerStorefront
                   products={liveProducts}
@@ -766,7 +1007,42 @@ function DivineFashionsApp() {
               </GlossyViewTransition>
             )}
 
-            {userRole === 'buyer' && activeView === 'orders' && (
+            {isMarketplaceUser && activeView === 'services' && (
+              <GlossyViewTransition key="view-services">
+                <ServiceBuyerView
+                  firebaseUser={firebaseUser}
+                  userProfile={userProfile}
+                  onlineProviders={onlineServiceProviders}
+                  liveOfferings={liveServiceOfferings}
+                  loadingServices={loadingServices}
+                  buyerBookings={buyerServiceBookings}
+                  onOpenAuth={() => openAuthForMode('buyer')}
+                  onOpenSupplierTab={() => handleNavigateMarketplaceView('service_supplier')}
+                  onNotify={showToast}
+                />
+              </GlossyViewTransition>
+            )}
+
+            {isMarketplaceUser && activeView === 'service_supplier' && (
+              <GlossyViewTransition key="view-service-supplier">
+                <ServiceSupplierDashboard
+                  firebaseUser={firebaseUser}
+                  userProfile={userProfile}
+                  providerProfile={serviceProvider}
+                  incomingAlerts={incomingServiceAlerts}
+                  assignedBookings={assignedServiceBookings}
+                  providerOfferings={supplierServiceOfferings}
+                  soundEnabled={alertSoundEnabled}
+                  onToggleSound={() => setAlertSoundEnabled((v) => !v)}
+                  onOpenAuth={() => openAuthForMode('buyer')}
+                  onOpenRolePicker={handleOpenRolePicker}
+                  onSignOut={handleGlobalSignOut}
+                  onNotify={showToast}
+                />
+              </GlossyViewTransition>
+            )}
+
+            {isMarketplaceUser && activeView === 'orders' && (
               <GlossyViewTransition key="view-orders">
                 <BuyerAccountView
                   firebaseUser={firebaseUser}
@@ -789,19 +1065,15 @@ function DivineFashionsApp() {
           userRole={userRole}
           activeView={activeView}
           bagCount={bagCount}
+          newServiceAlertCount={newServiceAlertCount}
           isSignedIn={Boolean(firebaseUser)}
-          onNavigateView={(view) => {
-            if (userRole === 'buyer' && (view === 'shop' || view === 'orders')) {
-              setActiveView(view);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-          }}
+          onNavigateView={handleNavigateMarketplaceView}
           onOpenBag={() => setCartOpen(true)}
           onOpenAuth={() => openAuthForMode('buyer')}
         />
       )}
 
-      {!showRoleChooser && userRole === 'buyer' && (
+      {!showRoleChooser && isMarketplaceUser && (
         <>
           <ProductDetailModal
             product={selectedProduct}
@@ -853,6 +1125,61 @@ function DivineFashionsApp() {
           handleSelectRole(role);
         }}
       />
+
+      {/* Live Incoming Surrounding Service Request Alert Banner */}
+      <AnimatePresence>
+        {liveAlertBanner && (
+          <motion.div
+            initial={{ opacity: 0, y: -20, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -16, scale: 0.98 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed top-16 md:top-20 right-4 left-4 sm:left-auto sm:w-[400px] z-50 bg-[#171514] text-white border border-[#9E1B32] shadow-2xl p-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <BellRing className="w-5 h-5 text-[#F4B8C2] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#F4B8C2]">
+                    New Nearby Service Order ·{' '}
+                    {liveAlertBanner.distanceKm >= 0
+                      ? `${liveAlertBanner.distanceKm.toFixed(1)} km`
+                      : liveAlertBanner.matchReason}
+                  </p>
+                  <p className="text-sm font-semibold mt-0.5">{liveAlertBanner.serviceTitle}</p>
+                  <p className="text-xs text-white/75 mt-0.5">
+                    {liveAlertBanner.areaLabel} · {liveAlertBanner.scheduledSlot}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLiveAlertBanner(null)}
+                className="text-white/60 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLiveAlertBanner(null);
+                  setRolePickerOpen(false);
+                  if (firebaseUser) {
+                    writeSessionRole(firebaseUser.uid, 'service_supplier');
+                    setSessionRole('service_supplier');
+                  }
+                  setActiveView('service_supplier');
+                }}
+                className="gloss-btn px-3.5 min-h-[34px] bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs font-semibold cursor-pointer"
+              >
+                Open Service Supplier &amp; Accept
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {toast && (

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
+  BellRing,
   LogOut,
   Menu,
   ShieldCheck,
@@ -17,6 +18,7 @@ interface NavbarProps {
   activeView: AppView;
   activeCategory: 'All' | ProductCategory;
   bagCount: number;
+  newServiceAlertCount: number;
   isSignedIn: boolean;
   choosingRole?: boolean;
   onNavigateView: (view: AppView) => void;
@@ -31,8 +33,8 @@ interface NavbarProps {
 export function Navbar({
   userRole,
   activeView,
-  activeCategory,
   bagCount,
+  newServiceAlertCount,
   isSignedIn,
   choosingRole = false,
   onNavigateView,
@@ -44,45 +46,40 @@ export function Navbar({
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isBuyer = !choosingRole && userRole === 'buyer';
   const isSeller = !choosingRole && userRole === 'seller';
   const isAdmin = !choosingRole && userRole === 'admin';
+  const showMarketplaceNav = !choosingRole && !isSeller && !isAdmin;
 
-  const buyerNavLinks = [
+  const mainNavLinks = [
     {
-      id: 'all',
-      label: 'All',
-      active: activeView === 'shop' && activeCategory === 'All',
-      action: () => onQuickCategory('All'),
+      id: 'shop',
+      label: 'Shop',
+      active: activeView === 'shop',
+      badge: 0,
+      action: () => {
+        onQuickCategory('All');
+        onNavigateView('shop');
+      },
     },
     {
-      id: 'kirana',
-      label: 'Kirana',
-      active: activeView === 'shop' && activeCategory === 'Groceries & Essentials',
-      action: () => onQuickCategory('Groceries & Essentials'),
+      id: 'services',
+      label: 'Service Buyer',
+      active: activeView === 'services',
+      badge: 0,
+      action: () => onNavigateView('services'),
     },
     {
-      id: 'mobiles',
-      label: 'Mobiles',
-      active: activeView === 'shop' && activeCategory === 'Mobiles & Tablets',
-      action: () => onQuickCategory('Mobiles & Tablets'),
-    },
-    {
-      id: 'apparel',
-      label: 'Clothing',
-      active: activeView === 'shop' && activeCategory === 'Apparel & Fashion',
-      action: () => onQuickCategory('Apparel & Fashion'),
-    },
-    {
-      id: 'electronics',
-      label: 'Electronics',
-      active: activeView === 'shop' && activeCategory === 'Electronics & Audio',
-      action: () => onQuickCategory('Electronics & Audio'),
+      id: 'service_supplier',
+      label: 'Service Supplier',
+      active: activeView === 'service_supplier',
+      badge: newServiceAlertCount,
+      action: () => onNavigateView('service_supplier'),
     },
     {
       id: 'orders',
       label: 'Orders',
       active: activeView === 'orders',
+      badge: 0,
       action: () => onNavigateView('orders'),
     },
   ];
@@ -112,7 +109,7 @@ export function Navbar({
           D-ZONE
         </motion.button>
 
-        {/* Zone 2: Strictly Role-Scoped Navigation */}
+        {/* Zone 2: Primary Tabs */}
         {choosingRole && (
           <div className="hidden md:flex items-center gap-2 text-sm font-medium text-[#57524C] whitespace-nowrap shrink-0">
             <ArrowLeftRight className="w-4 h-4 text-[#9E1B32] shrink-0" />
@@ -120,19 +117,25 @@ export function Navbar({
           </div>
         )}
 
-        {isBuyer && (
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-5 lg:gap-7">
-            {buyerNavLinks.map((link) => (
+        {showMarketplaceNav && (
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-6 lg:gap-8">
+            {mainNavLinks.map((link) => (
               <motion.button
                 key={link.id}
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={link.action}
-                className={`relative py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`relative py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer ${
                   link.active ? 'text-[#9E1B32]' : 'text-[#4A453F] hover:text-[#171514]'
                 }`}
               >
                 <span>{link.label}</span>
+                {link.badge > 0 && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-mono font-semibold tabular-nums bg-[#9E1B32] text-white leading-none">
+                    <BellRing className="w-3 h-3" />
+                    {link.badge}
+                  </span>
+                )}
                 {link.active && (
                   <motion.span
                     layoutId="desktop-nav-gloss"
@@ -171,18 +174,29 @@ export function Navbar({
               <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span>Sign Out</span>
             </motion.button>
-          ) : isBuyer ? (
+          ) : showMarketplaceNav ? (
             <>
               {isSignedIn ? (
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  onClick={onOpenBag}
-                  className="gloss-btn inline-flex items-center gap-2 px-3.5 sm:px-4 min-h-[38px] md:min-h-[40px] text-xs sm:text-sm font-medium bg-[#171514] text-white hover:bg-[#9E1B32] whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <ShoppingBag className="w-4 h-4 shrink-0" />
-                  <span className="tabular-nums">Bag ({bagCount})</span>
-                </motion.button>
+                <>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={onOpenRolePicker}
+                    className="hidden sm:inline-flex items-center gap-1.5 px-3 min-h-[38px] md:min-h-[40px] text-xs font-medium bg-white border border-[#DCD5CA] text-[#171514] hover:border-[#171514] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+                    <span>Roles</span>
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={onOpenBag}
+                    className="gloss-btn inline-flex items-center gap-2 px-3.5 sm:px-4 min-h-[38px] md:min-h-[40px] text-xs sm:text-sm font-medium bg-[#171514] text-white hover:bg-[#9E1B32] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <ShoppingBag className="w-4 h-4 shrink-0" />
+                    <span className="tabular-nums">Bag ({bagCount})</span>
+                  </motion.button>
+                </>
               ) : (
                 <motion.button
                   type="button"
@@ -197,7 +211,7 @@ export function Navbar({
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.92 }}
-                aria-label="Toggle departments menu"
+                aria-label="Toggle navigation menu"
                 onClick={() => setMobileOpen((v) => !v)}
                 className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center text-[#171514] hover:bg-[#EFECE6] transition-colors cursor-pointer"
               >
@@ -232,9 +246,9 @@ export function Navbar({
       {/* Glossy Scroll Progress Sheen */}
       <GlossyScrollSheen />
 
-      {/* Animated Mobile Departments Drawer (Buyers Only) */}
+      {/* Animated Mobile Navigation Drawer */}
       <AnimatePresence>
-        {isBuyer && mobileOpen && (
+        {showMarketplaceNav && mobileOpen && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -244,8 +258,22 @@ export function Navbar({
           >
             {[
               {
-                label: 'All Departments',
-                action: () => onQuickCategory('All'),
+                label: 'Service Buyer (Book Home Services)',
+                action: () => onNavigateView('services'),
+              },
+              {
+                label:
+                  newServiceAlertCount > 0
+                    ? `Service Supplier (${newServiceAlertCount} new alerts)`
+                    : 'Service Supplier (Partner Hub)',
+                action: () => onNavigateView('service_supplier'),
+              },
+              {
+                label: 'All Shop Departments',
+                action: () => {
+                  onQuickCategory('All');
+                  onNavigateView('shop');
+                },
               },
               ...CATEGORY_TILES.map((tile) => ({
                 label: tile.shortTitle,
@@ -258,7 +286,7 @@ export function Navbar({
               ...(isSignedIn
                 ? [
                     {
-                      label: 'Switch Role (Buyer / Seller / Admin)',
+                      label: 'Switch Workspace Role',
                       action: () => onOpenRolePicker(),
                     },
                   ]
