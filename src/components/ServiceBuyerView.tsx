@@ -29,6 +29,11 @@ import salonSpotlightImg from '../assets/images/service_salon_spa_1797174903031.
 import { formatAuthError } from '../lib/firebase';
 import { formatINR, formatTimestamp, getDiscountPercent } from '../lib/format';
 import {
+  createGeoBroadcast,
+  detectLocationSmart,
+  fetchGeoBroadcasts,
+} from '../lib/geoDispatchClient';
+import {
   cancelServiceBookingByBuyer,
   createServiceBookingWithAlerts,
   matchSurroundingProvidersFromList,
@@ -37,6 +42,7 @@ import {
   getServiceOfferingStock,
   SERVICE_CATEGORY_TILES,
   SERVICE_TIME_SLOTS,
+  type GeoVendorBroadcast,
   type PaymentMethod,
   type ServiceBooking,
   type ServiceCategory,
@@ -44,6 +50,7 @@ import {
   type ServiceProviderProfile,
   type UserProfile,
 } from '../types';
+import { GeoBroadcastRadarCard } from './GeoBroadcastRadarCard';
 
 interface ServiceBuyerViewProps {
   firebaseUser: User | null;
@@ -121,6 +128,36 @@ export function ServiceBuyerView({
   const [submitting, setSubmitting] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [serviceBroadcasts, setServiceBroadcasts] = useState<GeoVendorBroadcast[]>([]);
+
+  useEffect(() => {
+    if (!firebaseUser) {
+      setServiceBroadcasts([]);
+      return;
+    }
+    void fetchGeoBroadcasts('buyer', 'service')
+      .then((list) => setServiceBroadcasts(list))
+      .catch(() => {});
+  }, [firebaseUser, buyerBookings.length]);
+
+  const hasSearchingServiceBroadcast = serviceBroadcasts.some((b) => b.status === 'searching');
+  useEffect(() => {
+    if (!firebaseUser || !hasSearchingServiceBroadcast) return;
+    const timer = window.setInterval(() => {
+      void fetchGeoBroadcasts('buyer', 'service')
+        .then((list) => setServiceBroadcasts(list))
+        .catch(() => {});
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [firebaseUser, hasSearchingServiceBroadcast]);
+
+  const serviceBroadcastByBookingId = useMemo(() => {
+    const map: Record<string, GeoVendorBroadcast> = {};
+    for (const b of serviceBroadcasts) {
+      map[b.referenceId] = b;
+    }
+    return map;
+  }, [serviceBroadcasts]);
 
   useEffect(() => {
     if (userProfile?.city) setCity(userProfile.city);
@@ -130,28 +167,27 @@ export function ServiceBuyerView({
     if (userProfile?.addressLine) setServiceAddress(userProfile.addressLine);
   }, [userProfile]);
 
-  const handleDetectGps = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      onNotify('GPS is not available in this browser. Enter your City & PIN code instead.');
-      return;
-    }
+  const handleDetectGps = async () => {
     setLocatingGps(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoords({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          hasCoords: true,
-        });
-        setLocatingGps(false);
-        onNotify('GPS coordinates locked for accurate surrounding service owner alerts.');
-      },
-      () => {
-        setLocatingGps(false);
-        onNotify('Could not read GPS permission. Surrounding pros will still match by City & PIN.');
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
+    try {
+      const loc = await detectLocationSmart({ city, postalCode });
+      setCoords({
+        lat: loc.lat,
+        lng: loc.lng,
+        hasCoords: true,
+      });
+      if (!city.trim() && loc.city) setCity(loc.city);
+      if (!postalCode.trim() && loc.postalCode) setPostalCode(loc.postalCode);
+      onNotify(loc.message);
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : 'Enter your City & PIN code to match nearby specialists.'
+      );
+    } finally {
+      setLocatingGps(false);
+    }
   };
 
   // Real live offering counts & real lowest price per category (zero hardcoded numbers)
@@ -300,18 +336,46 @@ export function ServiceBuyerView({
         notes,
       });
 
+      // Also launch server-side progressive expanding-radius dispatch (5 km -> 15 km -> 40 km -> 100 km -> Extended)
+      void createGeoBroadcast({
+        broadcastType: 'service',
+        referenceId: result.bookingId,
+        referenceNumber: result.bookingNumber,
+        category: selectedOffering.category,
+        title: selectedOffering.title,
+        itemSummary: `${scheduledDate} · ${scheduledSlot}`,
+        amount: selectedOffering.price,
+        paymentMethod,
+        preferredVendorId: selectedOffering.providerId,
+        buyerName,
+        buyerPhone,
+        buyerAddress: serviceAddress,
+        buyerCity: city,
+        buyerPostalCode: postalCode,
+        buyerLat: coords.lat,
+        buyerLng: coords.lng,
+        buyerHasGps: coords.hasCoords,
+      })
+        .then((created) => {
+          setServiceBroadcasts((prev) => [
+            created,
+            ...prev.filter((b) => b.broadcastId !== created.broadcastId),
+          ]);
+        })
+        .catch(() => {});
+
       setSelectedOffering(null);
       setNotes('');
       setSubTab('bookings');
       if (result.notifiedCount > 0) {
         onNotify(
-          `Booked ${result.bookingNumber}! Notified ${result.notifiedCount} surrounding service ${
+          `Booked ${result.bookingNumber}! Notified ${result.notifiedCount} nearest service ${
             result.notifiedCount === 1 ? 'owner' : 'owners'
-          } instantly.`
+          } — auto-expands further if none respond.`
         );
       } else {
         onNotify(
-          `Booked ${result.bookingNumber}! Waiting for an online service supplier in ${city} (${postalCode}).`
+          `Booked ${result.bookingNumber}! Expanding-radius nearby search started from ${city} (${postalCode}).`
         );
       }
     } catch (err) {
@@ -887,7 +951,14 @@ export function ServiceBuyerView({
                                   : 'text-[#9E1B32]'
                             }`}
                           >
-                            {b.status.replace('_', ' ')}
+                            {b.status === 'searching'
+                              ? serviceBroadcastByBookingId[b.bookingId]?.status ===
+                                'escalated_to_app_team'
+                                ? 'Ordered · App Team'
+                                : serviceBroadcastByBookingId[b.bookingId]?.status === 'accepted'
+                                  ? 'Ordered · Partner Accepted'
+                                  : 'Ordered'
+                              : b.status.replace('_', ' ')}
                           </span>
                         </p>
                       </div>
@@ -917,6 +988,22 @@ export function ServiceBuyerView({
                       </div>
                     )}
 
+                    {!isCancelled && serviceBroadcastByBookingId[b.bookingId] && (
+                      <div className="mb-3">
+                        <GeoBroadcastRadarCard
+                          broadcast={serviceBroadcastByBookingId[b.bookingId]}
+                          onUpdated={(updated) =>
+                            setServiceBroadcasts((prev) =>
+                              prev.map((item) =>
+                                item.broadcastId === updated.broadcastId ? updated : item
+                              )
+                            )
+                          }
+                          onNotify={onNotify}
+                        />
+                      </div>
+                    )}
+
                     <div className="pt-3 border-t border-[#F2EFE9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                       <div className="space-y-1">
                         {b.assignedBusinessName ? (
@@ -926,14 +1013,22 @@ export function ServiceBuyerView({
                               Assigned Specialist: <strong>{b.assignedBusinessName}</strong>
                             </span>
                           </p>
+                        ) : serviceBroadcastByBookingId[b.bookingId]?.status ===
+                          'escalated_to_app_team' ? (
+                          <p className="text-[#171514] font-medium inline-flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4 text-[#9E1B32] shrink-0" />
+                            <span>
+                              Ordered · Routed directly to{' '}
+                              <strong>D-Zone Employee Support &amp; App Team</strong> for
+                              fulfillment
+                            </span>
+                          </p>
                         ) : !isCancelled ? (
                           <p className="text-[#57524C] inline-flex items-center gap-1.5">
                             <Radio className="w-4 h-4 text-[#9E1B32] shrink-0" />
                             <span>
-                              Notified{' '}
-                              <strong className="tabular-nums">{b.notifiedCount}</strong>{' '}
-                              surrounding service {b.notifiedCount === 1 ? 'owner' : 'owners'} ·
-                              Waiting for first specialist to accept
+                              <strong>Ordered</strong> · Alerting nearby specialists (first partner
+                              to accept gets it; auto-routes to App Team if unaccepted)
                             </span>
                           </p>
                         ) : (

@@ -76,10 +76,11 @@ import {
   syncEmployeesToAccessRegistry,
 } from '../lib/pyModelClient';
 import { AddWithAgentModal } from './AddWithAgentModal';
+import { AdminKycReviewPanel } from './AdminKycReviewPanel';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
 import { InternalPythonModelPanel } from './InternalPythonModelPanel';
 
-type AdminTab = 'overview' | 'earnings' | 'ledger' | 'users' | 'employees' | 'pymodel';
+type AdminTab = 'overview' | 'earnings' | 'ledger' | 'users' | 'kyc' | 'employees' | 'pymodel';
 
 interface AdminDashboardProps {
   firebaseUser: User;
@@ -901,6 +902,7 @@ export function AdminDashboard({
       count: financeLedger.length + analytics.pendingPayoutCount,
     },
     { id: 'users', label: 'Users & Sellers', icon: Users, count: allUsers.length },
+    { id: 'kyc', label: 'Gov Proofs (KYC)', icon: ShieldCheck },
     {
       id: 'employees',
       label: 'Employees & Payroll',
@@ -2603,6 +2605,13 @@ export function AdminDashboard({
                     automatically.
                   </span>
                 </div>
+              </GlossyViewTransition>
+            )}
+
+            {/* ==================== TAB: VENDOR GOVERNMENT PROOFS (KYC) ==================== */}
+            {activeTab === 'kyc' && (
+              <GlossyViewTransition key="admin-kyc" sweep={false}>
+                <AdminKycReviewPanel onNotify={onNotify} />
               </GlossyViewTransition>
             )}
 

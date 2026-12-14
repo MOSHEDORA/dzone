@@ -4,6 +4,7 @@ import {
   Bell,
   BellOff,
   BellRing,
+  Bike,
   Briefcase,
   Check,
   CheckCircle2,
@@ -19,15 +20,19 @@ import {
   Power,
   Radio,
   Settings,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { ServiceAgentDraft } from '../lib/agentClient';
+import { fetchDeliveryDispatches } from '../lib/commerceOpsClient';
 import { formatAuthError } from '../lib/firebase';
 import { formatINR, formatTimestamp } from '../lib/format';
+import { detectLocationSmart, upsertVendorLocation } from '../lib/geoDispatchClient';
+import { fetchMyVendorKyc, readFileAsBase64, submitVendorKyc } from '../lib/kycClient';
 import {
   acceptServiceBookingAtomic,
   advanceServiceBookingStatus,
@@ -44,15 +49,22 @@ import {
 import {
   getServiceOfferingStock,
   SERVICE_CATEGORY_TILES,
+  VALID_KYC_PROOF_TYPES,
   VALID_SERVICE_CATEGORIES,
+  type DeliveryDispatchRecord,
+  type KycProofType,
   type ServiceAlert,
   type ServiceBooking,
   type ServiceCategory,
   type ServiceOffering,
   type ServiceProviderProfile,
   type UserProfile,
+  type VendorKycRecord,
 } from '../types';
 import { AddWithAgentModal } from './AddWithAgentModal';
+import { EmployeeDeliveryDesk } from './EmployeeDeliveryDesk';
+import { GovernmentProofSection } from './GovernmentProofSection';
+import { VendorNearbyAlertsPanel } from './VendorNearbyAlertsPanel';
 
 interface ServiceSupplierDashboardProps {
   firebaseUser: User | null;
@@ -69,7 +81,7 @@ interface ServiceSupplierDashboardProps {
   onNotify: (msg: string) => void;
 }
 
-type SupplierTab = 'alerts' | 'jobs' | 'menu' | 'profile';
+type SupplierTab = 'alerts' | 'delivery' | 'jobs' | 'menu' | 'profile';
 
 export function ServiceSupplierDashboard({
   firebaseUser,
@@ -129,6 +141,69 @@ export function ServiceSupplierDashboard({
   const [offeringError, setOfferingError] = useState<string | null>(null);
   const [showAgentModal, setShowAgentModal] = useState(false);
 
+  // Mandatory Government Proof (KYC) & Delivery Boy Desk state
+  const [supplierKyc, setSupplierKyc] = useState<VendorKycRecord | null>(null);
+  const [loadingKyc, setLoadingKyc] = useState(false);
+  const [kycProofType, setKycProofType] = useState<KycProofType>('Aadhaar Card');
+  const [kycProofNumber, setKycProofNumber] = useState('');
+  const [kycSecondaryType, setKycSecondaryType] = useState<KycProofType | ''>('Driving Licence');
+  const [kycSecondaryNumber, setKycSecondaryNumber] = useState('');
+  const [kycFile, setKycFile] = useState<File | null>(null);
+  const [deliveryDispatches, setDeliveryDispatches] = useState<DeliveryDispatchRecord[]>([]);
+  const [loadingDeliveries, setLoadingDeliveries] = useState(false);
+
+  const hasValidSupplierKyc = Boolean(supplierKyc && supplierKyc.status !== 'rejected');
+
+  const loadDeliveryDispatches = useCallback(async () => {
+    if (!firebaseUser || !hasValidSupplierKyc) return;
+    setLoadingDeliveries(true);
+    try {
+      const list = await fetchDeliveryDispatches('all');
+      setDeliveryDispatches(list);
+    } catch {
+      // Access gated until KYC is submitted
+    } finally {
+      setLoadingDeliveries(false);
+    }
+  }, [firebaseUser, hasValidSupplierKyc]);
+
+  useEffect(() => {
+    if (!firebaseUser) {
+      setSupplierKyc(null);
+      return;
+    }
+    setLoadingKyc(true);
+    void fetchMyVendorKyc()
+      .then((res) => setSupplierKyc(res.serviceSupplier))
+      .catch(() => {})
+      .finally(() => setLoadingKyc(false));
+  }, [firebaseUser]);
+
+  useEffect(() => {
+    if (activeTab === 'delivery' && hasValidSupplierKyc) {
+      void loadDeliveryDispatches();
+    }
+  }, [activeTab, hasValidSupplierKyc, loadDeliveryDispatches]);
+
+  // Auto-sync Service Supplier coordinates & online state to the Geo-Dispatch expanding-radius registry
+  useEffect(() => {
+    if (!firebaseUser || !providerProfile) return;
+    void upsertVendorLocation({
+      vendorType: 'service_provider',
+      businessName: providerProfile.businessName,
+      ownerName: providerProfile.ownerName,
+      categories: providerProfile.categories,
+      city: providerProfile.city,
+      areaName: providerProfile.areaName,
+      postalCode: providerProfile.postalCode,
+      lat: providerProfile.lat,
+      lng: providerProfile.lng,
+      hasCoords: providerProfile.hasCoords,
+      baseRadiusKm: providerProfile.radiusKm,
+      isOnline: providerProfile.isOnline,
+    }).catch(() => {});
+  }, [firebaseUser, providerProfile]);
+
   useEffect(() => {
     if (providerProfile) {
       setBusinessName(providerProfile.businessName);
@@ -173,28 +248,31 @@ export function ServiceSupplierDashboard({
     );
   };
 
-  const handleDetectGps = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      onNotify('GPS is unavailable in this browser. PIN code & City matching remain active.');
-      return;
-    }
+  const handleDetectGps = async () => {
     setLocatingGps(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoords({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          hasCoords: true,
-        });
-        setLocatingGps(false);
-        onNotify('GPS coordinates captured for live radius-based job alerts.');
-      },
-      () => {
-        setLocatingGps(false);
-        onNotify('GPS permission declined. Alerts will match customers by your PIN & City.');
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
+    try {
+      const loc = await detectLocationSmart({
+        city,
+        postalCode,
+        areaName,
+      });
+      setCoords({
+        lat: loc.lat,
+        lng: loc.lng,
+        hasCoords: true,
+      });
+      if (!city.trim() && loc.city) setCity(loc.city);
+      if (!postalCode.trim() && loc.postalCode) setPostalCode(loc.postalCode);
+      onNotify(loc.message);
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : 'Enter your City & PIN code — alerts will match nearby customers automatically.'
+      );
+    } finally {
+      setLocatingGps(false);
+    }
   };
 
   const handleSaveProfile = async (e: FormEvent) => {
@@ -214,9 +292,40 @@ export function ServiceSupplierDashboard({
       setProfileError('Enter your City, Area / Locality, and PIN Code.');
       return;
     }
+    if (!providerProfile && !hasValidSupplierKyc) {
+      if (kycProofNumber.replace(/[^a-zA-Z0-9]/g, '').length < 6) {
+        setProfileError(
+          'Government Proof is required for Service Suppliers & Delivery Boys. Enter a valid Aadhaar, PAN, or Driving Licence number.'
+        );
+        return;
+      }
+      if (!kycFile) {
+        setProfileError(
+          'Please attach a clear photo or PDF of your Government ID Proof before going online.'
+        );
+        return;
+      }
+    }
 
     setSavingProfile(true);
     try {
+      if (!hasValidSupplierKyc && kycFile && kycProofNumber.trim().length >= 6) {
+        const base64Data = await readFileAsBase64(kycFile);
+        const savedKyc = await submitVendorKyc({
+          vendorRole: 'service_supplier',
+          businessName: businessName.trim(),
+          legalName: ownerName.trim(),
+          proofType: kycProofType,
+          proofNumber: kycProofNumber.trim(),
+          secondaryProofType: kycSecondaryType,
+          secondaryProofNumber: kycSecondaryNumber.trim(),
+          fileName: kycFile.name,
+          mimeType: kycFile.type,
+          base64Data,
+        });
+        setSupplierKyc(savedKyc);
+      }
+
       await saveServiceProviderProfile(firebaseUser.uid, providerProfile, {
         businessName,
         ownerName,
@@ -231,10 +340,26 @@ export function ServiceSupplierDashboard({
         experienceYears,
         isOnline: providerProfile ? providerProfile.isOnline : true,
       });
+
+      void upsertVendorLocation({
+        vendorType: 'service_provider',
+        businessName,
+        ownerName,
+        categories: selectedCategories,
+        city,
+        areaName,
+        postalCode,
+        lat: coords.lat,
+        lng: coords.lng,
+        hasCoords: coords.hasCoords,
+        baseRadiusKm: radiusKm,
+        isOnline: providerProfile ? providerProfile.isOnline : true,
+      }).catch(() => {});
+
       onNotify(
         providerProfile
           ? 'Service coverage profile updated.'
-          : 'You are now live! Surrounding service requests will alert you in real time.'
+          : 'Government Proof submitted and partner profile activated! Nearby service & delivery alerts are live.'
       );
       setActiveTab('alerts');
     } catch (err) {
@@ -248,9 +373,24 @@ export function ServiceSupplierDashboard({
     if (!firebaseUser || !providerProfile) return;
     setTogglingOnline(true);
     try {
-      await toggleServiceProviderOnline(firebaseUser.uid, !providerProfile.isOnline);
+      const nextOnline = !providerProfile.isOnline;
+      await toggleServiceProviderOnline(firebaseUser.uid, nextOnline);
+      void upsertVendorLocation({
+        vendorType: 'service_provider',
+        businessName: providerProfile.businessName,
+        ownerName: providerProfile.ownerName,
+        categories: providerProfile.categories,
+        city: providerProfile.city,
+        areaName: providerProfile.areaName,
+        postalCode: providerProfile.postalCode,
+        lat: providerProfile.lat,
+        lng: providerProfile.lng,
+        hasCoords: providerProfile.hasCoords,
+        baseRadiusKm: providerProfile.radiusKm,
+        isOnline: nextOnline,
+      }).catch(() => {});
       onNotify(
-        !providerProfile.isOnline
+        nextOnline
           ? 'You are Online — receiving live nearby service alerts.'
           : 'You are Offline — nearby job alerts paused.'
       );
@@ -672,6 +812,111 @@ export function ServiceSupplierDashboard({
             </div>
           </div>
 
+          {/* Mandatory Government Proof (KYC) during Service Supplier / Delivery Boy Onboarding */}
+          <div className="pt-5 border-t border-[#E7E3DC] space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#9E1B32]" />
+              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9E1B32]">
+                Mandatory Government Proof (Service Supplier &amp; Delivery Boy KYC)
+              </h3>
+            </div>
+            {hasValidSupplierKyc && supplierKyc ? (
+              <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 p-3">
+                Government Proof already submitted:{' '}
+                <strong>
+                  {supplierKyc.proofType} ({supplierKyc.proofNumberMasked})
+                </strong>
+                .
+              </p>
+            ) : (
+              <div className="bg-[#FAF9F7] border border-[#E7E3DC] p-4 space-y-3">
+                <p className="text-xs text-[#57524C]">
+                  Upload a valid Government ID (Aadhaar, PAN, or Driving Licence) to activate both
+                  nearby Service Alerts and the Delivery Boy dispatch desk.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                      Primary Government ID *
+                    </label>
+                    <select
+                      value={kycProofType}
+                      onChange={(e) => setKycProofType(e.target.value as KycProofType)}
+                      className="w-full min-h-[42px] px-3 border border-[#DCD5CA] bg-white text-xs"
+                    >
+                      {VALID_KYC_PROOF_TYPES.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                      Government ID Number *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={6}
+                      maxLength={40}
+                      value={kycProofNumber}
+                      onChange={(e) => setKycProofNumber(e.target.value.toUpperCase())}
+                      placeholder="Aadhaar / PAN / DL Number"
+                      className="w-full min-h-[42px] px-3 border border-[#DCD5CA] bg-white text-xs font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                      Secondary ID (Recommended for Delivery Boys)
+                    </label>
+                    <select
+                      value={kycSecondaryType}
+                      onChange={(e) => setKycSecondaryType(e.target.value as KycProofType | '')}
+                      className="w-full min-h-[40px] px-3 border border-[#DCD5CA] bg-white text-xs"
+                    >
+                      <option value="">None</option>
+                      {VALID_KYC_PROOF_TYPES.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {kycSecondaryType && (
+                    <div>
+                      <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                        Secondary ID Number
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={kycSecondaryNumber}
+                        onChange={(e) => setKycSecondaryNumber(e.target.value.toUpperCase())}
+                        placeholder="e.g. Driving Licence No."
+                        className="w-full min-h-[40px] px-3 border border-[#DCD5CA] bg-white text-xs font-mono"
+                      />
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                    Upload Government Proof Image / PDF * (JPG, PNG, WEBP, PDF · max 6 MB)
+                  </label>
+                  <input
+                    type="file"
+                    required
+                    accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                    onChange={(e) => setKycFile(e.target.files?.[0] || null)}
+                    className="w-full text-xs text-[#4A453F] file:mr-3 file:py-2 file:px-3 file:border file:border-[#171514] file:bg-white file:text-xs file:font-medium file:text-[#171514] hover:file:bg-[#171514] hover:file:text-white cursor-pointer"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           {profileError && (
             <p className="text-xs text-red-700 bg-red-50 border border-red-200 p-3">
               {profileError}
@@ -684,7 +929,9 @@ export function ServiceSupplierDashboard({
               disabled={savingProfile}
               className="gloss-btn min-h-[46px] px-7 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
             >
-              {savingProfile ? 'Going Online...' : 'Go Online & Activate Nearby Alerts'}
+              {savingProfile
+                ? 'Submitting KYC & Going Online...'
+                : 'Submit Government Proof & Go Online'}
             </button>
           </div>
         </form>
@@ -800,13 +1047,34 @@ export function ServiceSupplierDashboard({
         </div>
       </div>
 
+      {/* Mandatory Government Proof Banner if missing/rejected */}
+      {!loadingKyc && !hasValidSupplierKyc && (
+        <div className="mb-6">
+          <GovernmentProofSection
+            vendorRole="service_supplier"
+            businessName={providerProfile.businessName}
+            defaultLegalName={providerProfile.ownerName}
+            kycRecord={supplierKyc}
+            loading={loadingKyc}
+            onSubmitted={(rec) => setSupplierKyc(rec)}
+            onNotify={onNotify}
+            compact
+          />
+        </div>
+      )}
+
       {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center gap-2 pb-4 mb-6 border-b border-[#E7E3DC]">
         {[
           { id: 'alerts' as const, label: `Nearby Job Alerts (${openAlerts.length})`, icon: BellRing },
+          {
+            id: 'delivery' as const,
+            label: `Delivery Boy Desk (${deliveryDispatches.filter((d) => d.stage !== 'delivered').length})`,
+            icon: Bike,
+          },
           { id: 'jobs' as const, label: `Assigned Jobs (${assignedBookings.length})`, icon: Briefcase },
           { id: 'menu' as const, label: `My Service Menu (${providerOfferings.length})`, icon: ClipboardList },
-          { id: 'profile' as const, label: 'Coverage & Profile', icon: Settings },
+          { id: 'profile' as const, label: 'Coverage & Gov Proof', icon: Settings },
         ].map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -831,6 +1099,23 @@ export function ServiceSupplierDashboard({
       {/* TAB 1: NEARBY JOB ALERTS RADAR */}
       {activeTab === 'alerts' && (
         <section className="space-y-6">
+          <VendorNearbyAlertsPanel
+            vendorId={firebaseUser.uid}
+            vendorType="service_provider"
+            businessName={providerProfile.businessName}
+            ownerName={providerProfile.ownerName}
+            categories={providerProfile.categories}
+            defaultCity={providerProfile.city}
+            defaultAreaName={providerProfile.areaName}
+            defaultPostalCode={providerProfile.postalCode}
+            defaultLat={providerProfile.lat}
+            defaultLng={providerProfile.lng}
+            defaultHasCoords={providerProfile.hasCoords}
+            defaultRadiusKm={providerProfile.radiusKm}
+            defaultIsOnline={providerProfile.isOnline}
+            kycVerifiedOrSubmitted={hasValidSupplierKyc}
+            onNotify={onNotify}
+          />
           {openAlerts.length === 0 ? (
             <div className="bg-white border border-[#E7E3DC] p-10 text-center">
               {providerProfile.isOnline ? (
@@ -1351,11 +1636,54 @@ export function ServiceSupplierDashboard({
         </section>
       )}
 
-      {/* TAB 4: COVERAGE & PROFILE */}
+      {/* TAB: DELIVERY BOY DESK (Accessible directly as Service Supplier after Gov Proof KYC) */}
+      {activeTab === 'delivery' && (
+        <section className="space-y-6">
+          {!hasValidSupplierKyc ? (
+            <GovernmentProofSection
+              vendorRole="service_supplier"
+              businessName={providerProfile.businessName}
+              defaultLegalName={providerProfile.ownerName}
+              kycRecord={supplierKyc}
+              loading={loadingKyc}
+              onSubmitted={(rec) => {
+                setSupplierKyc(rec);
+                void loadDeliveryDispatches();
+              }}
+              onNotify={onNotify}
+            />
+          ) : (
+            <EmployeeDeliveryDesk
+              dispatches={deliveryDispatches}
+              marketplaceOrders={[]}
+              loading={loadingDeliveries}
+              onRefresh={loadDeliveryDispatches}
+              onDispatchUpdated={(updated) =>
+                setDeliveryDispatches((prev) =>
+                  prev.map((d) => (d.dispatchId === updated.dispatchId ? updated : d))
+                )
+              }
+              onNotify={onNotify}
+            />
+          )}
+        </section>
+      )}
+
+      {/* TAB 4: COVERAGE & PROFILE + GOVERNMENT PROOF KYC */}
       {activeTab === 'profile' && (
+        <div className="space-y-6 max-w-3xl">
+          <GovernmentProofSection
+            vendorRole="service_supplier"
+            businessName={providerProfile.businessName}
+            defaultLegalName={providerProfile.ownerName}
+            kycRecord={supplierKyc}
+            loading={loadingKyc}
+            onSubmitted={(rec) => setSupplierKyc(rec)}
+            onNotify={onNotify}
+          />
         <form
           onSubmit={(e) => void handleSaveProfile(e)}
-          className="bg-white border border-[#E7E3DC] p-6 sm:p-8 max-w-3xl space-y-5"
+          className="bg-white border border-[#E7E3DC] p-6 sm:p-8 space-y-5"
         >
           <h2 className="font-editorial text-2xl font-semibold text-[#171514]">
             Update Coverage Zone &amp; Categories
@@ -1498,6 +1826,7 @@ export function ServiceSupplierDashboard({
             {savingProfile ? 'Saving...' : 'Save Coverage Settings'}
           </button>
         </form>
+        </div>
       )}
 
       <AddWithAgentModal

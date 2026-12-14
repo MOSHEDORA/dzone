@@ -966,6 +966,8 @@ const ROUTE_TO_FEATURE_MAP: Record<string, string> = {
   returns: 'refunds_replacements',
   orders: 'cancellations_auto_reply',
   agent: 'conversational_agent',
+  'geo-dispatch': 'geo_vendor_dispatch',
+  kyc: 'vendor_kyc_verification',
 };
 
 function resolveFeatureKeyFromApiPath(apiPath: string): string {
@@ -2355,6 +2357,36 @@ async function startServer() {
       tickets.unshift(newTicket);
       writeSupportTickets(tickets);
 
+      // For Kirana orders, immediately notify nearby Kirana vendors (Rapido/Ola first-come-first-served).
+      // If no vendor accepts within the timeframe, it auto-escalates to Employee Support & App Team delivery.
+      if (routing.desk === 'kirana') {
+        try {
+          launchGeoBroadcastInternal({
+            broadcastType: 'order',
+            referenceId: newTicket.ticketId,
+            referenceNumber: newTicket.ticketNumber,
+            category: 'Groceries & Essentials',
+            title: newTicket.subject || 'Kirana Grocery Order',
+            itemSummary:
+              savedAttachments.length > 0
+                ? `${savedAttachments.length} list attachment(s) · ${description.slice(0, 110)}`
+                : description.slice(0, 140),
+            amount: 0,
+            paymentMethod: deliveryDetails?.preferredPayment || 'COD',
+            buyerId: newTicket.customerId,
+            buyerName: newTicket.customerName,
+            buyerPhone: newTicket.customerPhone,
+            buyerAddress: deliveryDetails?.addressLine || '',
+            buyerCity: deliveryDetails?.city || '',
+            buyerPostalCode: deliveryDetails?.postalCode || '',
+            existingSupportTicketId: newTicket.ticketId,
+            existingSupportTicketNumber: newTicket.ticketNumber,
+          });
+        } catch {
+          // Never fail ticket creation if geo-dispatch is unavailable
+        }
+      }
+
       res.status(201).json({
         ticket:
           access.isEmployee || access.isAdmin
@@ -3089,6 +3121,35 @@ async function startServer() {
       tickets[idx] = ticket;
       writeSupportTickets(tickets);
 
+      // For Kirana assisted orders, also trigger nearby vendor Rapido/Ola dispatch if not already running
+      if (desk === 'kirana') {
+        try {
+          launchGeoBroadcastInternal({
+            broadcastType: 'order',
+            referenceId: newOrder.orderId,
+            referenceNumber: newOrder.orderNumber,
+            category: 'Groceries & Essentials',
+            title: cleanItems.map((it) => it.title).slice(0, 2).join(', ') || 'Kirana Order',
+            itemSummary: `${cleanItems.length} item(s) · ${cleanItems
+              .map((it) => `${it.title} x${it.quantity}`)
+              .slice(0, 3)
+              .join(', ')}`,
+            amount: totalAmount,
+            paymentMethod,
+            buyerId: newOrder.customerId,
+            buyerName: newOrder.customerName,
+            buyerPhone: newOrder.customerPhone,
+            buyerAddress: shippingAddress,
+            buyerCity: shippingCity,
+            buyerPostalCode: shippingPostalCode,
+            existingSupportTicketId: ticket.ticketId,
+            existingSupportTicketNumber: ticket.ticketNumber,
+          });
+        } catch {
+          // Non-blocking
+        }
+      }
+
       res.status(201).json({
         ticket: stripAttachmentInternals(ticket),
         order: newOrder,
@@ -3668,8 +3729,12 @@ async function startServer() {
       );
 
       if (scope === 'all') {
-        if (!access.isEmployee && !access.isAdmin) {
-          res.status(403).json({ error: 'Delivery Boy / Employee access required.' });
+        const isDeliverySupplier = isAuthorizedDeliveryPartner(caller.uid);
+        if (!access.isEmployee && !access.isAdmin && !isDeliverySupplier) {
+          res.status(403).json({
+            error:
+              'Delivery Boy access requires an authorized Employee/Admin account or a Service Supplier with submitted Government Proof.',
+          });
           return;
         }
         res.json({ dispatches });
@@ -3691,13 +3756,17 @@ async function startServer() {
     }
   });
 
-  // 3. PATCH /api/delivery/dispatches/:dispatchId (Employee / Delivery Boy advances: picked -> taken -> delivered)
+  // 3. PATCH /api/delivery/dispatches/:dispatchId (Employee / Verified Service Supplier Delivery Boy advances: picked -> taken -> delivered)
   app.patch('/api/delivery/dispatches/:dispatchId', async (req: Request, res: Response) => {
     try {
       const caller = await verifyFirebaseBearerToken(req);
       const access = resolveCallerAccess(caller);
-      if (!access.isEmployee && !access.isAdmin) {
-        res.status(403).json({ error: 'Only authorized Delivery Boy / Employee staff can update delivery stages.' });
+      const isDeliverySupplier = isAuthorizedDeliveryPartner(caller.uid);
+      if (!access.isEmployee && !access.isAdmin && !isDeliverySupplier) {
+        res.status(403).json({
+          error:
+            'Only authorized Employees, Admins, or Government-Proof verified Service Suppliers can update delivery stages.',
+        });
         return;
       }
 
@@ -4357,6 +4426,1948 @@ async function startServer() {
       writeJsonArray(RETURN_REQUESTS_PATH, requests);
 
       res.json({ request: item, dispatch: createdDispatch });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // ============================================================================
+  // GEO-PROXIMITY EXPANDING-RADIUS VENDOR DISPATCH (Services & Product Orders)
+  // Notifies nearest online vendors first; if none respond within timeout or all
+  // decline, automatically expands radius further (5 km -> 15 km -> 40 km -> 100 km -> All).
+  // ============================================================================
+  const VENDOR_LOCATIONS_PATH = path.resolve(DATA_DIR, 'vendor_locations.json');
+  const VENDOR_BROADCASTS_PATH = path.resolve(DATA_DIR, 'vendor_broadcasts.json');
+  if (
+    !VENDOR_LOCATIONS_PATH.startsWith(`${DATA_DIR}${path.sep}`) ||
+    !VENDOR_BROADCASTS_PATH.startsWith(`${DATA_DIR}${path.sep}`)
+  ) {
+    throw new Error('Geo-dispatch data paths must stay confined within DATA_DIR.');
+  }
+
+  const GEO_RINGS_KM = [5, 15, 40, 100, 5000] as const;
+  const DEFAULT_RING_TIMEOUT_SECONDS = 45;
+  const DEFAULT_APP_TEAM_TIMEOUT_SECONDS = 120;
+
+  interface ServerVendorLocation {
+    vendorId: string;
+    vendorType: 'seller' | 'service_provider';
+    businessName: string;
+    ownerName: string;
+    categories: string[];
+    city: string;
+    areaName: string;
+    postalCode: string;
+    lat: number;
+    lng: number;
+    hasCoords: boolean;
+    coordsSource: 'gps' | 'city_lookup' | 'pin_lookup' | 'default';
+    baseRadiusKm: number;
+    isOnline: boolean;
+    updatedAt: string;
+  }
+
+  interface ServerVendorPing {
+    vendorId: string;
+    vendorName: string;
+    vendorCity: string;
+    vendorPostalCode: string;
+    distanceKm: number;
+    ringIndex: number;
+    radiusKm: number;
+    notifiedAt: string;
+    respondedAt: string | null;
+    status: 'pending' | 'accepted' | 'declined' | 'expired';
+    declineReason?: string;
+  }
+
+  interface ServerEscalationEntry {
+    ringIndex: number;
+    radiusKm: number;
+    radiusLabel: string;
+    notifiedCount: number;
+    reason: string;
+    at: string;
+  }
+
+  interface ServerGeoBroadcast {
+    broadcastId: string;
+    broadcastType: 'order' | 'service';
+    referenceId: string;
+    referenceNumber: string;
+    category: string;
+    title: string;
+    itemSummary: string;
+    amount: number;
+    paymentMethod: string;
+    preferredVendorId: string;
+    buyerId: string;
+    buyerName: string;
+    buyerPhone: string;
+    buyerAddress: string;
+    buyerCity: string;
+    buyerPostalCode: string;
+    buyerLat: number;
+    buyerLng: number;
+    buyerHasGps: boolean;
+    ringsKm: number[];
+    ringTimeoutSeconds: number;
+    currentRingIndex: number;
+    currentRadiusKm: number;
+    nextEscalateAt: string | null;
+    appTeamEscalateAt: string | null;
+    escalatedToAppTeamAt: string | null;
+    appTeamStatus: 'none' | 'queued' | 'claimed' | 'out_for_delivery' | 'delivered';
+    appTeamAssigneeEmail: string;
+    appTeamAssigneeName: string;
+    appTeamNote: string;
+    supportTicketId: string;
+    supportTicketNumber: string;
+    deliveryDispatchId: string;
+    status: 'searching' | 'accepted' | 'escalated_to_app_team' | 'exhausted' | 'cancelled';
+    acceptedByVendorId: string;
+    acceptedByName: string;
+    acceptedDistanceKm: number | null;
+    acceptedRingIndex: number | null;
+    pings: ServerVendorPing[];
+    escalationLog: ServerEscalationEntry[];
+    createdAt: string;
+    updatedAt: string;
+  }
+
+  // Indian city & PIN-prefix coordinate resolver so real km distances work even without GPS permission
+  const INDIA_CITY_COORDS: Record<string, [number, number]> = {
+    hyderabad: [17.385, 78.4867],
+    secunderabad: [17.4399, 78.4983],
+    bengaluru: [12.9716, 77.5946],
+    bangalore: [12.9716, 77.5946],
+    mumbai: [19.076, 72.8777],
+    thane: [19.2183, 72.9781],
+    'navi mumbai': [19.033, 73.0297],
+    pune: [18.5204, 73.8567],
+    delhi: [28.6139, 77.209],
+    'new delhi': [28.6139, 77.209],
+    noida: [28.5355, 77.391],
+    gurugram: [28.4595, 77.0266],
+    gurgaon: [28.4595, 77.0266],
+    faridabad: [28.4089, 77.3178],
+    ghaziabad: [28.6692, 77.4538],
+    chennai: [13.0827, 80.2707],
+    kolkata: [22.5726, 88.3639],
+    ahmedabad: [23.0225, 72.5714],
+    surat: [21.1702, 72.8311],
+    vadodara: [22.3072, 73.1812],
+    jaipur: [26.9124, 75.7873],
+    lucknow: [26.8467, 80.9462],
+    kanpur: [26.4499, 80.3319],
+    indore: [22.7196, 75.8577],
+    bhopal: [23.2599, 77.4126],
+    nagpur: [21.1458, 79.0882],
+    visakhapatnam: [17.6868, 83.2185],
+    vizag: [17.6868, 83.2185],
+    vijayawada: [16.5062, 80.648],
+    guntur: [16.3067, 80.4365],
+    tirupati: [13.6288, 79.4192],
+    warangal: [17.9689, 79.5941],
+    karimnagar: [18.4386, 79.1288],
+    khammam: [17.2473, 80.1514],
+    nizamabad: [18.6725, 78.0941],
+    kochi: [9.9312, 76.2673],
+    cochin: [9.9312, 76.2673],
+    thiruvananthapuram: [8.5241, 76.9366],
+    coimbatore: [11.0168, 76.9558],
+    madurai: [9.9252, 78.1198],
+    mysuru: [12.2958, 76.6394],
+    mysore: [12.2958, 76.6394],
+    mangaluru: [12.9141, 74.856],
+    chandigarh: [30.7333, 76.7794],
+    ludhiana: [30.901, 75.8573],
+    amritsar: [31.634, 74.8723],
+    patna: [25.5941, 85.1376],
+    ranchi: [23.3441, 85.3096],
+    bhubaneswar: [20.2961, 85.8245],
+    guwahati: [26.1445, 91.7362],
+    dehradun: [30.3165, 78.0322],
+    raipur: [21.2514, 81.6296],
+    nashik: [19.9975, 73.7898],
+    aurangabad: [19.8762, 75.3433],
+    rajkot: [22.3039, 70.8022],
+    jodhpur: [26.2389, 73.0243],
+    udaipur: [24.5854, 73.7125],
+    varanasi: [25.3176, 82.9739],
+    agra: [27.1767, 78.0081],
+    prayagraj: [25.4358, 81.8463],
+  };
+
+  const INDIA_PIN2_COORDS: Record<string, [number, number]> = {
+    '11': [28.6139, 77.209],
+    '12': [28.4595, 77.0266],
+    '13': [29.6857, 76.9905],
+    '14': [30.901, 75.8573],
+    '16': [30.7333, 76.7794],
+    '20': [28.5355, 77.391],
+    '22': [26.8467, 80.9462],
+    '24': [30.3165, 78.0322],
+    '30': [26.9124, 75.7873],
+    '38': [23.0225, 72.5714],
+    '39': [21.1702, 72.8311],
+    '40': [19.076, 72.8777],
+    '41': [18.5204, 73.8567],
+    '44': [21.1458, 79.0882],
+    '45': [22.7196, 75.8577],
+    '46': [23.2599, 77.4126],
+    '49': [21.2514, 81.6296],
+    '50': [17.385, 78.4867],
+    '51': [14.4426, 79.9865],
+    '52': [16.5062, 80.648],
+    '53': [17.6868, 83.2185],
+    '56': [12.9716, 77.5946],
+    '57': [12.2958, 76.6394],
+    '60': [13.0827, 80.2707],
+    '62': [9.9252, 78.1198],
+    '64': [11.0168, 76.9558],
+    '68': [9.9312, 76.2673],
+    '69': [8.5241, 76.9366],
+    '70': [22.5726, 88.3639],
+    '75': [20.2961, 85.8245],
+    '78': [26.1445, 91.7362],
+    '80': [25.5941, 85.1376],
+    '83': [23.3441, 85.3096],
+  };
+
+  function resolveGeoCoordinates(input: {
+    lat?: number;
+    lng?: number;
+    hasCoords?: boolean;
+    city?: string;
+    postalCode?: string;
+  }): {
+    lat: number;
+    lng: number;
+    hasGps: boolean;
+    coordsSource: 'gps' | 'city_lookup' | 'pin_lookup' | 'default';
+  } {
+    const lat = Number(input.lat);
+    const lng = Number(input.lng);
+    const validGps =
+      Boolean(input.hasCoords) &&
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      Math.abs(lat) > 0.001 &&
+      Math.abs(lng) > 0.001 &&
+      lat >= -90 &&
+      lat <= 90 &&
+      lng >= -180 &&
+      lng <= 180;
+    if (validGps) {
+      return {
+        lat: Number(lat.toFixed(5)),
+        lng: Number(lng.toFixed(5)),
+        hasGps: true,
+        coordsSource: 'gps',
+      };
+    }
+
+    const cleanPin = String(input.postalCode || '').replace(/\D/g, '');
+    const cleanCity = String(input.city || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ');
+
+    // Small deterministic jitter based on last 3 digits of PIN so different localities within the same city
+    // get realistic local distance separation (~0.5–6 km) rather than collapsing to 0.0 km
+    const pinSub = cleanPin.length >= 6 ? Number(cleanPin.slice(3, 6)) : 0;
+    const pinLatOffset = cleanPin.length >= 6 ? (((pinSub % 29) - 14) * 0.0045) : 0;
+    const pinLngOffset = cleanPin.length >= 6 ? ((((Math.floor(pinSub / 7)) % 29) - 14) * 0.0045) : 0;
+
+    if (cleanCity) {
+      for (const [cityKey, coords] of Object.entries(INDIA_CITY_COORDS)) {
+        if (cleanCity === cityKey || cleanCity.includes(cityKey)) {
+          return {
+            lat: Number((coords[0] + pinLatOffset).toFixed(5)),
+            lng: Number((coords[1] + pinLngOffset).toFixed(5)),
+            hasGps: false,
+            coordsSource: 'city_lookup',
+          };
+        }
+      }
+    }
+
+    if (cleanPin.length >= 2) {
+      const p2 = cleanPin.slice(0, 2);
+      if (INDIA_PIN2_COORDS[p2]) {
+        const coords = INDIA_PIN2_COORDS[p2];
+        return {
+          lat: Number((coords[0] + pinLatOffset).toFixed(5)),
+          lng: Number((coords[1] + pinLngOffset).toFixed(5)),
+          hasGps: false,
+          coordsSource: 'pin_lookup',
+        };
+      }
+    }
+
+    // Center of India fallback
+    return {
+      lat: Number((17.385 + pinLatOffset).toFixed(5)),
+      lng: Number((78.4867 + pinLngOffset).toFixed(5)),
+      hasGps: false,
+      coordsSource: 'default',
+    };
+  }
+
+  function serverHaversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return Math.round(R * c * 10) / 10;
+  }
+
+  function formatRingLabel(radiusKm: number): string {
+    return radiusKm >= 5000 ? 'All-India Extended' : `Within ${radiusKm} km`;
+  }
+
+  function vendorMatchesBroadcastCategory(
+    vendor: ServerVendorLocation,
+    broadcastType: 'order' | 'service',
+    category: string
+  ): boolean {
+    const expectedType = broadcastType === 'service' ? 'service_provider' : 'seller';
+    if (vendor.vendorType !== expectedType) return false;
+    if (!vendor.isOnline) return false;
+    const normCat = category.trim().toLowerCase();
+    if (!normCat || normCat === 'multi-category' || normCat === 'all') return true;
+    const cats = Array.isArray(vendor.categories) ? vendor.categories : [];
+    if (cats.length === 0) return true;
+    return cats.some((c) => {
+      const lc = c.trim().toLowerCase();
+      return (
+        lc === 'multi-category superstore' ||
+        lc === 'all apparel' ||
+        lc === normCat ||
+        lc.includes(normCat) ||
+        normCat.includes(lc)
+      );
+    });
+  }
+
+  function findEligibleVendorsWithDistance(
+    vendors: ServerVendorLocation[],
+    broadcast: Pick<
+      ServerGeoBroadcast,
+      'broadcastType' | 'category' | 'buyerId' | 'buyerLat' | 'buyerLng' | 'preferredVendorId'
+    >
+  ): Array<{ vendor: ServerVendorLocation; distanceKm: number }> {
+    const eligible: Array<{ vendor: ServerVendorLocation; distanceKm: number }> = [];
+    for (const v of vendors) {
+      if (!vendorMatchesBroadcastCategory(v, broadcast.broadcastType, broadcast.category)) {
+        // Still allow preferredVendorId if online & matching type so the original listed seller is included
+        const expectedType = broadcast.broadcastType === 'service' ? 'service_provider' : 'seller';
+        if (!(v.vendorId === broadcast.preferredVendorId && v.vendorType === expectedType && v.isOnline)) {
+          continue;
+        }
+      }
+      const dist = serverHaversineKm(broadcast.buyerLat, broadcast.buyerLng, v.lat, v.lng);
+      eligible.push({ vendor: v, distanceKm: dist });
+    }
+    eligible.sort((a, b) => a.distanceKm - b.distanceKm);
+    return eligible;
+  }
+
+  function escalateBroadcastToAppTeam(
+    broadcast: ServerGeoBroadcast,
+    reason: string,
+    nowMs: number
+  ): void {
+    if (broadcast.status === 'accepted' || broadcast.status === 'cancelled') return;
+    if (broadcast.status === 'escalated_to_app_team' && broadcast.supportTicketId) return;
+
+    const nowIso = new Date(nowMs).toISOString();
+    for (const p of broadcast.pings) {
+      if (p.status === 'pending') {
+        p.status = 'expired';
+        p.respondedAt = nowIso;
+      }
+    }
+
+    const isKirana =
+      broadcast.broadcastType === 'order' &&
+      /(kirana|grocer|essential|mart|pantry)/i.test(`${broadcast.category} ${broadcast.title}`);
+
+    // 1. Link existing Support Ticket or auto-create a high-priority Employee Support Ticket
+    const tickets = readSupportTickets();
+    let linkedTicket = broadcast.supportTicketId
+      ? tickets.find((t) => t.ticketId === broadcast.supportTicketId)
+      : tickets.find(
+          (t) => t.referenceId === broadcast.referenceId || t.ticketId === broadcast.referenceId
+        );
+
+    if (linkedTicket) {
+      linkedTicket.status = 'escalated';
+      linkedTicket.priority = 'high';
+      linkedTicket.escalationReason = reason;
+      linkedTicket.routedDeskLabel = 'App Team Direct Fulfillment Desk';
+      linkedTicket.updatedAt = nowIso;
+      linkedTicket.messages.push({
+        messageId: `msg_${crypto.randomBytes(6).toString('hex')}`,
+        senderId: 'system',
+        senderName: 'D-Zone Dispatch System',
+        senderEmail: 'dispatch@dzone.local',
+        senderRole: 'admin',
+        body: `No nearby vendor accepted ${broadcast.referenceNumber} within the acceptance window. Automatically escalated to Employee Support & D-Zone App Team for direct fulfillment.`,
+        isInternal: true,
+        createdAt: nowIso,
+      });
+      linkedTicket.auditLog.push({
+        at: nowIso,
+        actorName: 'D-Zone Auto-Dispatch',
+        actorRole: 'system',
+        action: 'Auto-escalated to Employee Support & App Team',
+        note: reason,
+      });
+      writeSupportTickets(tickets);
+      broadcast.supportTicketId = linkedTicket.ticketId;
+      broadcast.supportTicketNumber = linkedTicket.ticketNumber;
+      broadcast.appTeamAssigneeEmail = linkedTicket.assignedToEmail || '';
+      broadcast.appTeamAssigneeName = linkedTicket.assignedToName || '';
+    } else {
+      const desk: ServerOrderDesk = isKirana ? 'kirana' : 'general';
+      const category: ServerSupportCategory =
+        broadcast.broadcastType === 'service'
+          ? 'Home Service Issue'
+          : isKirana
+            ? 'Kirana Item List Order'
+            : 'Delivery Delay';
+      const routing = resolveDeskAndSpecialist(desk, category);
+      const reg = readAccessRegistry();
+      const firstActiveEmp = reg.employees.find((e) => e.status === 'active' && e.email);
+      const assignedEmail = routing.assignedToEmail || firstActiveEmp?.email || PRIMARY_ADMIN_EMAIL;
+      const assignedName =
+        routing.assignedToName || firstActiveEmp?.fullName || 'D-Zone App Team Support';
+
+      const sla = SERVER_SLA_MINUTES.high;
+      const ticketId = `tkt_${crypto.randomBytes(8).toString('hex')}`;
+      const ticketNumber = `TKT-APP-${Date.now().toString(36).toUpperCase().slice(-5)}${crypto
+        .randomBytes(1)
+        .toString('hex')
+        .toUpperCase()}`;
+
+      const autoTicket: ServerSupportTicket = {
+        ticketId,
+        ticketNumber,
+        customerId: broadcast.buyerId,
+        customerName: broadcast.buyerName || 'D-Zone Customer',
+        customerEmail: '',
+        customerPhone: broadcast.buyerPhone || '',
+        category,
+        priority: 'high',
+        status: 'escalated',
+        subject: `App Team Fulfillment Needed: ${broadcast.title} (${broadcast.referenceNumber})`,
+        description: `${reason}\n\nOrder / Booking Ref: ${broadcast.referenceNumber}\nCategory: ${broadcast.category}\nSummary: ${broadcast.itemSummary || broadcast.title}\nAmount: ₹${broadcast.amount} (${broadcast.paymentMethod})\nCustomer: ${broadcast.buyerName}${broadcast.buyerPhone ? ` · ${broadcast.buyerPhone}` : ''}\nDelivery Location: ${broadcast.buyerAddress || broadcast.buyerCity || 'See order'}, ${broadcast.buyerCity} ${broadcast.buyerPostalCode}\n\nAction Required: Employee Support & D-Zone App Team must claim and deliver/fulfill this order directly.`,
+        referenceType: broadcast.broadcastType === 'service' ? 'service_booking' : 'order',
+        referenceId: broadcast.referenceId,
+        referenceLabel: `${broadcast.referenceNumber} · ${broadcast.title}`,
+        createdByRole: 'admin',
+        assignedToEmail: assignedEmail,
+        assignedToName: assignedName,
+        firstResponseDueAt: new Date(nowMs + sla.firstResponseMins * 60 * 1000).toISOString(),
+        firstRespondedAt: null,
+        resolutionDueAt: new Date(nowMs + sla.resolutionMins * 60 * 1000).toISOString(),
+        resolvedAt: null,
+        closedAt: null,
+        slaBreachReason: '',
+        escalationReason: reason,
+        resolutionSummary: '',
+        reopenCount: 0,
+        customerRating: null,
+        customerFeedback: '',
+        orderDesk: desk,
+        routedDeskLabel: 'App Team Direct Fulfillment Desk',
+        attachments: [],
+        deliveryDetails: {
+          phone: broadcast.buyerPhone || '',
+          addressLine: broadcast.buyerAddress || broadcast.buyerCity || 'Customer Address',
+          city: broadcast.buyerCity || '',
+          postalCode: broadcast.buyerPostalCode || '',
+          preferredPayment:
+            broadcast.paymentMethod === 'UPI' || broadcast.paymentMethod === 'CARD'
+              ? broadcast.paymentMethod
+              : 'COD',
+        },
+        callConfirmation: {
+          status: 'not_required',
+          attemptCount: 0,
+          lastCallAt: null,
+          confirmedAt: null,
+          confirmedByName: '',
+          callNotes: '',
+        },
+        assistedOrder: null,
+        messages: [
+          {
+            messageId: `msg_${crypto.randomBytes(6).toString('hex')}`,
+            senderId: 'system',
+            senderName: 'D-Zone App Team',
+            senderEmail: assignedEmail,
+            senderRole: 'admin',
+            body: `Your order ${broadcast.referenceNumber} is confirmed and has been assigned directly to the D-Zone App Team for priority fulfillment and delivery.`,
+            isInternal: false,
+            createdAt: nowIso,
+          },
+        ],
+        auditLog: [
+          {
+            at: nowIso,
+            actorName: 'D-Zone Auto-Dispatch',
+            actorRole: 'system',
+            action: 'Auto-escalated to Employee Support & App Team',
+            note: `${reason} · Assigned to ${assignedName}`,
+          },
+        ],
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      tickets.unshift(autoTicket);
+      writeSupportTickets(tickets);
+      broadcast.supportTicketId = autoTicket.ticketId;
+      broadcast.supportTicketNumber = autoTicket.ticketNumber;
+      broadcast.appTeamAssigneeEmail = assignedEmail;
+      broadcast.appTeamAssigneeName = assignedName;
+    }
+
+    // 2. Also create a Delivery Dispatch record so Delivery Boys / App Team can fulfill immediately
+    try {
+      const dispatches = readJsonArray<ServerDeliveryDispatch>(DELIVERY_DISPATCHES_PATH);
+      const existingDispatch = dispatches.find((d) => d.orderId === broadcast.referenceId);
+      if (existingDispatch) {
+        broadcast.deliveryDispatchId = existingDispatch.dispatchId;
+      } else {
+        const dispatchId = `dsp_${crypto.randomBytes(8).toString('hex')}`;
+        const payMethod: 'UPI' | 'CARD' | 'COD' =
+          broadcast.paymentMethod === 'UPI' || broadcast.paymentMethod === 'CARD'
+            ? broadcast.paymentMethod
+            : 'COD';
+        const newDispatch: ServerDeliveryDispatch = {
+          dispatchId,
+          sourceType: isKirana ? 'assisted' : 'marketplace',
+          orderId: broadcast.referenceId,
+          orderNumber: broadcast.referenceNumber,
+          sellerId: 'dzone_app_team',
+          storeName: 'D-Zone App Team Fulfillment',
+          pickupCity: broadcast.buyerCity || 'Local Hub',
+          buyerId: broadcast.buyerId,
+          buyerName: broadcast.buyerName || 'Customer',
+          buyerPhone: broadcast.buyerPhone || '',
+          shippingAddress: broadcast.buyerAddress || broadcast.buyerCity || 'Customer Address',
+          shippingCity: broadcast.buyerCity || '',
+          shippingPostalCode: broadcast.buyerPostalCode || '',
+          productId: broadcast.referenceId,
+          productTitle: broadcast.title,
+          productImage: '',
+          itemSummary:
+            broadcast.itemSummary ||
+            `${broadcast.category} · App Team Direct Fulfillment (${broadcast.supportTicketNumber})`,
+          paymentMethod: payMethod,
+          totalAmount: broadcast.amount,
+          stage: 'ready_for_pickup',
+          trackingCode: `DZ-APP-${Date.now().toString(36).toUpperCase().slice(-5)}`,
+          deliveryBoyEmail: '',
+          deliveryBoyName: '',
+          packedAt: nowIso,
+          pickedAt: null,
+          takenAt: null,
+          deliveredAt: null,
+          deliveryNote: `Escalated from vendor broadcast (${broadcast.supportTicketNumber}) — D-Zone App Team direct delivery`,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        dispatches.unshift(newDispatch);
+        writeJsonArray(DELIVERY_DISPATCHES_PATH, dispatches);
+        broadcast.deliveryDispatchId = dispatchId;
+      }
+    } catch {
+      // Non-blocking if dispatch write fails
+    }
+
+    broadcast.status = 'escalated_to_app_team';
+    broadcast.escalatedToAppTeamAt = nowIso;
+    broadcast.appTeamStatus = 'queued';
+    broadcast.nextEscalateAt = null;
+    broadcast.updatedAt = nowIso;
+    broadcast.escalationLog.push({
+      ringIndex: broadcast.currentRingIndex,
+      radiusKm: broadcast.currentRadiusKm,
+      radiusLabel: 'D-Zone App Team',
+      notifiedCount: 1,
+      reason: `${reason} — Routed to Employee Support (${broadcast.supportTicketNumber}) & D-Zone App Team for direct delivery.`,
+      at: nowIso,
+    });
+  }
+
+  function dispatchNextAvailableRing(
+    broadcast: ServerGeoBroadcast,
+    vendors: ServerVendorLocation[],
+    startRingIndex: number,
+    triggerReason: string,
+    nowMs: number
+  ): boolean {
+    const nowIso = new Date(nowMs).toISOString();
+    const alreadyPingedIds = new Set(broadcast.pings.map((p) => p.vendorId));
+    const eligible = findEligibleVendorsWithDistance(vendors, broadcast);
+
+    let changed = false;
+    for (let ringIdx = startRingIndex; ringIdx < broadcast.ringsKm.length; ringIdx += 1) {
+      const radiusKm = broadcast.ringsKm[ringIdx];
+      const candidates = eligible.filter(
+        ({ vendor, distanceKm }) => !alreadyPingedIds.has(vendor.vendorId) && distanceKm <= radiusKm
+      );
+
+      broadcast.currentRingIndex = ringIdx;
+      broadcast.currentRadiusKm = radiusKm;
+      changed = true;
+
+      if (candidates.length > 0) {
+        for (const { vendor, distanceKm } of candidates.slice(0, 12)) {
+          alreadyPingedIds.add(vendor.vendorId);
+          broadcast.pings.push({
+            vendorId: vendor.vendorId,
+            vendorName: vendor.businessName,
+            vendorCity: vendor.city || 'India',
+            vendorPostalCode: vendor.postalCode || '',
+            distanceKm,
+            ringIndex: ringIdx,
+            radiusKm,
+            notifiedAt: nowIso,
+            respondedAt: null,
+            status: 'pending',
+          });
+        }
+        broadcast.escalationLog.push({
+          ringIndex: ringIdx,
+          radiusKm,
+          radiusLabel: formatRingLabel(radiusKm),
+          notifiedCount: Math.min(12, candidates.length),
+          reason: triggerReason,
+          at: nowIso,
+        });
+        broadcast.nextEscalateAt = new Date(
+          nowMs + broadcast.ringTimeoutSeconds * 1000
+        ).toISOString();
+        broadcast.updatedAt = nowIso;
+        return true;
+      }
+
+      // No unnotified vendors in this ring — record and immediately expand further!
+      broadcast.escalationLog.push({
+        ringIndex: ringIdx,
+        radiusKm,
+        radiusLabel: formatRingLabel(radiusKm),
+        notifiedCount: 0,
+        reason:
+          ringIdx === startRingIndex
+            ? `${triggerReason} — 0 online vendors within ${formatRingLabel(radiusKm)}, expanding further`
+            : `0 additional vendors within ${formatRingLabel(radiusKm)}, expanding further`,
+        at: nowIso,
+      });
+    }
+
+    // Reached widest ring with no additional vendors
+    const hasPending = broadcast.pings.some((p) => p.status === 'pending');
+    if (!hasPending) {
+      escalateBroadcastToAppTeam(
+        broadcast,
+        'No nearby or extended vendors were available to accept this request',
+        nowMs
+      );
+    } else {
+      // Wait up to one final timeout window before escalating to App Team
+      broadcast.nextEscalateAt = new Date(
+        nowMs + broadcast.ringTimeoutSeconds * 1000
+      ).toISOString();
+    }
+    broadcast.updatedAt = nowIso;
+    return changed;
+  }
+
+  function evaluateAndEscalateBroadcasts(nowMs: number = Date.now()): ServerGeoBroadcast[] {
+    const broadcasts = readJsonArray<ServerGeoBroadcast>(VENDOR_BROADCASTS_PATH);
+    if (broadcasts.length === 0) return broadcasts;
+
+    const vendors = readJsonArray<ServerVendorLocation>(VENDOR_LOCATIONS_PATH);
+    let dirty = false;
+
+    for (const b of broadcasts) {
+      if (b.status === 'exhausted') {
+        // Upgrade any legacy exhausted broadcasts straight to Employee Support & App Team
+        escalateBroadcastToAppTeam(
+          b,
+          'No vendor accepted in time — escalated to Employee Support & App Team',
+          nowMs
+        );
+        dirty = true;
+        continue;
+      }
+      if (b.status !== 'searching') continue;
+
+      // Hard overall timeframe cap: if no vendor accepted by appTeamEscalateAt, escalate to Employee Support & App Team
+      const hardDeadlineMs = b.appTeamEscalateAt
+        ? Date.parse(b.appTeamEscalateAt)
+        : Date.parse(b.createdAt) + DEFAULT_APP_TEAM_TIMEOUT_SECONDS * 1000;
+      if (Number.isFinite(hardDeadlineMs) && nowMs >= hardDeadlineMs) {
+        escalateBroadcastToAppTeam(
+          b,
+          'Vendor acceptance window elapsed with no partner confirming',
+          nowMs
+        );
+        dirty = true;
+        continue;
+      }
+
+      const currentRingPings = b.pings.filter((p) => p.ringIndex === b.currentRingIndex);
+      const pendingCurrent = currentRingPings.filter((p) => p.status === 'pending');
+      const allCurrentDeclined =
+        currentRingPings.length > 0 &&
+        pendingCurrent.length === 0 &&
+        currentRingPings.every((p) => p.status === 'declined');
+
+      const escalateAtMs = b.nextEscalateAt ? Date.parse(b.nextEscalateAt) : NaN;
+      const timedOut = Number.isFinite(escalateAtMs) && nowMs >= escalateAtMs;
+
+      if (!timedOut && !allCurrentDeclined) continue;
+
+      const prevRadius = b.currentRadiusKm;
+      const nextRingIndex = b.currentRingIndex + 1;
+
+      if (timedOut) {
+        for (const p of pendingCurrent) {
+          p.status = 'expired';
+          p.respondedAt = new Date(nowMs).toISOString();
+        }
+      }
+
+      if (nextRingIndex >= b.ringsKm.length) {
+        const anyPending = b.pings.some((p) => p.status === 'pending');
+        if (!anyPending) {
+          escalateBroadcastToAppTeam(
+            b,
+            'All nearby and extended vendor rings timed out with no acceptance',
+            nowMs
+          );
+          dirty = true;
+        }
+        continue;
+      }
+
+      const reason = allCurrentDeclined
+        ? `All notified vendors within ${formatRingLabel(prevRadius)} declined — expanded automatically to further vendors`
+        : `No vendor responded within ${formatRingLabel(prevRadius)} after ${b.ringTimeoutSeconds}s — expanded automatically to further vendors`;
+
+      if (dispatchNextAvailableRing(b, vendors, nextRingIndex, reason, nowMs)) {
+        dirty = true;
+      }
+    }
+
+    if (dirty) {
+      writeJsonArray(VENDOR_BROADCASTS_PATH, broadcasts);
+    }
+    return broadcasts;
+  }
+
+  function launchGeoBroadcastInternal(input: {
+    broadcastType: 'order' | 'service';
+    referenceId: string;
+    referenceNumber: string;
+    category: string;
+    title: string;
+    itemSummary?: string;
+    amount?: number;
+    paymentMethod?: string;
+    preferredVendorId?: string;
+    buyerId: string;
+    buyerName: string;
+    buyerPhone?: string;
+    buyerAddress?: string;
+    buyerCity?: string;
+    buyerPostalCode?: string;
+    buyerLat?: number;
+    buyerLng?: number;
+    buyerHasGps?: boolean;
+    ringTimeoutSeconds?: number;
+    existingSupportTicketId?: string;
+    existingSupportTicketNumber?: string;
+  }): ServerGeoBroadcast {
+    const broadcasts = evaluateAndEscalateBroadcasts(Date.now());
+    const existing = broadcasts.find(
+      (b) =>
+        b.referenceId === input.referenceId &&
+        b.broadcastType === input.broadcastType &&
+        b.buyerId === input.buyerId
+    );
+    if (existing) return existing;
+
+    const buyerCity = String(input.buyerCity || '').trim().slice(0, 80);
+    const buyerPostalCode = String(input.buyerPostalCode || '').trim().slice(0, 16);
+    const resolved = resolveGeoCoordinates({
+      lat: input.buyerLat,
+      lng: input.buyerLng,
+      hasCoords: input.buyerHasGps,
+      city: buyerCity,
+      postalCode: buyerPostalCode,
+    });
+
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const ringTimeoutSeconds = Math.max(
+      15,
+      Math.min(180, Math.round(Number(input.ringTimeoutSeconds) || DEFAULT_RING_TIMEOUT_SECONDS))
+    );
+    const overallTimeoutSec = Math.max(DEFAULT_APP_TEAM_TIMEOUT_SECONDS, ringTimeoutSeconds * 2);
+
+    const created: ServerGeoBroadcast = {
+      broadcastId: `geo_${crypto.randomBytes(8).toString('hex')}`,
+      broadcastType: input.broadcastType,
+      referenceId: input.referenceId,
+      referenceNumber: input.referenceNumber,
+      category: String(input.category || 'Multi-Category').trim().slice(0, 80),
+      title: String(input.title || 'Customer Request').trim().slice(0, 140),
+      itemSummary: String(input.itemSummary || '').trim().slice(0, 200),
+      amount: Math.max(0, Math.round(Number(input.amount) || 0)),
+      paymentMethod: String(input.paymentMethod || 'UPI').trim().slice(0, 24),
+      preferredVendorId: String(input.preferredVendorId || '').trim().slice(0, 128),
+      buyerId: input.buyerId,
+      buyerName: String(input.buyerName || 'Customer').trim().slice(0, 80),
+      buyerPhone: String(input.buyerPhone || '').trim().slice(0, 24),
+      buyerAddress: String(input.buyerAddress || '').trim().slice(0, 220),
+      buyerCity,
+      buyerPostalCode,
+      buyerLat: resolved.lat,
+      buyerLng: resolved.lng,
+      buyerHasGps: resolved.hasGps,
+      ringsKm: [...GEO_RINGS_KM],
+      ringTimeoutSeconds,
+      currentRingIndex: 0,
+      currentRadiusKm: GEO_RINGS_KM[0],
+      nextEscalateAt: null,
+      appTeamEscalateAt: new Date(nowMs + overallTimeoutSec * 1000).toISOString(),
+      escalatedToAppTeamAt: null,
+      appTeamStatus: 'none',
+      appTeamAssigneeEmail: '',
+      appTeamAssigneeName: '',
+      appTeamNote: '',
+      supportTicketId: input.existingSupportTicketId || '',
+      supportTicketNumber: input.existingSupportTicketNumber || '',
+      deliveryDispatchId: '',
+      status: 'searching',
+      acceptedByVendorId: '',
+      acceptedByName: '',
+      acceptedDistanceKm: null,
+      acceptedRingIndex: null,
+      pings: [],
+      escalationLog: [],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    const vendors = readJsonArray<ServerVendorLocation>(VENDOR_LOCATIONS_PATH);
+    dispatchNextAvailableRing(
+      created,
+      vendors,
+      0,
+      `Instant vendor alert sent (${resolved.hasGps ? 'GPS exact' : buyerCity || buyerPostalCode || 'location'})`,
+      nowMs
+    );
+
+    broadcasts.unshift(created);
+    writeJsonArray(VENDOR_BROADCASTS_PATH, broadcasts);
+    return created;
+  }
+
+  // Background auto-escalation sweep every 5s so unaccepted orders/services expand automatically
+  const geoEscalationTimer = setInterval(() => {
+    try {
+      evaluateAndEscalateBroadcasts(Date.now());
+    } catch {
+      // Ignore transient I/O errors
+    }
+  }, 5000);
+  if (typeof geoEscalationTimer.unref === 'function') {
+    geoEscalationTimer.unref();
+  }
+
+  // 0. GET /api/geo-dispatch/locate (Smart fallback when browser GPS is blocked in embedded iframe)
+  app.get('/api/geo-dispatch/locate', async (req: Request, res: Response) => {
+    try {
+      const city = String(req.query.city || '').trim().slice(0, 80);
+      const areaName = String(req.query.areaName || '').trim().slice(0, 80);
+      const postalCode = String(req.query.postalCode || '').replace(/[^0-9A-Za-z\s-]/g, '').trim().slice(0, 16);
+
+      // 1. If user already typed City / Area / PIN, try OpenStreetMap Nominatim for exact locality coordinates
+      const queryParts = [areaName, city, postalCode].filter(Boolean);
+      if (queryParts.length > 0) {
+        try {
+          const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(
+            queryParts.join(', ')
+          )}`;
+          const geoRes = await fetch(nominatimUrl, {
+            headers: { 'User-Agent': 'DZoneMarketplace/1.0' },
+            signal: AbortSignal.timeout(2500),
+          });
+          if (geoRes.ok) {
+            const items = (await geoRes.json()) as Array<{
+              lat?: string;
+              lon?: string;
+              display_name?: string;
+            }>;
+            if (Array.isArray(items) && items.length > 0) {
+              const lat = Number(items[0].lat);
+              const lng = Number(items[0].lon);
+              if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) > 0.001) {
+                res.json({
+                  lat: Number(lat.toFixed(5)),
+                  lng: Number(lng.toFixed(5)),
+                  city,
+                  postalCode,
+                  areaName,
+                  source: 'nominatim',
+                  label: queryParts.join(', '),
+                });
+                return;
+              }
+            }
+          }
+        } catch {
+          // Fall through to fast local City/PIN resolver
+        }
+
+        const local = resolveGeoCoordinates({ city, postalCode });
+        res.json({
+          lat: local.lat,
+          lng: local.lng,
+          city,
+          postalCode,
+          areaName,
+          source: local.coordsSource,
+          label: queryParts.join(', '),
+        });
+        return;
+      }
+
+      // 2. If no City/PIN typed yet, try public client IP lookup (safe fixed endpoint, skips private IPs)
+      const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+      const rawIp = xff || String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+      const isPrivateIp =
+        !rawIp ||
+        rawIp === '127.0.0.1' ||
+        rawIp === '::1' ||
+        rawIp.startsWith('10.') ||
+        rawIp.startsWith('192.168.') ||
+        rawIp.startsWith('169.254.') ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(rawIp);
+
+      if (!isPrivateIp && /^[0-9a-fA-F:.]{3,45}$/.test(rawIp)) {
+        try {
+          const ipRes = await fetch(`https://ipwho.is/${encodeURIComponent(rawIp)}`, {
+            signal: AbortSignal.timeout(2500),
+          });
+          if (ipRes.ok) {
+            const ipData = (await ipRes.json()) as {
+              success?: boolean;
+              latitude?: number;
+              longitude?: number;
+              city?: string;
+              postal?: string;
+            };
+            if (
+              ipData.success &&
+              typeof ipData.latitude === 'number' &&
+              typeof ipData.longitude === 'number'
+            ) {
+              res.json({
+                lat: Number(ipData.latitude.toFixed(5)),
+                lng: Number(ipData.longitude.toFixed(5)),
+                city: String(ipData.city || '').slice(0, 80),
+                postalCode: String(ipData.postal || '').slice(0, 16),
+                areaName: '',
+                source: 'network_ip',
+                label: [ipData.city, ipData.postal].filter(Boolean).join(', ') || 'Network Location',
+              });
+              return;
+            }
+          }
+        } catch {
+          // Fall through to default India hub
+        }
+      }
+
+      const fallback = resolveGeoCoordinates({ city: 'Hyderabad', postalCode: '500081' });
+      res.json({
+        lat: fallback.lat,
+        lng: fallback.lng,
+        city: 'Hyderabad',
+        postalCode: '500081',
+        areaName: '',
+        source: 'default',
+        label: 'Hyderabad (500081)',
+      });
+    } catch {
+      res.status(500).json({ error: 'Unable to resolve location right now.' });
+    }
+  });
+
+  // 1. POST /api/geo-dispatch/vendor-location (Seller or Service Provider registers/updates location & online status)
+  app.post('/api/geo-dispatch/vendor-location', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const body = (req.body || {}) as Partial<ServerVendorLocation>;
+      const vendorType: 'seller' | 'service_provider' =
+        body.vendorType === 'service_provider' ? 'service_provider' : 'seller';
+      const businessName = String(body.businessName || caller.name || 'D-Zone Vendor')
+        .trim()
+        .slice(0, 100);
+      const ownerName = String(body.ownerName || caller.name || '').trim().slice(0, 80);
+      const city = String(body.city || '').trim().slice(0, 80);
+      const areaName = String(body.areaName || '').trim().slice(0, 80);
+      const postalCode = String(body.postalCode || '').trim().slice(0, 16);
+      const categories = Array.isArray(body.categories)
+        ? body.categories
+            .map((c) => String(c || '').trim().slice(0, 80))
+            .filter(Boolean)
+            .slice(0, 15)
+        : [];
+      const baseRadiusKm = Math.max(2, Math.min(200, Math.round(Number(body.baseRadiusKm) || 15)));
+      const isOnline = body.isOnline === undefined ? true : Boolean(body.isOnline);
+
+      const resolved = resolveGeoCoordinates({
+        lat: body.lat,
+        lng: body.lng,
+        hasCoords: body.hasCoords,
+        city,
+        postalCode,
+      });
+
+      const nowIso = new Date().toISOString();
+      const locations = readJsonArray<ServerVendorLocation>(VENDOR_LOCATIONS_PATH);
+      const idx = locations.findIndex(
+        (v) => v.vendorId === caller.uid && v.vendorType === vendorType
+      );
+
+      const record: ServerVendorLocation = {
+        vendorId: caller.uid,
+        vendorType,
+        businessName,
+        ownerName,
+        categories,
+        city,
+        areaName,
+        postalCode,
+        lat: resolved.lat,
+        lng: resolved.lng,
+        hasCoords: resolved.hasGps,
+        coordsSource: resolved.coordsSource,
+        baseRadiusKm,
+        isOnline,
+        updatedAt: nowIso,
+      };
+
+      if (idx >= 0) {
+        locations[idx] = record;
+      } else {
+        locations.unshift(record);
+      }
+      writeJsonArray(VENDOR_LOCATIONS_PATH, locations);
+
+      res.json({ location: record });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 2. GET /api/geo-dispatch/vendor-location?vendorType=seller|service_provider
+  app.get('/api/geo-dispatch/vendor-location', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const vendorType =
+        String(req.query.vendorType || 'seller').trim() === 'service_provider'
+          ? 'service_provider'
+          : 'seller';
+      const locations = readJsonArray<ServerVendorLocation>(VENDOR_LOCATIONS_PATH);
+      const found = locations.find(
+        (v) => v.vendorId === caller.uid && v.vendorType === vendorType
+      );
+      res.json({ location: found || null });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 3. GET /api/geo-dispatch/nearby-preview (Anonymized vendor count per distance ring, no PII)
+  app.get('/api/geo-dispatch/nearby-preview', async (req: Request, res: Response) => {
+    try {
+      const broadcastType: 'order' | 'service' =
+        String(req.query.type || 'order').trim() === 'service' ? 'service' : 'order';
+      const category = String(req.query.category || '').trim().slice(0, 80);
+      const city = String(req.query.city || '').trim().slice(0, 80);
+      const postalCode = String(req.query.postalCode || '').trim().slice(0, 16);
+      const lat = Number(req.query.lat);
+      const lng = Number(req.query.lng);
+      const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) > 0.001;
+
+      const resolved = resolveGeoCoordinates({ lat, lng, hasCoords, city, postalCode });
+      const vendors = readJsonArray<ServerVendorLocation>(VENDOR_LOCATIONS_PATH);
+      const eligible = findEligibleVendorsWithDistance(vendors, {
+        broadcastType,
+        category,
+        buyerId: '',
+        buyerLat: resolved.lat,
+        buyerLng: resolved.lng,
+        preferredVendorId: '',
+      });
+
+      const rings = GEO_RINGS_KM.map((radiusKm, ringIndex) => {
+        const prevMax = ringIndex === 0 ? -1 : GEO_RINGS_KM[ringIndex - 1];
+        const count = eligible.filter(
+          (e) => e.distanceKm > prevMax && e.distanceKm <= radiusKm
+        ).length;
+        return {
+          ringIndex,
+          radiusKm,
+          label: formatRingLabel(radiusKm),
+          vendorCount: count,
+        };
+      });
+
+      res.json({
+        resolvedLat: resolved.lat,
+        resolvedLng: resolved.lng,
+        coordsSource: resolved.coordsSource,
+        totalOnlineVendors: eligible.length,
+        nearestDistanceKm: eligible.length > 0 ? eligible[0].distanceKm : null,
+        rings,
+      });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Preview failed' });
+    }
+  });
+
+  // 4. POST /api/geo-dispatch/broadcasts (Start an expanding-radius dispatch for an Order or Service Booking)
+  app.post('/api/geo-dispatch/broadcasts', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const body = (req.body || {}) as {
+        broadcastType?: 'order' | 'service';
+        referenceId?: string;
+        referenceNumber?: string;
+        category?: string;
+        title?: string;
+        itemSummary?: string;
+        amount?: number;
+        paymentMethod?: string;
+        preferredVendorId?: string;
+        buyerName?: string;
+        buyerPhone?: string;
+        buyerAddress?: string;
+        buyerCity?: string;
+        buyerPostalCode?: string;
+        buyerLat?: number;
+        buyerLng?: number;
+        buyerHasGps?: boolean;
+        ringTimeoutSeconds?: number;
+      };
+
+      const broadcastType: 'order' | 'service' =
+        body.broadcastType === 'service' ? 'service' : 'order';
+      const referenceId = String(body.referenceId || '').trim().slice(0, 128);
+      const referenceNumber = String(body.referenceNumber || referenceId).trim().slice(0, 48);
+      if (!referenceId) {
+        res.status(400).json({ error: 'referenceId is required.' });
+        return;
+      }
+
+      const created = launchGeoBroadcastInternal({
+        broadcastType,
+        referenceId,
+        referenceNumber,
+        category: String(body.category || 'Multi-Category'),
+        title: String(body.title || 'Customer Request'),
+        itemSummary: String(body.itemSummary || ''),
+        amount: Number(body.amount) || 0,
+        paymentMethod: String(body.paymentMethod || 'UPI'),
+        preferredVendorId: String(body.preferredVendorId || ''),
+        buyerId: caller.uid,
+        buyerName: String(body.buyerName || caller.name || 'Customer'),
+        buyerPhone: String(body.buyerPhone || ''),
+        buyerAddress: String(body.buyerAddress || ''),
+        buyerCity: String(body.buyerCity || ''),
+        buyerPostalCode: String(body.buyerPostalCode || ''),
+        buyerLat: body.buyerLat,
+        buyerLng: body.buyerLng,
+        buyerHasGps: body.buyerHasGps,
+        ringTimeoutSeconds: body.ringTimeoutSeconds,
+      });
+      res.status(201).json({ broadcast: created });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 5. GET /api/geo-dispatch/broadcasts?scope=buyer|vendor|all&type=order|service
+  app.get('/api/geo-dispatch/broadcasts', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const scope = String(req.query.scope || 'buyer').trim().toLowerCase();
+      const typeFilter = String(req.query.type || '').trim().toLowerCase();
+
+      const all = evaluateAndEscalateBroadcasts(Date.now()).sort(
+        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+      );
+
+      const filterByType = (list: ServerGeoBroadcast[]) =>
+        typeFilter === 'order' || typeFilter === 'service'
+          ? list.filter((b) => b.broadcastType === typeFilter)
+          : list;
+
+      if (scope === 'all') {
+        if (!access.isEmployee && !access.isAdmin) {
+          res.status(403).json({ error: 'Staff access required.' });
+          return;
+        }
+        res.json({ broadcasts: filterByType(all) });
+        return;
+      }
+
+      if (scope === 'vendor') {
+        // Return broadcasts where this vendor was pinged or accepted (hide buyer full phone/address until accepted by this vendor!)
+        const mine = filterByType(all)
+          .filter(
+            (b) =>
+              b.acceptedByVendorId === caller.uid ||
+              b.pings.some((p) => p.vendorId === caller.uid)
+          )
+          .map((b) => {
+            if (b.acceptedByVendorId === caller.uid) return b;
+            return {
+              ...b,
+              buyerPhone: '',
+              buyerAddress: `${b.buyerCity || 'Nearby Area'}${b.buyerPostalCode ? ` · PIN ${b.buyerPostalCode}` : ''}`,
+            };
+          });
+        res.json({ broadcasts: mine });
+        return;
+      }
+
+      // Default: buyer's own broadcasts
+      res.json({ broadcasts: filterByType(all).filter((b) => b.buyerId === caller.uid) });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 6. POST /api/geo-dispatch/broadcasts/:broadcastId/respond (Pinged vendor accepts or declines)
+  app.post('/api/geo-dispatch/broadcasts/:broadcastId/respond', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const broadcastId = String(req.params.broadcastId || '').trim();
+      if (!/^geo_[a-f0-9]{16}$/.test(broadcastId)) {
+        res.status(400).json({ error: 'Invalid broadcast ID.' });
+        return;
+      }
+
+      const body = (req.body || {}) as { action?: 'accept' | 'decline'; declineReason?: string };
+      const action = body.action === 'decline' ? 'decline' : 'accept';
+      const declineReason = String(body.declineReason || '').trim().slice(0, 140);
+
+      const broadcasts = evaluateAndEscalateBroadcasts(Date.now());
+      const idx = broadcasts.findIndex((b) => b.broadcastId === broadcastId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Broadcast not found.' });
+        return;
+      }
+
+      const broadcast = broadcasts[idx];
+      const ping = broadcast.pings.find((p) => p.vendorId === caller.uid);
+      if (!ping) {
+        res.status(403).json({ error: 'This nearby dispatch was not assigned to your store.' });
+        return;
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+
+      if (action === 'accept') {
+        if (broadcast.status !== 'searching') {
+          res.status(409).json({
+            error:
+              broadcast.status === 'accepted'
+                ? `Already accepted by ${broadcast.acceptedByName}.`
+                : `This request is currently ${broadcast.status}.`,
+            broadcast,
+          });
+          return;
+        }
+        ping.status = 'accepted';
+        ping.respondedAt = nowIso;
+        for (const other of broadcast.pings) {
+          if (other.vendorId !== caller.uid && other.status === 'pending') {
+            other.status = 'expired';
+            other.respondedAt = nowIso;
+          }
+        }
+        broadcast.status = 'accepted';
+        broadcast.acceptedByVendorId = caller.uid;
+        broadcast.acceptedByName = ping.vendorName;
+        broadcast.acceptedDistanceKm = ping.distanceKm;
+        broadcast.acceptedRingIndex = ping.ringIndex;
+        broadcast.nextEscalateAt = null;
+        broadcast.updatedAt = nowIso;
+        broadcast.escalationLog.push({
+          ringIndex: ping.ringIndex,
+          radiusKm: ping.radiusKm,
+          radiusLabel: formatRingLabel(ping.radiusKm),
+          notifiedCount: 1,
+          reason: `Accepted by ${ping.vendorName} (${ping.distanceKm.toFixed(1)} km away)`,
+          at: nowIso,
+        });
+        broadcasts[idx] = broadcast;
+        writeJsonArray(VENDOR_BROADCASTS_PATH, broadcasts);
+        res.json({ broadcast });
+        return;
+      }
+
+      // Decline: mark declined & if all current-ring pings declined, immediately expand to next further ring!
+      if (ping.status === 'pending') {
+        ping.status = 'declined';
+        ping.respondedAt = nowIso;
+        if (declineReason) ping.declineReason = declineReason;
+        broadcast.updatedAt = nowIso;
+
+        const currentRingPings = broadcast.pings.filter(
+          (p) => p.ringIndex === broadcast.currentRingIndex
+        );
+        const allDeclined =
+          currentRingPings.length > 0 && currentRingPings.every((p) => p.status === 'declined');
+        if (allDeclined && broadcast.status === 'searching') {
+          const vendors = readJsonArray<ServerVendorLocation>(VENDOR_LOCATIONS_PATH);
+          dispatchNextAvailableRing(
+            broadcast,
+            vendors,
+            broadcast.currentRingIndex + 1,
+            `${ping.vendorName} declined — immediately expanding search further`,
+            nowMs
+          );
+        }
+        broadcasts[idx] = broadcast;
+        writeJsonArray(VENDOR_BROADCASTS_PATH, broadcasts);
+      }
+
+      res.json({ broadcast });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 7. POST /api/geo-dispatch/broadcasts/:broadcastId/escalate (Buyer or Staff manually expands to next further ring now)
+  app.post('/api/geo-dispatch/broadcasts/:broadcastId/escalate', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const broadcastId = String(req.params.broadcastId || '').trim();
+      if (!/^geo_[a-f0-9]{16}$/.test(broadcastId)) {
+        res.status(400).json({ error: 'Invalid broadcast ID.' });
+        return;
+      }
+
+      const broadcasts = evaluateAndEscalateBroadcasts(Date.now());
+      const idx = broadcasts.findIndex((b) => b.broadcastId === broadcastId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Broadcast not found.' });
+        return;
+      }
+
+      const broadcast = broadcasts[idx];
+      const isStaff = access.isEmployee || access.isAdmin;
+      if (!isStaff && broadcast.buyerId !== caller.uid) {
+        res.status(403).json({ error: 'Only the customer or staff can expand this search.' });
+        return;
+      }
+      if (broadcast.status !== 'searching' && broadcast.status !== 'exhausted') {
+        res.json({ broadcast });
+        return;
+      }
+
+      const nowMs = Date.now();
+      const body = (req.body || {}) as { forceAppTeam?: boolean };
+      if (body.forceAppTeam) {
+        escalateBroadcastToAppTeam(
+          broadcast,
+          isStaff
+            ? 'Manually escalated by Staff to Employee Support & App Team'
+            : 'Customer requested direct D-Zone App Team fulfillment',
+          nowMs
+        );
+      } else {
+        const vendors = readJsonArray<ServerVendorLocation>(VENDOR_LOCATIONS_PATH);
+        const nextRingIndex =
+          broadcast.status === 'exhausted'
+            ? broadcast.ringsKm.length - 1
+            : Math.min(broadcast.currentRingIndex + 1, broadcast.ringsKm.length - 1);
+
+        broadcast.status = 'searching';
+        dispatchNextAvailableRing(
+          broadcast,
+          vendors,
+          nextRingIndex,
+          'Manual expansion requested — notifying further vendors now',
+          nowMs
+        );
+      }
+      broadcasts[idx] = broadcast;
+      writeJsonArray(VENDOR_BROADCASTS_PATH, broadcasts);
+
+      res.json({ broadcast });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 7b. PATCH /api/geo-dispatch/broadcasts/:broadcastId/app-team (Employee/Admin fulfills escalated order directly)
+  app.patch('/api/geo-dispatch/broadcasts/:broadcastId/app-team', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isEmployee && !access.isAdmin) {
+        res.status(403).json({ error: 'Employee or Admin access required.' });
+        return;
+      }
+
+      const broadcastId = String(req.params.broadcastId || '').trim();
+      if (!/^geo_[a-f0-9]{16}$/.test(broadcastId)) {
+        res.status(400).json({ error: 'Invalid broadcast ID.' });
+        return;
+      }
+
+      const body = (req.body || {}) as {
+        appTeamStatus?: 'claimed' | 'out_for_delivery' | 'delivered';
+        note?: string;
+      };
+      const nextStatus = body.appTeamStatus;
+      if (
+        nextStatus !== 'claimed' &&
+        nextStatus !== 'out_for_delivery' &&
+        nextStatus !== 'delivered'
+      ) {
+        res.status(400).json({ error: 'Invalid App Team fulfillment status.' });
+        return;
+      }
+      const note = String(body.note || '').trim().slice(0, 220);
+
+      const broadcasts = evaluateAndEscalateBroadcasts(Date.now());
+      const idx = broadcasts.findIndex((b) => b.broadcastId === broadcastId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Broadcast not found.' });
+        return;
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const broadcast = broadcasts[idx];
+      const actorName = access.employeeRecord?.fullName || caller.name || caller.email;
+
+      if (broadcast.status === 'searching' || broadcast.status === 'exhausted') {
+        escalateBroadcastToAppTeam(
+          broadcast,
+          `Claimed directly by ${actorName} (D-Zone App Team)`,
+          nowMs
+        );
+      }
+
+      broadcast.appTeamStatus = nextStatus;
+      broadcast.appTeamAssigneeEmail = caller.email;
+      broadcast.appTeamAssigneeName = actorName;
+      if (note) broadcast.appTeamNote = note;
+      broadcast.updatedAt = nowIso;
+
+      const stageLabel =
+        nextStatus === 'claimed'
+          ? `Claimed by ${actorName} (D-Zone App Team) — preparing order`
+          : nextStatus === 'out_for_delivery'
+            ? `Out for delivery by D-Zone App Team (${actorName})`
+            : `Delivered successfully by D-Zone App Team (${actorName})`;
+
+      broadcast.escalationLog.push({
+        ringIndex: broadcast.currentRingIndex,
+        radiusKm: broadcast.currentRadiusKm,
+        radiusLabel: 'D-Zone App Team',
+        notifiedCount: 1,
+        reason: note ? `${stageLabel} · ${note}` : stageLabel,
+        at: nowIso,
+      });
+
+      broadcasts[idx] = broadcast;
+      writeJsonArray(VENDOR_BROADCASTS_PATH, broadcasts);
+
+      // Sync linked Support Ticket
+      if (broadcast.supportTicketId) {
+        try {
+          const tickets = readSupportTickets();
+          const tIdx = tickets.findIndex((t) => t.ticketId === broadcast.supportTicketId);
+          if (tIdx !== -1) {
+            const ticket = tickets[tIdx];
+            ticket.assignedToEmail = caller.email;
+            ticket.assignedToName = actorName;
+            if (!ticket.firstRespondedAt) ticket.firstRespondedAt = nowIso;
+            if (nextStatus === 'delivered') {
+              ticket.status = 'resolved';
+              ticket.resolvedAt = nowIso;
+              ticket.resolutionSummary =
+                note || `Fulfilled and delivered directly by D-Zone App Team (${actorName}).`;
+            } else {
+              ticket.status = 'in_progress';
+            }
+            ticket.messages.push({
+              messageId: `msg_${crypto.randomBytes(6).toString('hex')}`,
+              senderId: caller.uid,
+              senderName: actorName,
+              senderEmail: caller.email,
+              senderRole: access.isAdmin ? 'admin' : 'employee',
+              body: note ? `${stageLabel}. ${note}` : stageLabel,
+              isInternal: false,
+              createdAt: nowIso,
+            });
+            ticket.auditLog.push({
+              at: nowIso,
+              actorName,
+              actorRole: access.isAdmin ? 'admin' : 'employee',
+              action: `App Team Fulfillment: ${nextStatus.replace(/_/g, ' ')}`,
+              note: note || stageLabel,
+            });
+            ticket.updatedAt = nowIso;
+            tickets[tIdx] = ticket;
+            writeSupportTickets(tickets);
+          }
+        } catch {
+          // Non-blocking
+        }
+      }
+
+      // Sync linked Delivery Dispatch
+      if (broadcast.deliveryDispatchId) {
+        try {
+          const dispatches = readJsonArray<ServerDeliveryDispatch>(DELIVERY_DISPATCHES_PATH);
+          const dIdx = dispatches.findIndex((d) => d.dispatchId === broadcast.deliveryDispatchId);
+          if (dIdx !== -1) {
+            const d = dispatches[dIdx];
+            d.deliveryBoyEmail = caller.email;
+            d.deliveryBoyName = actorName;
+            if (nextStatus === 'claimed') {
+              d.stage = 'picked';
+              d.pickedAt = d.pickedAt || nowIso;
+            } else if (nextStatus === 'out_for_delivery') {
+              d.stage = 'taken';
+              d.pickedAt = d.pickedAt || nowIso;
+              d.takenAt = d.takenAt || nowIso;
+            } else if (nextStatus === 'delivered') {
+              d.stage = 'delivered';
+              d.pickedAt = d.pickedAt || nowIso;
+              d.takenAt = d.takenAt || nowIso;
+              d.deliveredAt = nowIso;
+            }
+            if (note) d.deliveryNote = note;
+            d.updatedAt = nowIso;
+            dispatches[dIdx] = d;
+            writeJsonArray(DELIVERY_DISPATCHES_PATH, dispatches);
+          }
+        } catch {
+          // Non-blocking
+        }
+      }
+
+      res.json({ broadcast });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 8. POST /api/geo-dispatch/broadcasts/:broadcastId/cancel (Buyer cancels broadcast)
+  app.post('/api/geo-dispatch/broadcasts/:broadcastId/cancel', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const broadcastId = String(req.params.broadcastId || '').trim();
+      if (!/^geo_[a-f0-9]{16}$/.test(broadcastId)) {
+        res.status(400).json({ error: 'Invalid broadcast ID.' });
+        return;
+      }
+      const broadcasts = readJsonArray<ServerGeoBroadcast>(VENDOR_BROADCASTS_PATH);
+      const idx = broadcasts.findIndex((b) => b.broadcastId === broadcastId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'Broadcast not found.' });
+        return;
+      }
+      const broadcast = broadcasts[idx];
+      if (broadcast.buyerId !== caller.uid) {
+        res.status(403).json({ error: 'Only the customer can cancel this broadcast.' });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      broadcast.status = 'cancelled';
+      broadcast.nextEscalateAt = null;
+      for (const p of broadcast.pings) {
+        if (p.status === 'pending') {
+          p.status = 'expired';
+          p.respondedAt = nowIso;
+        }
+      }
+      broadcast.updatedAt = nowIso;
+      broadcasts[idx] = broadcast;
+      writeJsonArray(VENDOR_BROADCASTS_PATH, broadcasts);
+      res.json({ broadcast });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // ============================================================================
+  // SELLER & SERVICE SUPPLIER GOVERNMENT PROOF (KYC) VERIFICATION
+  // ============================================================================
+  const VENDOR_KYC_PATH = path.resolve(DATA_DIR, 'vendor_kyc.json');
+  const KYC_UPLOADS_DIR = path.resolve(DATA_DIR, 'kyc_uploads');
+  if (
+    !VENDOR_KYC_PATH.startsWith(`${DATA_DIR}${path.sep}`) ||
+    !KYC_UPLOADS_DIR.startsWith(`${DATA_DIR}${path.sep}`)
+  ) {
+    throw new Error('KYC data paths must stay confined within DATA_DIR.');
+  }
+
+  const ALLOWED_KYC_PROOF_TYPES = new Set([
+    'Aadhaar Card',
+    'PAN Card',
+    'Driving Licence',
+    'Passport',
+    'Voter ID',
+    'GST / Udyam Registration',
+  ]);
+
+  const ALLOWED_KYC_MIME_EXT: Record<string, string> = {
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+    'application/pdf': '.pdf',
+  };
+
+  interface ServerVendorKycRecord {
+    kycId: string;
+    userId: string;
+    userEmail: string;
+    vendorRole: 'seller' | 'service_supplier';
+    businessName: string;
+    legalName: string;
+    proofType: string;
+    proofNumberMasked: string;
+    secondaryProofType?: string;
+    secondaryProofNumberMasked?: string;
+    documentId: string;
+    documentFileName: string;
+    documentMimeType: string;
+    documentSizeBytes: number;
+    storedFileName: string;
+    status: 'pending_review' | 'verified' | 'rejected';
+    reviewNote: string;
+    reviewedByEmail: string;
+    reviewedAt: string | null;
+    submittedAt: string;
+    updatedAt: string;
+  }
+
+  function isAuthorizedDeliveryPartner(uid: string): boolean {
+    const records = readJsonArray<ServerVendorKycRecord>(VENDOR_KYC_PATH);
+    return records.some(
+      (r) => r.userId === uid && r.vendorRole === 'service_supplier' && r.status !== 'rejected'
+    );
+  }
+
+  function maskGovernmentId(raw: string): string {
+    const clean = raw.replace(/\s+/g, '').toUpperCase();
+    if (clean.length <= 4) return clean;
+    if (clean.length === 12 && /^\d{12}$/.test(clean)) {
+      return `XXXX-XXXX-${clean.slice(-4)}`;
+    }
+    return `${'*'.repeat(Math.max(2, clean.length - 4))}${clean.slice(-4)}`;
+  }
+
+  function verifyKycFileMagicBytes(buf: Buffer, mime: string): boolean {
+    if (buf.length < 4) return false;
+    if (mime === 'image/jpeg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    if (mime === 'image/png') {
+      return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+    }
+    if (mime === 'image/webp') {
+      return (
+        buf.length >= 12 &&
+        buf.slice(0, 4).toString('ascii') === 'RIFF' &&
+        buf.slice(8, 12).toString('ascii') === 'WEBP'
+      );
+    }
+    if (mime === 'application/pdf') {
+      return buf.slice(0, 4).toString('ascii') === '%PDF';
+    }
+    return false;
+  }
+
+  function sanitizeKycForClient(r: ServerVendorKycRecord) {
+    const { storedFileName: _hidden, ...safe } = r;
+    return safe;
+  }
+
+  // 1. POST /api/kyc/submit (Seller or Service Supplier uploads Government ID proof)
+  app.post('/api/kyc/submit', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const body = (req.body || {}) as {
+        vendorRole?: string;
+        businessName?: string;
+        legalName?: string;
+        proofType?: string;
+        proofNumber?: string;
+        secondaryProofType?: string;
+        secondaryProofNumber?: string;
+        fileName?: string;
+        mimeType?: string;
+        base64Data?: string;
+      };
+
+      const vendorRole: 'seller' | 'service_supplier' =
+        body.vendorRole === 'service_supplier' ? 'service_supplier' : 'seller';
+      const businessName = String(body.businessName || '').trim().slice(0, 100);
+      const legalName = String(body.legalName || '').trim().slice(0, 80);
+      const proofType = String(body.proofType || '').trim();
+      const rawProofNumber = String(body.proofNumber || '').trim().slice(0, 40);
+      const secondaryProofType = String(body.secondaryProofType || '').trim();
+      const rawSecondaryNumber = String(body.secondaryProofNumber || '').trim().slice(0, 40);
+
+      if (legalName.length < 2) {
+        res.status(400).json({ error: 'Please enter the exact Legal Name printed on your Government ID.' });
+        return;
+      }
+      if (!ALLOWED_KYC_PROOF_TYPES.has(proofType)) {
+        res.status(400).json({ error: 'Please select a valid Government Proof type.' });
+        return;
+      }
+      if (rawProofNumber.replace(/[^a-zA-Z0-9]/g, '').length < 6) {
+        res.status(400).json({ error: 'Please enter a valid Government ID number (at least 6 characters).' });
+        return;
+      }
+
+      const mimeType = String(body.mimeType || '').trim().toLowerCase();
+      const ext = ALLOWED_KYC_MIME_EXT[mimeType];
+      if (!ext) {
+        res.status(400).json({ error: 'Government proof file must be JPG, PNG, WEBP, or PDF.' });
+        return;
+      }
+
+      const rawBase64 = String(body.base64Data || '').replace(/^data:[^;]+;base64,/, '').trim();
+      if (!rawBase64) {
+        res.status(400).json({ error: 'Please attach a clear photo or PDF of your Government ID proof.' });
+        return;
+      }
+
+      const buffer = Buffer.from(rawBase64, 'base64');
+      if (buffer.length < 64 || buffer.length > 6 * 1024 * 1024) {
+        res.status(400).json({ error: 'Government proof file must be under 6 MB.' });
+        return;
+      }
+      if (!verifyKycFileMagicBytes(buffer, mimeType)) {
+        res.status(400).json({ error: 'Uploaded file content does not match its declared image/PDF format.' });
+        return;
+      }
+
+      fs.mkdirSync(KYC_UPLOADS_DIR, { recursive: true });
+      const documentId = `kdoc_${crypto.randomBytes(8).toString('hex')}`;
+      const storedFileName = `${documentId}${ext}`;
+      const targetPath = path.resolve(KYC_UPLOADS_DIR, storedFileName);
+      if (!targetPath.startsWith(`${KYC_UPLOADS_DIR}${path.sep}`)) {
+        res.status(400).json({ error: 'Invalid upload path.' });
+        return;
+      }
+      fs.writeFileSync(targetPath, buffer);
+
+      const safeFileName =
+        String(body.fileName || `government-proof${ext}`)
+          .replace(/[^a-zA-Z0-9._\-\s]/g, '')
+          .trim()
+          .slice(0, 120) || `government-proof${ext}`;
+
+      const nowIso = new Date().toISOString();
+      const records = readJsonArray<ServerVendorKycRecord>(VENDOR_KYC_PATH);
+      const existingIdx = records.findIndex(
+        (r) => r.userId === caller.uid && r.vendorRole === vendorRole
+      );
+
+      const record: ServerVendorKycRecord = {
+        kycId:
+          existingIdx >= 0
+            ? records[existingIdx].kycId
+            : `kyc_${crypto.randomBytes(8).toString('hex')}`,
+        userId: caller.uid,
+        userEmail: caller.email,
+        vendorRole,
+        businessName: businessName || legalName,
+        legalName,
+        proofType,
+        proofNumberMasked: maskGovernmentId(rawProofNumber),
+        secondaryProofType:
+          secondaryProofType && ALLOWED_KYC_PROOF_TYPES.has(secondaryProofType)
+            ? secondaryProofType
+            : '',
+        secondaryProofNumberMasked: rawSecondaryNumber
+          ? maskGovernmentId(rawSecondaryNumber)
+          : '',
+        documentId,
+        documentFileName: safeFileName,
+        documentMimeType: mimeType,
+        documentSizeBytes: buffer.length,
+        storedFileName,
+        status: 'pending_review',
+        reviewNote: '',
+        reviewedByEmail: '',
+        reviewedAt: null,
+        submittedAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      if (existingIdx >= 0) {
+        records[existingIdx] = record;
+      } else {
+        records.unshift(record);
+      }
+      writeJsonArray(VENDOR_KYC_PATH, records);
+
+      res.status(201).json({ kyc: sanitizeKycForClient(record) });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 2. GET /api/kyc/me (Authenticated user's Seller & Service Supplier KYC records)
+  app.get('/api/kyc/me', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const records = readJsonArray<ServerVendorKycRecord>(VENDOR_KYC_PATH).filter(
+        (r) => r.userId === caller.uid
+      );
+      const seller = records.find((r) => r.vendorRole === 'seller') || null;
+      const serviceSupplier = records.find((r) => r.vendorRole === 'service_supplier') || null;
+      res.json({
+        seller: seller ? sanitizeKycForClient(seller) : null,
+        serviceSupplier: serviceSupplier ? sanitizeKycForClient(serviceSupplier) : null,
+      });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 3. GET /api/kyc/submissions (Admin or Employee only — lists all Government Proof submissions)
+  app.get('/api/kyc/submissions', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isAdmin && !access.isEmployee) {
+        res.status(403).json({ error: 'Authorized Admin or Employee access required.' });
+        return;
+      }
+      const records = readJsonArray<ServerVendorKycRecord>(VENDOR_KYC_PATH)
+        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+        .map(sanitizeKycForClient);
+      res.json({ submissions: records });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 4. GET /api/kyc/document/:documentId (Owner OR Admin/Employee only — downloads proof file safely)
+  app.get('/api/kyc/document/:documentId', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const documentId = String(req.params.documentId || '').trim();
+      if (!/^kdoc_[a-f0-9]{16}$/.test(documentId)) {
+        res.status(400).json({ error: 'Invalid document ID.' });
+        return;
+      }
+      const records = readJsonArray<ServerVendorKycRecord>(VENDOR_KYC_PATH);
+      const record = records.find((r) => r.documentId === documentId);
+      if (!record) {
+        res.status(404).json({ error: 'Proof document not found.' });
+        return;
+      }
+      if (record.userId !== caller.uid && !access.isAdmin && !access.isEmployee) {
+        res.status(403).json({ error: 'Access denied to this Government Proof document.' });
+        return;
+      }
+      const filePath = path.resolve(KYC_UPLOADS_DIR, path.basename(record.storedFileName));
+      if (!filePath.startsWith(`${KYC_UPLOADS_DIR}${path.sep}`) || !fs.existsSync(filePath)) {
+        res.status(404).json({ error: 'Stored document file is unavailable.' });
+        return;
+      }
+      res.setHeader('Content-Type', record.documentMimeType || 'application/octet-stream');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.sendFile(filePath);
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 5. PATCH /api/kyc/:kycId/review (Admin or Employee verifies or rejects a submitted Government Proof)
+  app.patch('/api/kyc/:kycId/review', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      if (!access.isAdmin && !access.isEmployee) {
+        res.status(403).json({ error: 'Authorized Admin or Employee access required.' });
+        return;
+      }
+      const kycId = String(req.params.kycId || '').trim();
+      if (!/^kyc_[a-f0-9]{16}$/.test(kycId)) {
+        res.status(400).json({ error: 'Invalid KYC ID.' });
+        return;
+      }
+      const body = (req.body || {}) as { status?: string; reviewNote?: string };
+      const status =
+        body.status === 'verified'
+          ? 'verified'
+          : body.status === 'rejected'
+            ? 'rejected'
+            : null;
+      if (!status) {
+        res.status(400).json({ error: 'Status must be verified or rejected.' });
+        return;
+      }
+      const reviewNote = String(body.reviewNote || '').trim().slice(0, 240);
+      if (status === 'rejected' && reviewNote.length < 3) {
+        res.status(400).json({ error: 'Please provide a brief rejection reason.' });
+        return;
+      }
+
+      const records = readJsonArray<ServerVendorKycRecord>(VENDOR_KYC_PATH);
+      const idx = records.findIndex((r) => r.kycId === kycId);
+      if (idx === -1) {
+        res.status(404).json({ error: 'KYC submission not found.' });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      records[idx].status = status;
+      records[idx].reviewNote = reviewNote;
+      records[idx].reviewedByEmail = caller.email;
+      records[idx].reviewedAt = nowIso;
+      records[idx].updatedAt = nowIso;
+      writeJsonArray(VENDOR_KYC_PATH, records);
+
+      res.json({ kyc: sanitizeKycForClient(records[idx]) });
     } catch (error) {
       res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
     }

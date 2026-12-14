@@ -81,14 +81,14 @@ export function RoleSelectorScreen({
     },
     {
       role: 'seller',
-      kicker: 'Product Partner Console',
+      kicker: 'Product Partner Console · Gov ID KYC',
       title: 'Continue as Seller',
       description:
-        'List products with multi-photo galleries and size-level stock, manage incoming orders, and settle payouts.',
+        'List products with multi-photo galleries and size-level stock, receive nearby location-based order alerts, and settle payouts (Government Proof required).',
       cta: sellerStore ? 'Open D-Zone Seller Hub' : 'Set Up Seller Store',
       meta: sellerStore
         ? `${sellerStore.storeName} · ${sellerStore.city}`
-        : 'Inventory · Fulfillment · Bank & UPI Payouts',
+        : 'Government Proof KYC · Nearby Order Alerts · Payouts',
       orbGradient: 'linear-gradient(135deg, #9E1B32 0%, #D9465F 100%)',
       bubbleTint: 'rgba(158, 27, 50, 0.14)',
       icon: Store,
@@ -98,9 +98,9 @@ export function RoleSelectorScreen({
       kicker: 'Home Services Storefront',
       title: 'Continue as Service Buyer',
       description:
-        'Book salon at home, AC servicing, deep cleaning, electricians, and repairs. Instantly alerts surrounding pros.',
+        'Book salon at home, AC servicing, deep cleaning, electricians, and repairs. Notifies nearest pros first and expands further automatically.',
       cta: 'Book Home Services',
-      meta: 'Upfront Rate Cards · Nearby Radar · OTP Tracking',
+      meta: 'Upfront Rate Cards · Expanding Nearby Radar · OTP Tracking',
       orbGradient: 'linear-gradient(135deg, #059669 0%, #34D399 100%)',
       bubbleTint: 'rgba(5, 150, 105, 0.15)',
       icon: Sparkles,
@@ -110,14 +110,14 @@ export function RoleSelectorScreen({
       kicker:
         newServiceAlertCount > 0
           ? `${newServiceAlertCount} Live Nearby Alerts`
-          : 'Service Partner Hub',
-      title: 'Continue as Service Supplier',
+          : 'Service & Delivery Partner Hub',
+      title: 'Service Supplier & Delivery Boy',
       description:
-        'Receive real-time alerts when nearby customers order your services, accept jobs first, and publish custom menus.',
-      cta: serviceProvider ? 'Open Service Supplier Hub' : 'Register as Service Supplier',
+        'Receive nearby home service alerts AND access the Delivery Boy dispatch desk (Packed → Picked → Taken → Delivered). Government Proof required.',
+      cta: serviceProvider ? 'Open Partner & Delivery Hub' : 'Register as Supplier / Delivery Boy',
       meta: serviceProvider
         ? `${serviceProvider.businessName} · ${serviceProvider.city} (${serviceProvider.isOnline ? 'Online' : 'Offline'})`
-        : 'Live Nearby Job Radar · First-Come Claim · 92% Payout',
+        : 'Government Proof KYC · Nearby Job Radar · Delivery Boy Desk',
       orbGradient: 'linear-gradient(135deg, #D97706 0%, #F59E0B 100%)',
       bubbleTint: 'rgba(217, 119, 6, 0.15)',
       icon: BellRing,

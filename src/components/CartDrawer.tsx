@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   CreditCard,
+  Crosshair,
   Minus,
   Plus,
   ShoppingBag,
@@ -12,7 +13,13 @@ import {
 import { useEffect, useState } from 'react';
 import { formatAuthError } from '../lib/firebase';
 import { formatINR } from '../lib/format';
-import { placeOrdersFromCart, removeCartItem, updateCartItemQuantity } from '../lib/storeService';
+import { createGeoBroadcast, detectBrowserGps } from '../lib/geoDispatchClient';
+import {
+  placeOrdersFromCart,
+  removeCartItem,
+  updateCartItemQuantity,
+  type CreatedOrderSummary,
+} from '../lib/storeService';
 import {
   getSizeAvailableStock,
   SCHEMA_LIMITS,
@@ -52,6 +59,12 @@ export function CartDrawer({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmedOrders, setConfirmedOrders] = useState<string[]>([]);
+  const [buyerGps, setBuyerGps] = useState<{ lat: number; lng: number; hasGps: boolean }>({
+    lat: 0,
+    lng: 0,
+    hasGps: false,
+  });
+  const [locatingGps, setLocatingGps] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -94,6 +107,7 @@ export function CartDrawer({
 
     setSubmitting(true);
     try {
+      const createdOrders: CreatedOrderSummary[] = [];
       const orderNumbers = await placeOrdersFromCart({
         buyerId: userId,
         buyerName,
@@ -104,13 +118,56 @@ export function CartDrawer({
         paymentMethod,
         cartItems,
         productsById,
+        onOrderCreated: (summary) => {
+          createdOrders.push(summary);
+        },
       });
+      // Notify closest online sellers first and auto-expand radius if none respond
+      for (const ord of createdOrders) {
+        void createGeoBroadcast({
+          broadcastType: 'order',
+          referenceId: ord.orderId,
+          referenceNumber: ord.orderNumber,
+          category: ord.category,
+          title: ord.productTitle,
+          itemSummary: `${ord.size} × ${ord.quantity}`,
+          amount: ord.totalAmount,
+          paymentMethod,
+          preferredVendorId: ord.sellerId,
+          buyerName,
+          buyerPhone,
+          buyerAddress: shippingAddress,
+          buyerCity: shippingCity,
+          buyerPostalCode: shippingPostalCode,
+          buyerLat: buyerGps.lat,
+          buyerLng: buyerGps.lng,
+          buyerHasGps: buyerGps.hasGps,
+        }).catch(() => {});
+      }
       setConfirmedOrders(orderNumbers);
       setStep('confirmed');
     } catch (err) {
       setErrorMsg(formatAuthError(err));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handlePinCheckoutGps = async () => {
+    setLocatingGps(true);
+    setErrorMsg('');
+    try {
+      const pos = await detectBrowserGps({
+        city: shippingCity,
+        postalCode: shippingPostalCode,
+      });
+      setBuyerGps({ lat: pos.lat, lng: pos.lng, hasGps: true });
+      if (!shippingCity.trim() && pos.city) setShippingCity(pos.city);
+      if (!shippingPostalCode.trim() && pos.postalCode) setShippingPostalCode(pos.postalCode);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to lock location.');
+    } finally {
+      setLocatingGps(false);
     }
   };
 
@@ -363,8 +420,29 @@ export function CartDrawer({
                     onSubmit={handleCheckoutSubmit}
                     className="space-y-4"
                   >
-                    <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#6A625A]">
-                      1. Delivery Destination
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#6A625A]">
+                        1. Delivery Destination
+                      </p>
+                      <button
+                        type="button"
+                        disabled={locatingGps}
+                        onClick={() => void handlePinCheckoutGps()}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium border border-[#DCD5CA] hover:border-[#171514] bg-[#FAF9F7] text-[#171514] cursor-pointer"
+                      >
+                        <Crosshair className="w-3 h-3 text-[#9E1B32]" />
+                        <span>
+                          {locatingGps
+                            ? 'Locating...'
+                            : buyerGps.hasGps
+                              ? `GPS Pinned (${buyerGps.lat.toFixed(2)}, ${buyerGps.lng.toFixed(2)})`
+                              : 'Pin GPS for Nearest Sellers'}
+                        </span>
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-[#6A625A] -mt-2">
+                      Notifies closest sellers first (5 km → 15 km → 40 km → 100 km) and expands
+                      further automatically if no one responds.
                     </p>
                     <div>
                       <label className="block text-xs text-[#4A453F] mb-1">Recipient Name</label>

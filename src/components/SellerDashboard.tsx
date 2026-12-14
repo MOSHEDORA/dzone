@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Award,
   BarChart3,
+  BellRing,
   Bike,
   Check,
   Download,
@@ -41,7 +42,9 @@ import {
 } from 'recharts';
 import { formatAuthError } from '../lib/firebase';
 import { downloadCsv, formatINR, formatShortDate, formatTimestamp } from '../lib/format';
+import { upsertVendorLocation } from '../lib/geoDispatchClient';
 import { uploadAttachedProductImage } from '../lib/imageUpload';
+import { fetchMyVendorKyc } from '../lib/kycClient';
 import {
   advanceOrderStatusBySeller,
   createProductListing,
@@ -89,17 +92,21 @@ import {
   type SellerScoreSummary,
   type SellerStore,
   type SettlementCycle,
+  type VendorKycRecord,
 } from '../types';
 import type { ProductAgentDraft } from '../lib/agentClient';
 import { AddWithAgentModal } from './AddWithAgentModal';
 import { CancelOrderModal } from './CancelOrderModal';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
+import { GovernmentProofSection } from './GovernmentProofSection';
 import { SellerReturnsTab } from './SellerReturnsTab';
 import { SellerReviewsScoreTab } from './SellerReviewsScoreTab';
 import { SmartImage } from './SmartImage';
+import { VendorNearbyAlertsPanel } from './VendorNearbyAlertsPanel';
 
 type SellerTab =
   | 'overview'
+  | 'nearby'
   | 'orders'
   | 'returns'
   | 'reviews'
@@ -175,6 +182,8 @@ export function SellerDashboard({
   const [sellerScore, setSellerScore] = useState<SellerScoreSummary | null>(null);
   const [sellerReturns, setSellerReturns] = useState<ReturnReplacementRequest[]>([]);
   const [loadingSellerOps, setLoadingSellerOps] = useState(false);
+  const [sellerKyc, setSellerKyc] = useState<VendorKycRecord | null>(null);
+  const [loadingSellerKyc, setLoadingSellerKyc] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancellingOrder, setCancellingOrder] = useState(false);
   const syncedFirestoreRef = useRef<Set<string>>(new Set());
@@ -307,7 +316,26 @@ export function SellerDashboard({
   useEffect(() => {
     if (!firebaseUser || !sellerStore) return;
     void loadSellerOps();
-  }, [firebaseUser, sellerStore, loadSellerOps]);
+    setLoadingSellerKyc(true);
+    void fetchMyVendorKyc()
+      .then((res) => setSellerKyc(res.seller))
+      .catch(() => {})
+      .finally(() => setLoadingSellerKyc(false));
+    const sellerCats = Array.from(
+      new Set([
+        sellerStore.categoryFocus,
+        ...sellerProducts.map((p) => String(p.category || '')),
+      ].filter(Boolean))
+    );
+    void upsertVendorLocation({
+      vendorType: 'seller',
+      businessName: sellerStore.storeName,
+      ownerName: firebaseUser.displayName || sellerStore.storeName,
+      categories: sellerCats,
+      city: sellerStore.city,
+      isOnline: true,
+    }).catch(() => {});
+  }, [firebaseUser, sellerStore, sellerProducts, loadSellerOps]);
 
   const dispatchByOrderId = useMemo(() => {
     const map = new Map<string, DeliveryDispatchRecord>();
@@ -1044,8 +1072,11 @@ export function SellerDashboard({
     }
   };
 
+  const hasValidSellerKyc = Boolean(sellerKyc && sellerKyc.status !== 'rejected');
+
   const navTabs: { id: SellerTab; label: string; icon: typeof BarChart3; count?: number }[] = [
     { id: 'overview', label: 'Sales Overview', icon: BarChart3 },
+    { id: 'nearby', label: 'Nearby Order Alerts', icon: BellRing },
     { id: 'orders', label: 'Orders & Dispatch', icon: Truck, count: analytics.activeOrdersCount },
     {
       id: 'returns',
@@ -1056,17 +1087,18 @@ export function SellerDashboard({
     { id: 'reviews', label: 'Reviews & Score', icon: Award, count: sellerReviews.length },
     { id: 'catalog', label: 'Catalog & Stock', icon: Package, count: sellerProducts.length },
     { id: 'accounts', label: 'Accounts & Payouts', icon: Wallet },
-    { id: 'settings', label: 'Store Profile', icon: Settings },
+    { id: 'settings', label: 'Store & Gov Proof', icon: Settings },
   ];
 
   const tabTitles: Record<SellerTab, string> = {
     overview: 'Sales Overview',
+    nearby: 'Nearby Order Alerts & Store Location',
     orders: 'Orders & Dispatch',
     returns: 'Refunds & Replacements',
     reviews: 'Customer Reviews & Seller Score',
     catalog: 'Catalog & Stock',
     accounts: 'Accounts & Payouts',
-    settings: 'Store Profile',
+    settings: 'Store Profile & Government Proof',
   };
 
   return (
@@ -2966,12 +2998,65 @@ export function SellerDashboard({
               </GlossyViewTransition>
             )}
 
-            {/* ================= TAB 5: STORE SETTINGS ================= */}
+            {/* ================= TAB: NEARBY LOCATION-BASED ORDER ALERTS ================= */}
+            {activeTab === 'nearby' && (
+              <GlossyViewTransition key="seller-nearby">
+                <div className="space-y-5">
+                  {!loadingSellerKyc && !hasValidSellerKyc && (
+                    <GovernmentProofSection
+                      vendorRole="seller"
+                      businessName={sellerStore.storeName}
+                      defaultLegalName={firebaseUser.displayName || ''}
+                      kycRecord={sellerKyc}
+                      loading={loadingSellerKyc}
+                      onSubmitted={(rec) => setSellerKyc(rec)}
+                      onNotify={onNotify}
+                      compact
+                    />
+                  )}
+                  <VendorNearbyAlertsPanel
+                    vendorId={firebaseUser.uid}
+                    vendorType="seller"
+                    businessName={sellerStore.storeName}
+                    ownerName={firebaseUser.displayName || sellerStore.storeName}
+                    categories={Array.from(
+                      new Set([
+                        sellerStore.categoryFocus,
+                        ...sellerProducts.map((p) => String(p.category || '')),
+                      ].filter(Boolean))
+                    )}
+                    defaultCity={sellerStore.city}
+                    kycVerifiedOrSubmitted={hasValidSellerKyc}
+                    onAccepted={async (broadcast) => {
+                      const matchingOrder = sellerOrders.find(
+                        (o) => o.orderId === broadcast.referenceId && o.status === 'placed'
+                      );
+                      if (matchingOrder) {
+                        await advanceOrderStatusBySeller(matchingOrder, 'confirmed');
+                      }
+                    }}
+                    onNotify={onNotify}
+                  />
+                </div>
+              </GlossyViewTransition>
+            )}
+
+            {/* ================= TAB 5: STORE SETTINGS & GOVERNMENT PROOF ================= */}
             {activeTab === 'settings' && (
               <GlossyViewTransition key="seller-settings">
+                <div className="max-w-2xl space-y-6">
+                  <GovernmentProofSection
+                    vendorRole="seller"
+                    businessName={sellerStore.storeName}
+                    defaultLegalName={firebaseUser.displayName || ''}
+                    kycRecord={sellerKyc}
+                    loading={loadingSellerKyc}
+                    onSubmitted={(rec) => setSellerKyc(rec)}
+                    onNotify={onNotify}
+                  />
                 <form
                   onSubmit={handleSaveStoreSettings}
-                  className="max-w-2xl bg-white border border-[#E7E3DC] p-5 sm:p-8 space-y-5"
+                  className="bg-white border border-[#E7E3DC] p-5 sm:p-8 space-y-5"
                 >
                   <div>
                     <h3 className="text-xl font-semibold text-[#171514]">
@@ -3053,6 +3138,7 @@ export function SellerDashboard({
                     <span>{savingStore ? 'Saving...' : 'Save Store Profile'}</span>
                   </motion.button>
                 </form>
+                </div>
               </GlossyViewTransition>
             )}
           </AnimatePresence>

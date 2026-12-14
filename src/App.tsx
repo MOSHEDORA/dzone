@@ -30,6 +30,8 @@ import { RoleSelectorScreen } from './components/RoleSelectorScreen';
 import { SellerDashboard } from './components/SellerDashboard';
 import { ServiceBuyerView } from './components/ServiceBuyerView';
 import { ServiceSupplierDashboard } from './components/ServiceSupplierDashboard';
+import { PortalAccessDeniedModal, SiteFooter } from './components/SiteFooter';
+import { VendorRapidoAlertOverlay } from './components/VendorRapidoAlertOverlay';
 import { WishlistDrawer } from './components/WishlistDrawer';
 import {
   fetchMyAccess,
@@ -153,6 +155,7 @@ function DivineFashionsApp() {
     'medicines'
   );
   const [supportRefreshKey, setSupportRefreshKey] = useState(0);
+  const [deniedPortal, setDeniedPortal] = useState<'admin' | 'employee' | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   // Real synced Firestore state (Shop & Seller)
@@ -200,6 +203,7 @@ function DivineFashionsApp() {
   const ensuringProfileUidRef = useRef<string | null>(null);
   const alertsInitializedRef = useRef(false);
   const alertSoundRef = useRef(true);
+  const pendingStaffPortalRef = useRef<'admin' | 'employee' | null>(null);
   alertSoundRef.current = alertSoundEnabled;
 
   const purgeLegacyDocOnce = (key: string, ref: DocumentReference) => {
@@ -227,6 +231,17 @@ function DivineFashionsApp() {
   // Role Resolution (strictly blocks normal customers & sellers from Admin and Employee portals)
   const isAdmin = Boolean(firebaseUser && (isAdminEmail(firebaseUser.email) || serverIsAdmin));
   const isEmployee = Boolean(firebaseUser && (isAdmin || serverIsEmployee));
+
+  // Direct URL guard: if an unauthorized user visits /admin or /employee directly, deny entry cleanly
+  useEffect(() => {
+    if (!authReady) return;
+    const path = `${window.location.pathname}${window.location.hash}`.toLowerCase();
+    if (path.includes('admin') && !isAdmin) {
+      setDeniedPortal('admin');
+    } else if (path.includes('employee') && !isEmployee) {
+      setDeniedPortal('employee');
+    }
+  }, [authReady, isAdmin, isEmployee]);
   const showRoleChooser = Boolean(firebaseUser && (sessionRole === null || rolePickerOpen));
   const userRole: UserRole = !firebaseUser
     ? 'buyer'
@@ -330,16 +345,41 @@ function DivineFashionsApp() {
         // Fetch cryptographically verified server-side Admin / Employee access permissions
         void fetchMyAccess()
           .then((profile) => {
+            const resolvedAdmin = primaryAdmin || profile.isAdmin;
+            const resolvedEmployee = resolvedAdmin || profile.isEmployee;
             setServerIsAdmin(profile.isAdmin);
             setServerIsEmployee(profile.isEmployee);
             setEmployeeRecord(profile.employeeRecord);
             if (profile.adminEmails && profile.adminEmails.length > 0) {
               setAdminEmails(profile.adminEmails);
             }
+
+            const wantedPortal = pendingStaffPortalRef.current;
+            if (wantedPortal) {
+              pendingStaffPortalRef.current = null;
+              const allowed = wantedPortal === 'admin' ? resolvedAdmin : resolvedEmployee;
+              if (allowed) {
+                writeSessionRole(user.uid, wantedPortal);
+                setSessionRole(wantedPortal);
+                setActiveView(wantedPortal);
+                setRolePickerOpen(false);
+                setDeniedPortal(null);
+                showToast(
+                  wantedPortal === 'admin'
+                    ? 'Opened D-Zone Admin Console.'
+                    : 'Opened D-Zone Employee Portal.'
+                );
+              } else {
+                setRolePickerOpen(false);
+                setDeniedPortal(wantedPortal);
+              }
+              return;
+            }
+
             const verifiedRestored = readSessionRole(
               user.uid,
-              primaryAdmin || profile.isAdmin,
-              primaryAdmin || profile.isAdmin || profile.isEmployee
+              resolvedAdmin,
+              resolvedEmployee
             );
             if (verifiedRestored === 'admin' || verifiedRestored === 'employee') {
               setSessionRole(verifiedRestored);
@@ -351,6 +391,20 @@ function DivineFashionsApp() {
             setServerIsAdmin(false);
             setServerIsEmployee(false);
             setEmployeeRecord(null);
+            const wantedPortal = pendingStaffPortalRef.current;
+            if (wantedPortal) {
+              pendingStaffPortalRef.current = null;
+              if (primaryAdmin) {
+                writeSessionRole(user.uid, wantedPortal);
+                setSessionRole(wantedPortal);
+                setActiveView(wantedPortal);
+                setRolePickerOpen(false);
+                setDeniedPortal(null);
+              } else {
+                setRolePickerOpen(false);
+                setDeniedPortal(wantedPortal);
+              }
+            }
           });
       }
     });
@@ -950,7 +1004,7 @@ function DivineFashionsApp() {
     // Strictly restrict Admin and Employee top-level tabs to verified staff/admins only
     if (view === 'admin') {
       if (!isAdmin || !firebaseUser) {
-        showToast('Admin Console is restricted to authorized Admin accounts only.');
+        setDeniedPortal('admin');
         return;
       }
       writeSessionRole(firebaseUser.uid, 'admin');
@@ -962,7 +1016,7 @@ function DivineFashionsApp() {
 
     if (view === 'employee') {
       if (!isEmployee || !firebaseUser) {
-        showToast('Employee Portal is restricted to registered D-Zone employees.');
+        setDeniedPortal('employee');
         return;
       }
       writeSessionRole(firebaseUser.uid, 'employee');
@@ -1251,6 +1305,65 @@ function DivineFashionsApp() {
         )}
       </AnimatePresence>
 
+      <SiteFooter
+        firebaseUser={firebaseUser}
+        isAdmin={isAdmin}
+        isEmployee={isEmployee}
+        onRequestPortal={(portal) => {
+          if (portal === 'admin') {
+            if (!firebaseUser || !isAdmin) {
+              setDeniedPortal('admin');
+              return;
+            }
+            handleSelectRole('admin');
+            return;
+          }
+          if (portal === 'employee') {
+            if (!firebaseUser || !isEmployee) {
+              setDeniedPortal('employee');
+              return;
+            }
+            handleSelectRole('employee');
+            return;
+          }
+          if (portal === 'service_supplier') {
+            if (!firebaseUser) {
+              openAuthForMode('buyer');
+              showToast('Sign in to open the Service Supplier & Delivery Boy Hub.');
+              return;
+            }
+            handleSelectRole('service_supplier');
+            return;
+          }
+          if (!firebaseUser) {
+            openAuthForMode('seller');
+            return;
+          }
+          handleSelectRole('seller');
+        }}
+        onOpenSupport={() => {
+          setRolePickerOpen(false);
+          setActiveView('support');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+
+      <PortalAccessDeniedModal
+        portal={deniedPortal}
+        firebaseUser={firebaseUser}
+        adminEmail={adminEmails[0] || 'jpavisualsmedia@gmail.com'}
+        onClose={() => setDeniedPortal(null)}
+        onSignIn={(requestedPortal) => {
+          pendingStaffPortalRef.current = requestedPortal;
+          openAuthForMode('buyer');
+        }}
+        onSwitchAccount={async (requestedPortal) => {
+          pendingStaffPortalRef.current = requestedPortal;
+          await handleGlobalSwitchAccount();
+        }}
+        onNotify={showToast}
+      />
+
       {!showRoleChooser && (
         <MobileBottomNav
           userRole={userRole}
@@ -1332,6 +1445,18 @@ function DivineFashionsApp() {
         onSuccess={(role) => {
           handleSelectRole(role);
         }}
+      />
+
+      {/* Rapido/Ola-style First-Come Live Vendor Order & Service Popup */}
+      <VendorRapidoAlertOverlay
+        enabled={Boolean(
+          firebaseUser &&
+            !showRoleChooser &&
+            (userRole === 'seller' || userRole === 'service_supplier')
+        )}
+        vendorUid={uid}
+        soundEnabled={alertSoundEnabled}
+        onNotify={showToast}
       />
 
       {/* Live Incoming Surrounding Service Request Alert Banner */}

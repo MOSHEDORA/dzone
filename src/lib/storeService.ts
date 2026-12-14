@@ -751,6 +751,19 @@ export async function toggleWishlistProduct(
   }
 }
 
+export interface CreatedOrderSummary {
+  orderId: string;
+  orderNumber: string;
+  sellerId: string;
+  storeName: string;
+  productId: string;
+  productTitle: string;
+  category: string;
+  size: GarmentSize;
+  quantity: number;
+  totalAmount: number;
+}
+
 export interface CheckoutInput {
   buyerId: string;
   buyerName: string;
@@ -761,6 +774,7 @@ export interface CheckoutInput {
   paymentMethod: PaymentMethod;
   cartItems: CartItem[];
   productsById: Record<string, Product>;
+  onOrderCreated?: (order: CreatedOrderSummary) => void;
 }
 
 export async function placeOrdersFromCart(input: CheckoutInput): Promise<string[]> {
@@ -949,6 +963,20 @@ export async function placeOrdersFromCart(input: CheckoutInput): Promise<string[
       }
 
       createdOrderNumbers.push(orderNumber);
+      if (input.onOrderCreated) {
+        input.onOrderCreated({
+          orderId,
+          orderNumber,
+          sellerId,
+          storeName,
+          productId: product.productId || item.productId,
+          productTitle,
+          category: String(product.category || 'Multi-Category'),
+          size: orderSize,
+          quantity,
+          totalAmount,
+        });
+      }
     }
 
     return createdOrderNumbers;

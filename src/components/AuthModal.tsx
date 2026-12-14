@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatAuthError, signInWithGoogle, signOutAccount } from '../lib/firebase';
+import { fetchMyVendorKyc, readFileAsBase64, submitVendorKyc } from '../lib/kycClient';
 import {
   ensureUserProfileExists,
   saveSellerPayoutAccount,
@@ -20,12 +21,15 @@ import {
 } from '../lib/storeService';
 import {
   VALID_CATEGORY_FOCUSES,
+  VALID_KYC_PROOF_TYPES,
   type AccountMode,
+  type KycProofType,
   type SellerCategoryFocus,
   type SellerStore,
   type SettlementCycle,
   type UserProfile,
   type UserRole,
+  type VendorKycRecord,
 } from '../types';
 
 interface AuthModalProps {
@@ -73,11 +77,22 @@ export function AuthModal({
   const [gstNumber, setGstNumber] = useState('');
   const [settlementCycle, setSettlementCycle] = useState<SettlementCycle>('T+2 Days');
 
+  // Mandatory Seller Government Proof (KYC) fields
+  const [existingSellerKyc, setExistingSellerKyc] = useState<VendorKycRecord | null>(null);
+  const [kycProofType, setKycProofType] = useState<KycProofType>('PAN Card');
+  const [kycProofNumber, setKycProofNumber] = useState('');
+  const [kycFile, setKycFile] = useState<File | null>(null);
+
   useEffect(() => {
     setAccountMode(defaultMode);
   }, [defaultMode, isOpen]);
 
   useEffect(() => {
+    if (firebaseUser && isOpen) {
+      void fetchMyVendorKyc()
+        .then((res) => setExistingSellerKyc(res.seller))
+        .catch(() => {});
+    }
     if (firebaseUser) {
       setDisplayName(userProfile?.displayName || firebaseUser.displayName || '');
       setPhone(userProfile?.phone || '');
@@ -140,6 +155,21 @@ export function AuthModal({
         setErrorMsg('Please enter your Store City (at least 2 characters).');
         return;
       }
+      const needsKyc = !existingSellerKyc || existingSellerKyc.status === 'rejected';
+      if (needsKyc) {
+        if (kycProofNumber.replace(/[^a-zA-Z0-9]/g, '').length < 6) {
+          setErrorMsg(
+            'Government Proof is required for Sellers. Please enter a valid Government ID number (PAN, Aadhaar, GST/Udyam, or Passport).'
+          );
+          return;
+        }
+        if (!kycFile) {
+          setErrorMsg(
+            'Please upload a clear photo or PDF of your Government ID Proof to register as a Seller.'
+          );
+          return;
+        }
+      }
     }
 
     const hasPartialBank = Boolean(bankName.trim() || accountLast4.trim() || ifscCode.trim());
@@ -200,6 +230,23 @@ export function AuthModal({
             settlementCycle,
             isNew: isNewStore,
           });
+        }
+
+        if (kycFile && kycProofNumber.trim().length >= 6) {
+          const base64Data = await readFileAsBase64(kycFile);
+          const savedKyc = await submitVendorKyc({
+            vendorRole: 'seller',
+            businessName: storeName.trim(),
+            legalName: displayName.trim(),
+            proofType: kycProofType,
+            proofNumber: kycProofNumber.trim(),
+            secondaryProofType: gstNumber.trim().length >= 10 ? 'GST / Udyam Registration' : '',
+            secondaryProofNumber: gstNumber.trim(),
+            fileName: kycFile.name,
+            mimeType: kycFile.type,
+            base64Data,
+          });
+          setExistingSellerKyc(savedKyc);
         }
       }
 
@@ -624,6 +671,81 @@ export function AuthModal({
                               <option value="Weekly">Weekly</option>
                             </select>
                           </div>
+                        </div>
+
+                        {/* Mandatory Seller Government Proof (KYC) */}
+                        <div className="pt-4 border-t border-[#E7E3DC] space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <ShieldCheck className="w-4 h-4 text-[#9E1B32]" />
+                              <h4 className="text-xs font-semibold uppercase tracking-[0.1em] text-[#9E1B32]">
+                                Mandatory Government Proof (Seller KYC)
+                              </h4>
+                            </div>
+                            {existingSellerKyc && existingSellerKyc.status !== 'rejected' && (
+                              <span className="text-[11px] font-medium text-emerald-700">
+                                Submitted ({existingSellerKyc.proofType})
+                              </span>
+                            )}
+                          </div>
+
+                          {existingSellerKyc && existingSellerKyc.status !== 'rejected' ? (
+                            <p className="text-xs text-[#57524C] bg-[#FAF9F7] border border-[#E7E3DC] p-3">
+                              Government Proof already on file:{' '}
+                              <strong className="text-[#171514]">
+                                {existingSellerKyc.proofType} ({existingSellerKyc.proofNumberMasked})
+                              </strong>
+                              . You can update it anytime in Seller Settings.
+                            </p>
+                          ) : (
+                            <div className="space-y-3 bg-[#FAF9F7] border border-[#E7E3DC] p-3.5">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                    Government ID Type *
+                                  </label>
+                                  <select
+                                    value={kycProofType}
+                                    onChange={(e) => setKycProofType(e.target.value as KycProofType)}
+                                    className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                                  >
+                                    {VALID_KYC_PROOF_TYPES.map((t) => (
+                                      <option key={t} value={t}>
+                                        {t}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                    Government ID Number *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    required={accountMode === 'seller'}
+                                    minLength={6}
+                                    maxLength={40}
+                                    value={kycProofNumber}
+                                    onChange={(e) => setKycProofNumber(e.target.value.toUpperCase())}
+                                    placeholder="PAN / Aadhaar / GST / Licence No."
+                                    className="w-full min-h-[40px] px-3 py-2 text-xs font-mono bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                                  />
+                                </div>
+                              </div>
+                              <div>
+                                <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                  Upload Government ID Photo / PDF * (JPG, PNG, WEBP, PDF · max 6 MB)
+                                </label>
+                                <input
+                                  type="file"
+                                  required={accountMode === 'seller'}
+                                  accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                                  onChange={(e) => setKycFile(e.target.files?.[0] || null)}
+                                  className="w-full text-xs text-[#4A453F] file:mr-3 file:py-2 file:px-3 file:border file:border-[#171514] file:bg-white file:text-xs file:font-medium file:text-[#171514] hover:file:bg-[#171514] hover:file:text-white cursor-pointer"
+                                />
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </motion.div>
                     )}

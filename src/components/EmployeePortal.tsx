@@ -6,31 +6,37 @@ import {
   Bike,
   Briefcase,
   Cpu,
+  FileBadge2,
   Headphones,
   LayoutDashboard,
   LogOut,
   Package,
+  Radio,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchDeliveryDispatches } from '../lib/commerceOpsClient';
 import { formatINR } from '../lib/format';
+import { fetchGeoBroadcasts } from '../lib/geoDispatchClient';
 import type { SyncedEmployeeRecord } from '../lib/pyModelClient';
 import { fetchSupportTickets } from '../lib/supportClient';
 import type {
   DeliveryDispatchRecord,
+  GeoVendorBroadcast,
   Order,
   Product,
   SupportSlaSummary,
   SupportTicket,
 } from '../types';
+import { AdminKycReviewPanel } from './AdminKycReviewPanel';
+import { EmployeeAppTeamDispatchPanel } from './EmployeeAppTeamDispatchPanel';
 import { EmployeeDeliveryDesk } from './EmployeeDeliveryDesk';
 import { EmployeeSupportDesk } from './EmployeeSupportDesk';
 import { GlossyViewTransition } from './GlossySurface';
 import { InternalPythonModelPanel } from './InternalPythonModelPanel';
 
-type EmployeeTab = 'desk' | 'delivery' | 'support' | 'catalog' | 'pymodel';
+type EmployeeTab = 'desk' | 'app_team' | 'delivery' | 'support' | 'kyc' | 'catalog' | 'pymodel';
 
 const EMPTY_SLA_SUMMARY: SupportSlaSummary = {
   totalTickets: 0,
@@ -91,6 +97,10 @@ export function EmployeePortal({
   const [dispatches, setDispatches] = useState<DeliveryDispatchRecord[]>([]);
   const [loadingDelivery, setLoadingDelivery] = useState(false);
 
+  // App Team auto-escalated broadcasts (unaccepted Kirana & Service orders)
+  const [geoBroadcasts, setGeoBroadcasts] = useState<GeoVendorBroadcast[]>([]);
+  const [loadingAppTeam, setLoadingAppTeam] = useState(false);
+
   const loadSupportDesk = useCallback(async () => {
     setLoadingSupport(true);
     try {
@@ -117,10 +127,27 @@ export function EmployeePortal({
     }
   }, [onNotify]);
 
+  const loadAppTeamDispatch = useCallback(async () => {
+    setLoadingAppTeam(true);
+    try {
+      const list = await fetchGeoBroadcasts('all');
+      setGeoBroadcasts(list);
+    } catch {
+      // Non-blocking
+    } finally {
+      setLoadingAppTeam(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadSupportDesk();
     void loadDeliveryDesk();
-  }, [loadSupportDesk, loadDeliveryDesk]);
+    void loadAppTeamDispatch();
+    const timer = window.setInterval(() => {
+      void loadAppTeamDispatch();
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [loadSupportDesk, loadDeliveryDesk, loadAppTeamDispatch]);
 
   const staffName =
     employeeRecord?.fullName ||
@@ -144,6 +171,9 @@ export function EmployeePortal({
       slaSummary.waitingCustomerCount +
       slaSummary.escalatedCount;
     const pendingDeliveriesCount = dispatches.filter((d) => d.stage !== 'delivered').length;
+    const pendingAppTeamCount = geoBroadcasts.filter(
+      (b) => b.status === 'escalated_to_app_team' && b.appTeamStatus !== 'delivered'
+    ).length;
     return {
       totalProducts: products.length,
       inStockCount,
@@ -152,8 +182,9 @@ export function EmployeePortal({
       activeOrdersCount,
       activeSupportCount,
       pendingDeliveriesCount,
+      pendingAppTeamCount,
     };
-  }, [products, orders, slaSummary, dispatches]);
+  }, [products, orders, slaSummary, dispatches, geoBroadcasts]);
 
   const filteredProducts = useMemo(() => {
     const q = catalogSearch.trim().toLowerCase();
@@ -175,6 +206,12 @@ export function EmployeePortal({
   const navItems: { id: EmployeeTab; label: string; icon: typeof LayoutDashboard; count?: number }[] = [
     { id: 'desk', label: 'My Desk & Overview', icon: LayoutDashboard },
     {
+      id: 'app_team',
+      label: 'App Team Dispatch',
+      icon: Radio,
+      count: stats.pendingAppTeamCount,
+    },
+    {
       id: 'delivery',
       label: 'Delivery Boy',
       icon: Bike,
@@ -186,6 +223,7 @@ export function EmployeePortal({
       icon: Headphones,
       count: stats.activeSupportCount,
     },
+    { id: 'kyc', label: 'Gov Proofs (KYC)', icon: FileBadge2 },
     { id: 'catalog', label: 'Catalog Monitor', icon: Package, count: stats.outOfStockCount },
     { id: 'pymodel', label: 'Python AI Engine', icon: Cpu },
   ];
@@ -474,6 +512,24 @@ export function EmployeePortal({
             </GlossyViewTransition>
           )}
 
+          {activeTab === 'app_team' && (
+            <GlossyViewTransition key="emp-app-team" sweep={false}>
+              <EmployeeAppTeamDispatchPanel
+                broadcasts={geoBroadcasts}
+                loading={loadingAppTeam}
+                onRefresh={loadAppTeamDispatch}
+                onUpdated={(updated) => {
+                  setGeoBroadcasts((prev) =>
+                    prev.map((b) => (b.broadcastId === updated.broadcastId ? updated : b))
+                  );
+                  void loadSupportDesk();
+                  void loadDeliveryDesk();
+                }}
+                onNotify={onNotify}
+              />
+            </GlossyViewTransition>
+          )}
+
           {activeTab === 'delivery' && (
             <GlossyViewTransition key="emp-delivery" sweep={false}>
               <EmployeeDeliveryDesk
@@ -488,6 +544,12 @@ export function EmployeePortal({
                 }}
                 onNotify={onNotify}
               />
+            </GlossyViewTransition>
+          )}
+
+          {activeTab === 'kyc' && (
+            <GlossyViewTransition key="emp-kyc" sweep={false}>
+              <AdminKycReviewPanel onNotify={onNotify} />
             </GlossyViewTransition>
           )}
 

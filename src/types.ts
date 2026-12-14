@@ -1254,6 +1254,174 @@ export interface AssistedOrderRecord {
   updatedAt: string;
 }
 
+// ==================== GEO-PROXIMITY EXPANDING-RADIUS VENDOR DISPATCH ====================
+
+export const GEO_DISPATCH_RINGS_KM = [5, 15, 40, 100, 5000] as const;
+
+export type GeoVendorType = 'seller' | 'service_provider';
+export type GeoBroadcastType = 'order' | 'service';
+export type GeoBroadcastStatus =
+  | 'searching'
+  | 'accepted'
+  | 'escalated_to_app_team'
+  | 'exhausted'
+  | 'cancelled';
+export type AppTeamFulfillmentStatus =
+  | 'none'
+  | 'queued'
+  | 'claimed'
+  | 'out_for_delivery'
+  | 'delivered';
+export type GeoPingStatus = 'pending' | 'accepted' | 'declined' | 'expired';
+
+export interface VendorLocationProfile {
+  vendorId: string;
+  vendorType: GeoVendorType;
+  businessName: string;
+  ownerName: string;
+  categories: string[];
+  city: string;
+  areaName: string;
+  postalCode: string;
+  lat: number;
+  lng: number;
+  hasCoords: boolean;
+  coordsSource: 'gps' | 'city_lookup' | 'pin_lookup' | 'default';
+  baseRadiusKm: number;
+  isOnline: boolean;
+  updatedAt: string;
+}
+
+export interface VendorBroadcastPing {
+  vendorId: string;
+  vendorName: string;
+  vendorCity: string;
+  vendorPostalCode: string;
+  distanceKm: number;
+  ringIndex: number;
+  radiusKm: number;
+  notifiedAt: string;
+  respondedAt: string | null;
+  status: GeoPingStatus;
+  declineReason?: string;
+}
+
+export interface BroadcastEscalationEntry {
+  ringIndex: number;
+  radiusKm: number;
+  radiusLabel: string;
+  notifiedCount: number;
+  reason: string;
+  at: string;
+}
+
+export interface GeoVendorBroadcast {
+  broadcastId: string;
+  broadcastType: GeoBroadcastType;
+  referenceId: string;
+  referenceNumber: string;
+  category: string;
+  title: string;
+  itemSummary: string;
+  amount: number;
+  paymentMethod: string;
+  preferredVendorId: string;
+  buyerId: string;
+  buyerName: string;
+  buyerPhone: string;
+  buyerAddress: string;
+  buyerCity: string;
+  buyerPostalCode: string;
+  buyerLat: number;
+  buyerLng: number;
+  buyerHasGps: boolean;
+  ringsKm: number[];
+  ringTimeoutSeconds: number;
+  currentRingIndex: number;
+  currentRadiusKm: number;
+  nextEscalateAt: string | null;
+  appTeamEscalateAt?: string | null;
+  escalatedToAppTeamAt?: string | null;
+  appTeamStatus?: AppTeamFulfillmentStatus;
+  appTeamAssigneeEmail?: string;
+  appTeamAssigneeName?: string;
+  appTeamNote?: string;
+  supportTicketId?: string;
+  supportTicketNumber?: string;
+  deliveryDispatchId?: string;
+  status: GeoBroadcastStatus;
+  acceptedByVendorId: string;
+  acceptedByName: string;
+  acceptedDistanceKm: number | null;
+  acceptedRingIndex: number | null;
+  pings: VendorBroadcastPing[];
+  escalationLog: BroadcastEscalationEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NearbyRingBucket {
+  ringIndex: number;
+  radiusKm: number;
+  label: string;
+  vendorCount: number;
+}
+
+export interface NearbyVendorPreview {
+  resolvedLat: number;
+  resolvedLng: number;
+  coordsSource: string;
+  totalOnlineVendors: number;
+  nearestDistanceKm: number | null;
+  rings: NearbyRingBucket[];
+}
+
+// ==================== SELLER & SERVICE SUPPLIER GOVERNMENT PROOF (KYC) ====================
+
+export type KycVendorRole = 'seller' | 'service_supplier';
+
+export type KycProofType =
+  | 'Aadhaar Card'
+  | 'PAN Card'
+  | 'Driving Licence'
+  | 'Passport'
+  | 'Voter ID'
+  | 'GST / Udyam Registration';
+
+export const VALID_KYC_PROOF_TYPES: readonly KycProofType[] = [
+  'Aadhaar Card',
+  'PAN Card',
+  'Driving Licence',
+  'Passport',
+  'Voter ID',
+  'GST / Udyam Registration',
+];
+
+export type KycVerificationStatus = 'pending_review' | 'verified' | 'rejected';
+
+export interface VendorKycRecord {
+  kycId: string;
+  userId: string;
+  userEmail: string;
+  vendorRole: KycVendorRole;
+  businessName: string;
+  legalName: string;
+  proofType: KycProofType;
+  proofNumberMasked: string;
+  secondaryProofType?: KycProofType | '';
+  secondaryProofNumberMasked?: string;
+  documentId: string;
+  documentFileName: string;
+  documentMimeType: string;
+  documentSizeBytes: number;
+  status: KycVerificationStatus;
+  reviewNote: string;
+  reviewedByEmail: string;
+  reviewedAt: string | null;
+  submittedAt: string;
+  updatedAt: string;
+}
+
 export type SupportTicketPriority = 'urgent' | 'high' | 'medium' | 'low';
 
 export const VALID_SUPPORT_PRIORITIES: readonly SupportTicketPriority[] = [

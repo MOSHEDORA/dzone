@@ -26,6 +26,7 @@ import {
 } from '../lib/commerceOpsClient';
 import { formatINR, formatTimestamp } from '../lib/format';
 import { formatAuthError } from '../lib/firebase';
+import { fetchGeoBroadcasts } from '../lib/geoDispatchClient';
 import { cancelOrderByBuyer, saveUserProfile } from '../lib/storeService';
 import { fetchAssistedOrders } from '../lib/supportClient';
 import type {
@@ -33,6 +34,7 @@ import type {
   AssistedOrderStatus,
   CustomerReview,
   DeliveryDispatchRecord,
+  GeoVendorBroadcast,
   Order,
   OrderCancellationRecord,
   OrderStatus,
@@ -41,6 +43,7 @@ import type {
   UserProfile,
 } from '../types';
 import { CancelOrderModal } from './CancelOrderModal';
+import { GeoBroadcastRadarCard } from './GeoBroadcastRadarCard';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
 import { ReturnReplaceModal } from './ReturnReplaceModal';
 import { SmartImage } from './SmartImage';
@@ -147,6 +150,7 @@ export function BuyerAccountView({
   const [cancellations, setCancellations] = useState<OrderCancellationRecord[]>([]);
   const [myReviews, setMyReviews] = useState<CustomerReview[]>([]);
   const [returnRequests, setReturnRequests] = useState<ReturnReplacementRequest[]>([]);
+  const [orderBroadcasts, setOrderBroadcasts] = useState<GeoVendorBroadcast[]>([]);
   const [loadingSynced, setLoadingSynced] = useState(false);
 
   // Active Modals
@@ -192,18 +196,20 @@ export function BuyerAccountView({
     }
     setLoadingSynced(true);
     try {
-      const [assisted, disp, cancels, revs, rets] = await Promise.all([
+      const [assisted, disp, cancels, revs, rets, geoBcasts] = await Promise.all([
         fetchAssistedOrders('mine').catch(() => [] as AssistedOrderRecord[]),
         fetchDeliveryDispatches('buyer').catch(() => [] as DeliveryDispatchRecord[]),
         fetchOrderCancellations('buyer').catch(() => [] as OrderCancellationRecord[]),
         fetchReviews({ buyerId: firebaseUser.uid }).catch(() => [] as CustomerReview[]),
         fetchReturnRequests('buyer').catch(() => [] as ReturnReplacementRequest[]),
+        fetchGeoBroadcasts('buyer', 'order').catch(() => [] as GeoVendorBroadcast[]),
       ]);
       setAssistedOrders(assisted);
       setDispatches(disp);
       setCancellations(cancels);
       setMyReviews(revs);
       setReturnRequests(rets);
+      setOrderBroadcasts(geoBcasts);
     } finally {
       setLoadingSynced(false);
     }
@@ -212,6 +218,18 @@ export function BuyerAccountView({
   useEffect(() => {
     void loadSyncedData();
   }, [loadSyncedData]);
+
+  // Poll live expanding-radius order broadcasts every 6s while any order is still searching nearby vendors
+  const hasSearchingOrderBroadcast = orderBroadcasts.some((b) => b.status === 'searching');
+  useEffect(() => {
+    if (!firebaseUser || !hasSearchingOrderBroadcast) return;
+    const timer = window.setInterval(() => {
+      void fetchGeoBroadcasts('buyer', 'order')
+        .then((list) => setOrderBroadcasts(list))
+        .catch(() => {});
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [firebaseUser, hasSearchingOrderBroadcast]);
 
   useEffect(() => {
     if (userProfile) {
@@ -260,6 +278,14 @@ export function BuyerAccountView({
     }
     return map;
   }, [returnRequests]);
+
+  const broadcastByOrderId = useMemo(() => {
+    const map: Record<string, GeoVendorBroadcast> = {};
+    for (const b of orderBroadcasts) {
+      map[b.referenceId] = b;
+    }
+    return map;
+  }, [orderBroadcasts]);
 
   if (!firebaseUser) {
     return (
@@ -568,6 +594,27 @@ export function BuyerAccountView({
                                   <span className="font-mono">{aOrder.ticketNumber}</span>
                                   {aOrder.fulfillmentNotes ? ` · ${aOrder.fulfillmentNotes}` : ''}
                                 </p>
+
+                                {!isCancelled &&
+                                  (broadcastByOrderId[aOrder.orderId] ||
+                                    broadcastByOrderId[aOrder.ticketId]) && (
+                                    <div className="pt-2">
+                                      <GeoBroadcastRadarCard
+                                        broadcast={
+                                          broadcastByOrderId[aOrder.orderId] ||
+                                          broadcastByOrderId[aOrder.ticketId]
+                                        }
+                                        onUpdated={(updated) =>
+                                          setOrderBroadcasts((prev) =>
+                                            prev.map((b) =>
+                                              b.broadcastId === updated.broadcastId ? updated : b
+                                            )
+                                          )
+                                        }
+                                        onNotify={onNotify}
+                                      />
+                                    </div>
+                                  )}
                               </div>
 
                               <div className="sm:text-right shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#F4F0EA] space-y-2">
@@ -726,6 +773,22 @@ export function BuyerAccountView({
                             {STATUS_LABELS[effectiveStatus]}
                           </span>
                         </div>
+
+                        {!isCancelled && !isDelivered && broadcastByOrderId[order.orderId] && (
+                          <div className="mb-4">
+                            <GeoBroadcastRadarCard
+                              broadcast={broadcastByOrderId[order.orderId]}
+                              onUpdated={(updated) =>
+                                setOrderBroadcasts((prev) =>
+                                  prev.map((b) =>
+                                    b.broadcastId === updated.broadcastId ? updated : b
+                                  )
+                                )
+                              }
+                              onNotify={onNotify}
+                            />
+                          </div>
+                        )}
 
                         <div className="flex flex-col sm:flex-row gap-4 sm:gap-5">
                           <div className="w-20 h-26 bg-[#F4F0EA] shrink-0 overflow-hidden">
