@@ -256,6 +256,65 @@ export async function syncPyModelFeatures(): Promise<PyModelStatus> {
   return data.status;
 }
 
+export interface PythonServiceSuggestedPackage {
+  category: ServiceCategory;
+  title: string;
+  description: string;
+  price: number;
+  mrp: number;
+  durationMins: number;
+  warrantyDays: number;
+  stock: number;
+}
+
+export interface PythonServiceApplyDraft {
+  businessName: string;
+  ownerName: string;
+  categories: ServiceCategory[];
+  city: string;
+  areaName: string;
+  postalCode: string;
+  radiusKm: number;
+  experienceYears: number;
+  recommendDrivingLicence: boolean;
+  kycHint: string;
+  suggestedPackage: PythonServiceSuggestedPackage;
+}
+
+export interface PythonServiceApplyResponse {
+  ok: boolean;
+  reply: string;
+  matchedCategories: { category: ServiceCategory; confidence: number }[];
+  draft: PythonServiceApplyDraft;
+  coords?: {
+    lat: number;
+    lng: number;
+    hasCoords: boolean;
+    source: string;
+  };
+}
+
+/**
+ * Invokes the internal Python Quick-Apply Agent to parse a worker/supplier's
+ * plain-language description into a ready-to-submit Service Supplier application
+ * + starter service package + geocoded coordinates.
+ */
+export async function runPythonServiceApplyAgent(input: {
+  prompt: string;
+  userName?: string;
+  currentCity?: string;
+  currentArea?: string;
+  currentPostalCode?: string;
+}): Promise<PythonServiceApplyResponse> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/pymodel/service-apply-agent', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow<PythonServiceApplyResponse>(res);
+}
+
 /**
  * Fire-and-forget auto-training signal collector for real user searches, suggestions,
  * feedback, and marketplace or feature activities. Never blocks UI or leaks private data.

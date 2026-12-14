@@ -65,6 +65,20 @@ const SERVICE_CATEGORIES = [
   'Home Painting & Waterproofing',
   'RO & Water Purifier Care',
   'Smart Locks & CCTV Install',
+  'Mobile & Phone Technician',
+  'Laptop & Computer Technician',
+  'Delivery Boy & Local Courier',
+  'Kooli, Coolie & Daily Helper',
+  'Bike & Two-Wheeler Mechanic',
+  'Car Mechanic & Breakdown Help',
+  'Driver on Demand & Auto/Cab',
+  'Packers, Movers & Tempo Shifting',
+  'Home Maid, Cook & Babysitter',
+  'Laundry, Ironing & Dry Cleaning',
+  'Tailor & Alteration Specialist',
+  'Inverter, UPS & Solar Technician',
+  'Welder, Mason & Civil Works',
+  'Gardener, Catering & Event Helper',
 ] as const;
 
 const EMPLOYEE_DEPARTMENTS = [
@@ -1396,6 +1410,102 @@ async function startServer() {
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Unable to sync app features.';
       const code = msg.includes('Authentication') || msg.includes('Token') ? 401 : 500;
+      res.status(code).json({ error: msg });
+    }
+  });
+
+  // 9C. Python Quick-Apply Agent for Service Suppliers (Available to all signed-in applicants)
+  app.post('/api/pymodel/service-apply-agent', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const body = (req.body || {}) as {
+        prompt?: string;
+        userName?: string;
+        currentCity?: string;
+        currentArea?: string;
+        currentPostalCode?: string;
+      };
+      const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 1000) : '';
+      if (!prompt) {
+        res.status(400).json({
+          error:
+            'Please describe your service, city, or PIN code (e.g. "Mobile & laptop technician in Hyderabad 500081, 4 years exp").',
+        });
+        return;
+      }
+
+      const pyResult = (await runPythonModel({
+        action: 'assist_service_apply',
+        prompt,
+        userName:
+          typeof body.userName === 'string' && body.userName.trim()
+            ? body.userName.trim().slice(0, 80)
+            : caller.name || '',
+        currentCity:
+          typeof body.currentCity === 'string' ? body.currentCity.trim().slice(0, 80) : '',
+        currentArea:
+          typeof body.currentArea === 'string' ? body.currentArea.trim().slice(0, 80) : '',
+        currentPostalCode:
+          typeof body.currentPostalCode === 'string'
+            ? body.currentPostalCode.trim().slice(0, 16)
+            : '',
+      })) as {
+        ok?: boolean;
+        reply?: string;
+        matchedCategories?: Array<{ category: string; confidence: number }>;
+        draft?: {
+          city?: string;
+          areaName?: string;
+          postalCode?: string;
+          [key: string]: unknown;
+        };
+      };
+
+      // Enrich extracted city/PIN with real GPS coordinates if available
+      let coords: { lat: number; lng: number; hasCoords: boolean; source: string } | undefined;
+      const draftCity = String(pyResult.draft?.city || '').trim();
+      const draftArea = String(pyResult.draft?.areaName || '').trim();
+      const draftPin = String(pyResult.draft?.postalCode || '').trim();
+
+      if (draftPin || draftCity) {
+        const queryStr = [draftArea !== draftCity ? draftArea : '', draftCity, draftPin]
+          .filter(Boolean)
+          .join(', ');
+        const geo = queryStr ? await googleMapsForwardGeocode(queryStr) : null;
+        if (geo && !geo.quotaExceeded && (Math.abs(geo.lat) > 0.001 || Math.abs(geo.lng) > 0.001)) {
+          coords = {
+            lat: geo.lat,
+            lng: geo.lng,
+            hasCoords: true,
+            source: 'google_maps',
+          };
+          if (pyResult.draft) {
+            if (!draftCity && geo.city) pyResult.draft.city = geo.city;
+            if (!draftArea && (geo.areaName || geo.city)) {
+              pyResult.draft.areaName = geo.areaName || geo.city;
+            }
+            if (!draftPin && geo.postalCode) pyResult.draft.postalCode = geo.postalCode;
+          }
+        } else {
+          const fallback = resolveGeoCoordinates({
+            city: draftCity,
+            postalCode: draftPin,
+          });
+          if (fallback.coordsSource !== 'default') {
+            coords = {
+              lat: fallback.lat,
+              lng: fallback.lng,
+              hasCoords: true,
+              source: fallback.coordsSource,
+            };
+          }
+        }
+      }
+
+      res.json({ ...pyResult, coords });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unable to run Python apply agent.';
+      const code = msg.includes('Authentication') || msg.includes('Token') ? 401 : 400;
       res.status(code).json({ error: msg });
     }
   });

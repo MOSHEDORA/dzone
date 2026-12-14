@@ -801,7 +801,21 @@ service cloud.firestore {
         'Electrician, Plumber & Carpenter',
         'Home Painting & Waterproofing',
         'RO & Water Purifier Care',
-        'Smart Locks & CCTV Install'
+        'Smart Locks & CCTV Install',
+        'Mobile & Phone Technician',
+        'Laptop & Computer Technician',
+        'Delivery Boy & Local Courier',
+        'Kooli, Coolie & Daily Helper',
+        'Bike & Two-Wheeler Mechanic',
+        'Car Mechanic & Breakdown Help',
+        'Driver on Demand & Auto/Cab',
+        'Packers, Movers & Tempo Shifting',
+        'Home Maid, Cook & Babysitter',
+        'Laundry, Ironing & Dry Cleaning',
+        'Tailor & Alteration Specialist',
+        'Inverter, UPS & Solar Technician',
+        'Welder, Mason & Civil Works',
+        'Gardener, Catering & Event Helper'
       ];
     }
 
@@ -819,11 +833,18 @@ service cloud.firestore {
         && isValidId(d.providerId)
         && d.businessName is string && d.businessName.size() >= 2 && d.businessName.size() <= 80
         && d.ownerName is string && d.ownerName.size() >= 2 && d.ownerName.size() <= 80
-        && d.categories is list && d.categories.size() >= 1 && d.categories.size() <= 8
+        && d.categories is list && d.categories.size() >= 1 && d.categories.size() <= 10
         && d.categories.hasOnly([
           "Women's Salon & Spa", "Men's Salon & Grooming", 'AC & Appliance Repair',
           'Cleaning & Pest Control', 'Electrician, Plumber & Carpenter',
-          'Home Painting & Waterproofing', 'RO & Water Purifier Care', 'Smart Locks & CCTV Install'
+          'Home Painting & Waterproofing', 'RO & Water Purifier Care', 'Smart Locks & CCTV Install',
+          'Mobile & Phone Technician', 'Laptop & Computer Technician',
+          'Delivery Boy & Local Courier', 'Kooli, Coolie & Daily Helper',
+          'Bike & Two-Wheeler Mechanic', 'Car Mechanic & Breakdown Help',
+          'Driver on Demand & Auto/Cab', 'Packers, Movers & Tempo Shifting',
+          'Home Maid, Cook & Babysitter', 'Laundry, Ironing & Dry Cleaning',
+          'Tailor & Alteration Specialist', 'Inverter, UPS & Solar Technician',
+          'Welder, Mason & Civil Works', 'Gardener, Catering & Event Helper'
         ])
         && d.city is string && d.city.size() >= 2 && d.city.size() <= 80
         && d.cityKey is string && d.cityKey.size() >= 2 && d.cityKey.size() <= 80

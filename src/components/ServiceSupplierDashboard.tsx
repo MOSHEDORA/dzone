@@ -1,4 +1,5 @@
 import type { User } from 'firebase/auth';
+import { Timestamp } from 'firebase/firestore';
 import {
   ArrowLeftRight,
   Bell,
@@ -19,6 +20,7 @@ import {
   Plus,
   Power,
   Radio,
+  Search,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -28,6 +30,10 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { ServiceAgentDraft } from '../lib/agentClient';
+import type {
+  PythonServiceApplyResponse,
+  PythonServiceSuggestedPackage,
+} from '../lib/pyModelClient';
 import { fetchDeliveryDispatches } from '../lib/commerceOpsClient';
 import { formatAuthError } from '../lib/firebase';
 import { formatINR, formatTimestamp } from '../lib/format';
@@ -68,6 +74,7 @@ import {
 import { AddWithAgentModal } from './AddWithAgentModal';
 import { EmployeeDeliveryDesk } from './EmployeeDeliveryDesk';
 import { GovernmentProofSection } from './GovernmentProofSection';
+import { PythonServiceApplyCard } from './PythonServiceApplyCard';
 import { VendorNearbyAlertsPanel } from './VendorNearbyAlertsPanel';
 
 interface ServiceSupplierDashboardProps {
@@ -144,6 +151,12 @@ export function ServiceSupplierDashboard({
   const [savingOffering, setSavingOffering] = useState(false);
   const [offeringError, setOfferingError] = useState<string | null>(null);
   const [showAgentModal, setShowAgentModal] = useState(false);
+
+  // Python Quick-Apply Agent & Category Search state
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [pendingStarterPackage, setPendingStarterPackage] =
+    useState<PythonServiceSuggestedPackage | null>(null);
+  const [autoPublishStarter, setAutoPublishStarter] = useState(true);
 
   // Mandatory Government Proof (KYC) & Delivery Boy Desk state
   const [supplierKyc, setSupplierKyc] = useState<VendorKycRecord | null>(null);
@@ -247,9 +260,87 @@ export function ServiceSupplierDashboard({
   }, [activeTab, incomingAlerts, providerProfile]);
 
   const toggleCategory = (cat: ServiceCategory) => {
-    setSelectedCategories((prev) =>
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    setSelectedCategories((prev) => {
+      if (prev.includes(cat)) {
+        return prev.filter((c) => c !== cat);
+      }
+      if (prev.length >= 10) {
+        onNotify('You can select up to 10 service categories per partner profile.');
+        return prev;
+      }
+      return [...prev, cat];
+    });
+  };
+
+  const filteredCategoryTiles = useMemo(() => {
+    const q = categoryFilter.trim().toLowerCase();
+    if (!q) return SERVICE_CATEGORY_TILES;
+    return SERVICE_CATEGORY_TILES.filter(
+      (t) =>
+        t.id.toLowerCase().includes(q) ||
+        t.shortTitle.toLowerCase().includes(q) ||
+        t.subtitle.toLowerCase().includes(q)
     );
+  }, [categoryFilter]);
+
+  const handleApplyPythonOnboarding = (res: PythonServiceApplyResponse) => {
+    const { draft } = res;
+    if (draft.businessName) setBusinessName(draft.businessName);
+    if (draft.ownerName && draft.ownerName !== 'Service Partner') {
+      setOwnerName(draft.ownerName);
+    }
+    if (Array.isArray(draft.categories) && draft.categories.length > 0) {
+      const validMatched = draft.categories.filter((c): c is ServiceCategory =>
+        (VALID_SERVICE_CATEGORIES as readonly string[]).includes(c)
+      );
+      if (validMatched.length > 0) {
+        setSelectedCategories(validMatched.slice(0, 10));
+        setOffCategory(validMatched[0]);
+      }
+    }
+    if (draft.city) setCity(draft.city);
+    if (draft.areaName) setAreaName(draft.areaName);
+    if (draft.postalCode) setPostalCode(draft.postalCode);
+    if (Number.isFinite(draft.radiusKm)) setRadiusKm(draft.radiusKm);
+    if (Number.isFinite(draft.experienceYears)) setExperienceYears(draft.experienceYears);
+    if (res.coords && res.coords.hasCoords) {
+      setCoords({
+        lat: res.coords.lat,
+        lng: res.coords.lng,
+        hasCoords: true,
+      });
+    }
+    if (draft.recommendDrivingLicence) {
+      setKycSecondaryType('Driving Licence');
+    }
+    if (draft.suggestedPackage) {
+      setPendingStarterPackage(draft.suggestedPackage);
+      setOffCategory(draft.suggestedPackage.category);
+      setOffTitle(draft.suggestedPackage.title);
+      setOffDescription(draft.suggestedPackage.description);
+      setOffPrice(String(draft.suggestedPackage.price));
+      setOffMrp(String(draft.suggestedPackage.mrp));
+      setOffDuration(String(draft.suggestedPackage.durationMins));
+      setOffWarranty(String(draft.suggestedPackage.warrantyDays));
+      setOffStock(String(draft.suggestedPackage.stock));
+    }
+    onNotify('Python Agent filled your application! Just attach your Government ID and submit.');
+  };
+
+  const handleApplyPythonPackageDraft = (res: PythonServiceApplyResponse) => {
+    const pkg = res.draft?.suggestedPackage;
+    if (!pkg) return;
+    if ((VALID_SERVICE_CATEGORIES as readonly string[]).includes(pkg.category)) {
+      setOffCategory(pkg.category);
+    }
+    setOffTitle(pkg.title);
+    setOffDescription(pkg.description);
+    setOffPrice(String(pkg.price));
+    setOffMrp(String(pkg.mrp));
+    setOffDuration(String(pkg.durationMins));
+    setOffWarranty(String(pkg.warrantyDays));
+    setOffStock(String(pkg.stock));
+    onNotify(`Python Agent filled "${pkg.title}" at ${formatINR(pkg.price)} — review and publish!`);
   };
 
   const handleDetectGps = async () => {
@@ -383,10 +474,44 @@ export function ServiceSupplierDashboard({
         isOnline: providerProfile ? providerProfile.isOnline : true,
       }).catch(() => {});
 
+      let publishedStarterTitle = '';
+      if (!providerProfile && autoPublishStarter && pendingStarterPackage) {
+        try {
+          const nowTs = Timestamp.now();
+          const syntheticProfile: ServiceProviderProfile = {
+            providerId: firebaseUser.uid,
+            businessName: businessName.trim(),
+            ownerName: ownerName.trim(),
+            categories: selectedCategories,
+            city: city.trim(),
+            cityKey: city.trim().toLowerCase(),
+            areaName: areaName.trim(),
+            postalCode: postalCode.trim(),
+            pinPrefix: postalCode.replace(/\D/g, '').slice(0, 3) || '000',
+            lat: finalLat,
+            lng: finalLng,
+            hasCoords: finalHasCoords,
+            radiusKm,
+            experienceYears,
+            isOnline: true,
+            completedJobs: 0,
+            createdAt: nowTs,
+            updatedAt: nowTs,
+          };
+          await createServiceOffering(syntheticProfile, pendingStarterPackage);
+          publishedStarterTitle = pendingStarterPackage.title;
+          setPendingStarterPackage(null);
+        } catch {
+          // Non-blocking: partner profile is still saved cleanly
+        }
+      }
+
       onNotify(
         providerProfile
           ? 'Service coverage profile & live map coordinates updated.'
-          : 'Government Proof submitted and partner profile activated! Nearby service & delivery alerts are live.'
+          : publishedStarterTitle
+            ? `Partner profile activated & starter service "${publishedStarterTitle}" published live!`
+            : 'Government Proof submitted and partner profile activated! Nearby service & delivery alerts are live.'
       );
       setActiveTab('alerts');
     } catch (err) {
@@ -651,8 +776,9 @@ export function ServiceSupplierDashboard({
             Receive live job alerts from surrounding customers
           </h1>
           <p className="text-sm text-[#57524C] mt-3 max-w-lg mx-auto leading-relaxed">
-            Register your salon, appliance repair, cleaning, plumbing, or electrical service in 60
-            seconds and get notified the instant someone nearby books your category.
+            Register as a Mobile/Laptop Technician, Delivery Boy, Kooli/Coolie Helper, Bike/Car
+            Mechanic, Driver, Electrician, Plumber, Salon Pro &amp; 22+ local services using our
+            1-line Python Quick-Apply Agent.
           </p>
           <button
             type="button"
@@ -693,6 +819,19 @@ export function ServiceSupplierDashboard({
           </button>
         </div>
 
+        <div className="mb-6">
+          <PythonServiceApplyCard
+            mode="onboarding"
+            userName={ownerName || userProfile?.displayName || firebaseUser?.displayName || ''}
+            currentCity={city}
+            currentArea={areaName}
+            currentPostalCode={postalCode}
+            onApplied={handleApplyPythonOnboarding}
+            autoPublishStarter={autoPublishStarter}
+            onToggleAutoPublishStarter={setAutoPublishStarter}
+          />
+        </div>
+
         <form
           onSubmit={(e) => void handleSaveProfile(e)}
           className="bg-white border border-[#E7E3DC] p-6 sm:p-8 space-y-6"
@@ -727,24 +866,45 @@ export function ServiceSupplierDashboard({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#4A453F] mb-2">
-              Service Categories You Cover (Select 1 to 8)
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {SERVICE_CATEGORY_TILES.map((tile) => {
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+              <label className="block text-xs font-medium text-[#4A453F]">
+                Service Categories You Cover (Select 1 to 10 · {selectedCategories.length} selected)
+              </label>
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-[#7A7168] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  placeholder="Filter: Mobile, Kooli, Bike, Delivery..."
+                  className="w-full min-h-[34px] pl-8 pr-2.5 border border-[#DCD5CA] text-xs bg-[#FAF9F7] focus:outline-none focus:border-[#171514]"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[320px] overflow-y-auto pr-1">
+              {filteredCategoryTiles.map((tile) => {
                 const active = selectedCategories.includes(tile.id);
                 return (
                   <button
                     key={tile.id}
                     type="button"
                     onClick={() => toggleCategory(tile.id)}
-                    className={`min-h-[44px] px-3.5 py-2.5 text-left border flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    className={`min-h-[46px] px-3.5 py-2 text-left border flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#171514] text-white border-[#171514]'
                         : 'bg-[#FAF9F7] text-[#171514] border-[#E7E3DC] hover:border-[#171514]'
                     }`}
                   >
-                    <span className="text-xs font-medium">{tile.id}</span>
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold block truncate">{tile.id}</span>
+                      <span
+                        className={`text-[10px] block truncate ${
+                          active ? 'text-white/75' : 'text-[#6A625A]'
+                        }`}
+                      >
+                        {tile.subtitle}
+                      </span>
+                    </div>
                     {active && <Check className="w-4 h-4 shrink-0 text-emerald-400" />}
                   </button>
                 );
@@ -1424,7 +1584,16 @@ export function ServiceSupplierDashboard({
 
       {/* TAB 3: MY CUSTOM SERVICE MENU */}
       {activeTab === 'menu' && (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section className="space-y-6">
+          <PythonServiceApplyCard
+            mode="package"
+            userName={providerProfile.ownerName}
+            currentCity={providerProfile.city}
+            currentArea={providerProfile.areaName}
+            currentPostalCode={providerProfile.postalCode}
+            onApplied={handleApplyPythonPackageDraft}
+          />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={(e) => void handleCreateOffering(e)}
             className="lg:col-span-5 bg-white border border-[#E7E3DC] p-5 sm:p-6 space-y-4 h-fit"
@@ -1681,6 +1850,7 @@ export function ServiceSupplierDashboard({
               })
             )}
           </div>
+          </div>
         </section>
       )}
 
@@ -1761,25 +1931,37 @@ export function ServiceSupplierDashboard({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#4A453F] mb-2">
-              Active Service Categories
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {SERVICE_CATEGORY_TILES.map((tile) => {
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+              <label className="block text-xs font-medium text-[#4A453F]">
+                Active Service Categories ({selectedCategories.length}/10 selected)
+              </label>
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-[#7A7168] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  placeholder="Filter 22 services..."
+                  className="w-full min-h-[34px] pl-8 pr-2.5 border border-[#DCD5CA] text-xs bg-[#FAF9F7]"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">
+              {filteredCategoryTiles.map((tile) => {
                 const active = selectedCategories.includes(tile.id);
                 return (
                   <button
                     key={tile.id}
                     type="button"
                     onClick={() => toggleCategory(tile.id)}
-                    className={`min-h-[42px] px-3 text-left border flex items-center justify-between text-xs font-medium cursor-pointer ${
+                    className={`min-h-[42px] px-3 py-1.5 text-left border flex items-center justify-between gap-2 text-xs font-medium cursor-pointer ${
                       active
                         ? 'bg-[#171514] text-white border-[#171514]'
                         : 'bg-[#FAF9F7] text-[#171514] border-[#E7E3DC]'
                     }`}
                   >
-                    <span>{tile.id}</span>
-                    {active && <Check className="w-4 h-4 text-emerald-400" />}
+                    <span className="truncate">{tile.id}</span>
+                    {active && <Check className="w-4 h-4 shrink-0 text-emerald-400" />}
                   </button>
                 );
               })}

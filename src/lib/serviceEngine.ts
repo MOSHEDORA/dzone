@@ -300,7 +300,7 @@ export async function saveServiceProviderProfile(
   const path = `serviceProviders/${uid}`;
   const cleanCity = input.city.trim().slice(0, 80);
   const cleanPin = input.postalCode.trim().slice(0, 16);
-  const uniqueCategories = Array.from(new Set(input.categories)).slice(0, 8);
+  const uniqueCategories = Array.from(new Set(input.categories)).slice(0, 10);
   if (uniqueCategories.length === 0) {
     throw new Error('Select at least one service category.');
   }

@@ -3,25 +3,38 @@ import { Timestamp } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BellRing,
+  Bike,
+  Bot,
   Calendar,
+  Car,
+  CarTaxiFront,
   Check,
   CheckCircle2,
+  ChefHat,
   Clock,
   Droplets,
+  Flame,
   Hammer,
   KeyRound,
+  Laptop,
   LocateFixed,
   MapPin,
+  Package,
   Paintbrush,
   Radio,
   Scissors,
   Search,
   ShieldCheck,
+  Shirt,
+  Smartphone,
   Sparkles,
   SprayCan,
+  Trees,
+  Truck,
   Wind,
   Wrench,
   X,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import acSpotlightImg from '../assets/images/service_ac_repair_1797174903051.jpg';
@@ -85,6 +98,20 @@ const SERVICE_ICONS: Record<ServiceCategory, typeof Sparkles> = {
   'Home Painting & Waterproofing': Paintbrush,
   'RO & Water Purifier Care': Droplets,
   'Smart Locks & CCTV Install': ShieldCheck,
+  'Mobile & Phone Technician': Smartphone,
+  'Laptop & Computer Technician': Laptop,
+  'Delivery Boy & Local Courier': Bike,
+  'Kooli, Coolie & Daily Helper': Package,
+  'Bike & Two-Wheeler Mechanic': Wrench,
+  'Car Mechanic & Breakdown Help': Car,
+  'Driver on Demand & Auto/Cab': CarTaxiFront,
+  'Packers, Movers & Tempo Shifting': Truck,
+  'Home Maid, Cook & Babysitter': ChefHat,
+  'Laundry, Ironing & Dry Cleaning': Shirt,
+  'Tailor & Alteration Specialist': Scissors,
+  'Inverter, UPS & Solar Technician': Zap,
+  'Welder, Mason & Civil Works': Flame,
+  'Gardener, Catering & Event Helper': Trees,
 };
 
 const BOOKING_STEPS = [
@@ -117,6 +144,8 @@ export function ServiceBuyerView({
   const [subTab, setSubTab] = useState<'browse' | 'bookings'>('browse');
   const [activeCategory, setActiveCategory] = useState<'All' | ServiceCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [categorySearch, setCategorySearch] = useState('');
+  const [showAllCategories, setShowAllCategories] = useState(false);
 
   // Buyer location populated only from real user profile or direct user input
   const [city, setCity] = useState(userProfile?.city || '');
@@ -880,43 +909,78 @@ export function ServiceBuyerView({
             locatingGps={locatingGps}
           />
 
-          {/* 8 Bubbly Glossy Service Category Tiles */}
+          {/* All 22 Local & Home Service Categories with Quick Filter + Partner Apply CTA */}
           <section className="mb-10">
-            <div className="flex items-end justify-between gap-4 mb-4">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-4">
               <div>
                 <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#171514]">
                   What are you looking for?
                 </h2>
                 <p className="text-xs sm:text-sm text-[#57524C] mt-1">
-                  Select a category to filter real services published by registered Service
-                  Suppliers.
+                  All {SERVICE_CATEGORY_TILES.length} local &amp; home services — Mobile/Laptop
+                  Tech, Delivery Boys, Kooli/Coolie, Bike Mechanics, Salon, AC &amp; more.
                 </p>
               </div>
-              {activeCategory !== 'All' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#7A7168] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={categorySearch}
+                    onChange={(e) => setCategorySearch(e.target.value)}
+                    placeholder="Find service: Mobile, Kooli, Bike..."
+                    className="min-h-[38px] w-56 sm:w-64 pl-8 pr-3 bg-white border border-[#DCD5CA] text-xs text-[#171514] focus:outline-none focus:border-[#171514]"
+                  />
+                </div>
                 <button
                   type="button"
-                  onClick={() => setActiveCategory('All')}
-                  className="text-xs font-medium text-[#9E1B32] hover:underline whitespace-nowrap cursor-pointer"
+                  onClick={onOpenSupplierTab}
+                  className="min-h-[38px] px-3.5 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  Show all 8 categories
+                  <Bot className="w-3.5 h-3.5 text-[#F4B8C2]" />
+                  <span>Apply as Partner (Python Agent)</span>
                 </button>
-              )}
+                {activeCategory !== 'All' && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveCategory('All')}
+                    className="text-xs font-medium text-[#9E1B32] hover:underline whitespace-nowrap cursor-pointer px-1"
+                  >
+                    Show all {SERVICE_CATEGORY_TILES.length} categories
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
-              {SERVICE_CATEGORY_TILES.map((tile, idx) => {
-                const Icon = SERVICE_ICONS[tile.id];
-                const selected = activeCategory === tile.id;
-                const nearbyPros = nearbyCountByCategory[tile.id] ?? 0;
-                const stat = categoryStats[tile.id] ?? { count: 0, minPrice: null };
+            {(() => {
+              const q = categorySearch.trim().toLowerCase();
+              const matchedTiles = q
+                ? SERVICE_CATEGORY_TILES.filter(
+                    (t) =>
+                      t.id.toLowerCase().includes(q) ||
+                      t.shortTitle.toLowerCase().includes(q) ||
+                      t.subtitle.toLowerCase().includes(q)
+                  )
+                : showAllCategories
+                  ? SERVICE_CATEGORY_TILES
+                  : SERVICE_CATEGORY_TILES.slice(0, 12);
 
-                return (
-                  <motion.button
-                    key={tile.id}
-                    type="button"
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.24, delay: idx * 0.03 }}
+              return (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                    {matchedTiles.map((tile, idx) => {
+                      const Icon = SERVICE_ICONS[tile.id] || Wrench;
+                      const selected = activeCategory === tile.id;
+                      const nearbyPros = nearbyCountByCategory[tile.id] ?? 0;
+                      const stat = categoryStats[tile.id] ?? { count: 0, minPrice: null };
+
+                      return (
+                        <motion.button
+                          key={tile.id}
+                          type="button"
+                          initial={{ opacity: 0, y: 12 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.2, delay: Math.min(idx * 0.02, 0.2) }}
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => setActiveCategory(selected ? 'All' : tile.id)}
@@ -975,7 +1039,23 @@ export function ServiceBuyerView({
                   </motion.button>
                 );
               })}
-            </div>
+                  </div>
+                  {!q && SERVICE_CATEGORY_TILES.length > 12 && (
+                    <div className="mt-4 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllCategories((prev) => !prev)}
+                        className="min-h-[40px] px-5 bg-white border border-[#171514] hover:bg-[#171514] hover:text-white text-xs font-semibold text-[#171514] transition-colors cursor-pointer"
+                      >
+                        {showAllCategories
+                          ? 'Show Fewer Services'
+                          : `Show All ${SERVICE_CATEGORY_TILES.length} Local Services (+${SERVICE_CATEGORY_TILES.length - 12} more)`}
+                      </button>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </section>
 
           {/* Editorial Two-Column Feature Spotlights (Driven by Real Live Counts Only) */}

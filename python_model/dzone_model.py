@@ -78,6 +78,20 @@ SERVICE_CATEGORIES = [
     "Home Painting & Waterproofing",
     "RO & Water Purifier Care",
     "Smart Locks & CCTV Install",
+    "Mobile & Phone Technician",
+    "Laptop & Computer Technician",
+    "Delivery Boy & Local Courier",
+    "Kooli, Coolie & Daily Helper",
+    "Bike & Two-Wheeler Mechanic",
+    "Car Mechanic & Breakdown Help",
+    "Driver on Demand & Auto/Cab",
+    "Packers, Movers & Tempo Shifting",
+    "Home Maid, Cook & Babysitter",
+    "Laundry, Ironing & Dry Cleaning",
+    "Tailor & Alteration Specialist",
+    "Inverter, UPS & Solar Technician",
+    "Welder, Mason & Civil Works",
+    "Gardener, Catering & Event Helper",
 ]
 
 # Complete baseline corpus covering every built-in D-Zone app feature.
@@ -111,13 +125,18 @@ CORE_APP_FEATURES: List[Dict[str, Any]] = [
         "endpoints": ["/api/agent/intake"],
         "dataStores": [],
         "capabilities": [
-            "8 verified home service categories",
-            "Slot booking, service warranty & provider scheduling",
-            "Service supplier dashboard & booking fulfillment",
+            "22 verified local & home service categories (Mobile/Laptop Tech, Delivery Boys, Kooli/Coolie, Bike/Car Mechanics, Drivers, Movers, Maids, Tailors, Salon, AC, Electrician & more)",
+            "Python Quick-Apply Agent for instant partner onboarding & starter package drafting",
+            "Live Rapido-style surrounding map, slot booking, service warranty & provider scheduling",
+            "Service supplier dashboard, KYC verification & booking fulfillment",
         ],
         "trainingCorpus": (
-            "home services salon spa grooming ac appliance repair cleaning pest control electrician plumber carpenter "
-            "painting waterproofing ro water purifier smart locks cctv service provider booking warranty slots"
+            "home services local services mobile technician phone repair laptop computer technician delivery boy rider courier "
+            "kooli cooli coolie daily helper labor loading unloading bike mechanic two wheeler puncture car mechanic breakdown "
+            "driver auto cab packers movers tempo shifting maid cook babysitter laundry ironing dry cleaning tailor stitching "
+            "inverter ups solar welder mason civil works gardener catering event helper salon spa grooming ac appliance repair "
+            "cleaning pest control electrician plumber carpenter painting waterproofing ro water purifier smart locks cctv "
+            "python apply agent quick onboarding service provider booking warranty slots"
         ),
     },
     {
@@ -360,6 +379,48 @@ SEED_CATEGORY_DOCS: Dict[str, List[str]] = {
     ],
     "Smart Locks & CCTV Install": [
         "cctv camera smart door lock fingerprint wifi security video doorbell install",
+    ],
+    "Mobile & Phone Technician": [
+        "mobile technician phone repair screen glass display crack battery replacement charging port mic speaker motherboard software unlock iphone android samsung vivo oppo redmi oneplus smartphone repair",
+    ],
+    "Laptop & Computer Technician": [
+        "laptop technician computer pc desktop repair macbook windows os format install ssd ram upgrade keyboard hinge screen wifi router printer networking it support hardware software",
+    ],
+    "Delivery Boy & Local Courier": [
+        "delivery boy delivery partner rider local courier parcel pickup drop kirana grocery food medicine express biker dispatch runner hyperlocal delivery",
+    ],
+    "Kooli, Coolie & Daily Helper": [
+        "kooli cooli coolie hamali daily helper daily wage labour labor mazdoor loading unloading luggage shifting heavy lifting warehouse helper construction helper porter",
+    ],
+    "Bike & Two-Wheeler Mechanic": [
+        "bike mechanic two wheeler scooty scooter activa motorcycle pulsar bullet puncture tyre tube battery jumpstart oil change brake clutch chain engine roadside breakdown servicing",
+    ],
+    "Car Mechanic & Breakdown Help": [
+        "car mechanic four wheeler auto breakdown jumpstart car battery puncture towing car ac servicing oil change denting painting car wash detailing",
+    ],
+    "Driver on Demand & Auto/Cab": [
+        "driver on demand acting driver personal car driver hourly outstation airport drop auto rickshaw cab taxi chauffeur local trip",
+    ],
+    "Packers, Movers & Tempo Shifting": [
+        "packers movers tempo mini truck tata ace house shifting home relocation office move furniture transport luggage shifting",
+    ],
+    "Home Maid, Cook & Babysitter": [
+        "home maid housemaid bai sweeping mopping utensils cook home chef tiffin babysitter nanny elder care patient caretaker domestic help",
+    ],
+    "Laundry, Ironing & Dry Cleaning": [
+        "laundry dhobi ironing steam press dry cleaning wash fold saree roll press curtain carpet stain removal clothes press",
+    ],
+    "Tailor & Alteration Specialist": [
+        "tailor stitching blouse cutting fall pico suit salwar pant alteration zip change boutique dress fitting home measurement",
+    ],
+    "Inverter, UPS & Solar Technician": [
+        "inverter ups battery wiring power backup solar panel installation servicing stabilizer generator voltage repair",
+    ],
+    "Welder, Mason & Civil Works": [
+        "welder grill gate fabrication iron welding mason mistri brick plaster tile fixing flooring waterproofing civil repair construction",
+    ],
+    "Gardener, Catering & Event Helper": [
+        "gardener mali lawn grass cutting plant trimming terrace garden catering cook server event helper tent decoration pandit puja",
     ],
 }
 
@@ -2233,6 +2294,424 @@ def handle_ask(state: Dict[str, Any], prompt: str, snapshot: Dict[str, Any]) -> 
     }
 
 
+SERVICE_APPLY_KEYWORDS: Dict[str, List[str]] = {
+    "Mobile & Phone Technician": [
+        "mobile", "phone", "smartphone", "iphone", "android", "display", "screen", "charging", "touch", "cellphone",
+    ],
+    "Laptop & Computer Technician": [
+        "laptop", "computer", "desktop", "pc", "macbook", "windows", "ssd", "ram", "printer", "wifi", "networking",
+    ],
+    "Delivery Boy & Local Courier": [
+        "delivery", "delivery boy", "rider", "courier", "parcel", "dispatch", "pickup", "drop", "kirana delivery", "runner",
+    ],
+    "Kooli, Coolie & Daily Helper": [
+        "kooli", "cooli", "coolie", "hamali", "helper", "labour", "labor", "mazdoor", "loading", "unloading", "daily wage", "porter",
+    ],
+    "Bike & Two-Wheeler Mechanic": [
+        "bike", "two wheeler", "2 wheeler", "scooty", "scooter", "activa", "motorcycle", "puncture", "bullet", "bike mechanic",
+    ],
+    "Car Mechanic & Breakdown Help": [
+        "car mechanic", "car repair", "four wheeler", "4 wheeler", "towing", "jumpstart", "car wash", "car ac", "car breakdown",
+    ],
+    "Driver on Demand & Auto/Cab": [
+        "driver", "acting driver", "chauffeur", "cab", "taxi", "auto", "outstation", "airport drop",
+    ],
+    "Packers, Movers & Tempo Shifting": [
+        "packers", "movers", "tempo", "shifting", "relocation", "mini truck", "tata ace", "luggage",
+    ],
+    "Home Maid, Cook & Babysitter": [
+        "maid", "housemaid", "cook", "chef", "babysitter", "nanny", "caretaker", "elder care", "housekeeping",
+    ],
+    "Laundry, Ironing & Dry Cleaning": [
+        "laundry", "ironing", "dhobi", "dry clean", "steam press", "wash and fold", "saree press",
+    ],
+    "Tailor & Alteration Specialist": [
+        "tailor", "stitching", "blouse", "alteration", "boutique", "salwar", "fitting",
+    ],
+    "Inverter, UPS & Solar Technician": [
+        "inverter", "ups", "solar", "backup battery", "stabilizer", "generator",
+    ],
+    "Welder, Mason & Civil Works": [
+        "welder", "welding", "mason", "mistri", "tile", "tiles", "civil", "fabrication", "grill", "gate",
+    ],
+    "Gardener, Catering & Event Helper": [
+        "gardener", "mali", "lawn", "garden", "catering", "event", "tent", "decoration", "pandit",
+    ],
+    "Electrician, Plumber & Carpenter": [
+        "electrician", "plumber", "carpenter", "wiring", "switchboard", "pipe", "tap", "leak", "furniture",
+    ],
+    "AC & Appliance Repair": [
+        "ac ", "air conditioner", "fridge", "refrigerator", "washing machine", "microwave", "appliance", "geyser", "tv repair",
+    ],
+    "Cleaning & Pest Control": [
+        "cleaning", "deep clean", "pest", "cockroach", "termite", "sofa clean", "bathroom clean", "sanitization",
+    ],
+    "Home Painting & Waterproofing": [
+        "painter", "painting", "whitewash", "putty", "waterproofing", "wall paint",
+    ],
+    "RO & Water Purifier Care": [
+        "ro ", "water purifier", "aquaguard", "kent", "tds", "filter change",
+    ],
+    "Smart Locks & CCTV Install": [
+        "cctv", "camera", "smart lock", "biometric", "doorbell", "security system",
+    ],
+    "Women's Salon & Spa": [
+        "beautician", "women salon", "bridal", "makeup", "waxing", "facial", "manicure", "pedicure", "mehndi",
+    ],
+    "Men's Salon & Grooming": [
+        "barber", "haircut", "beard", "men salon", "grooming", "shave", "head massage",
+    ],
+}
+
+SERVICE_STARTER_TEMPLATES: Dict[str, Dict[str, Any]] = {
+    "Mobile & Phone Technician": {
+        "title": "Doorstep Smartphone Inspection, Screen & Battery Repair",
+        "description": "Quick mobile diagnostics, broken display/glass replacement, charging port fix, battery swap, and software troubleshooting at your doorstep.",
+        "price": 299, "mrp": 449, "durationMins": 45, "warrantyDays": 30, "stock": 10, "radiusKm": 15,
+        "suffix": "Mobile Care & Tech", "kycHint": "Aadhaar or PAN recommended for verified technician badge.",
+    },
+    "Laptop & Computer Technician": {
+        "title": "Laptop & Desktop Repair, OS Setup & Speed Upgrade",
+        "description": "Complete laptop/PC troubleshooting, Windows/OS setup, SSD & RAM upgrade, overheating cleanup, and home Wi-Fi or printer configuration.",
+        "price": 399, "mrp": 599, "durationMins": 60, "warrantyDays": 30, "stock": 10, "radiusKm": 15,
+        "suffix": "Laptop & IT Solutions", "kycHint": "Aadhaar or PAN recommended for verified IT technician badge.",
+    },
+    "Delivery Boy & Local Courier": {
+        "title": "Express Local Parcel, Kirana & Medicine Pickup/Drop",
+        "description": "Fast doorstep pickup and delivery for local parcels, groceries, food, documents, and urgent medicines across your city.",
+        "price": 99, "mrp": 149, "durationMins": 45, "warrantyDays": 0, "stock": 25, "radiusKm": 15,
+        "suffix": "Express Delivery Partner", "kycHint": "Upload Aadhaar/PAN plus Driving Licence (Secondary ID) to unlock the Delivery Boy Desk immediately.",
+    },
+    "Kooli, Coolie & Daily Helper": {
+        "title": "Kooli / Coolie Helper for Loading, Unloading & Shifting",
+        "description": "Reliable local helper for heavy lifting, furniture/luggage loading-unloading, shop shifting, warehouse support, and daily manual assistance.",
+        "price": 499, "mrp": 650, "durationMins": 180, "warrantyDays": 0, "stock": 15, "radiusKm": 10,
+        "suffix": "Kooli & Helper Services", "kycHint": "Aadhaar or Voter ID is sufficient to start receiving nearby Kooli / Helper alerts.",
+    },
+    "Bike & Two-Wheeler Mechanic": {
+        "title": "Roadside Bike Breakdown, Puncture & Doorstep Servicing",
+        "description": "Instant two-wheeler breakdown rescue, tyre puncture repair, battery jumpstart, engine oil change, brake/clutch tuning, and full bike service.",
+        "price": 249, "mrp": 399, "durationMins": 45, "warrantyDays": 15, "stock": 15, "radiusKm": 15,
+        "suffix": "Bike Mechanic & Rescue", "kycHint": "Aadhaar + Driving Licence recommended for rapid roadside dispatch.",
+    },
+    "Car Mechanic & Breakdown Help": {
+        "title": "Doorstep Car Breakdown Rescue, Jumpstart & Diagnostics",
+        "description": "On-spot car battery jumpstart, puncture fix, AC & engine inspection, minor repairs, and towing coordination anywhere nearby.",
+        "price": 499, "mrp": 749, "durationMins": 60, "warrantyDays": 15, "stock": 10, "radiusKm": 25,
+        "suffix": "Auto Care & Mechanic", "kycHint": "Aadhaar + Driving Licence recommended for roadside auto assistance.",
+    },
+    "Driver on Demand & Auto/Cab": {
+        "title": "Verified Hourly Car Driver / Local City Drop",
+        "description": "Experienced, licensed driver on demand for local city errands, office commute, airport pickup/drop, or outstation family trips.",
+        "price": 399, "mrp": 549, "durationMins": 120, "warrantyDays": 0, "stock": 12, "radiusKm": 25,
+        "suffix": "Verified Driver Services", "kycHint": "Driving Licence is strongly recommended as Primary or Secondary Government Proof.",
+    },
+    "Packers, Movers & Tempo Shifting": {
+        "title": "Local Home / Office Shifting with Mini-Tempo & Crew",
+        "description": "Safe packing, loading, mini-truck transport, and unloading for 1BHK/2BHK shifting, appliances, and commercial goods.",
+        "price": 1499, "mrp": 1999, "durationMins": 180, "warrantyDays": 7, "stock": 8, "radiusKm": 25,
+        "suffix": "Packers & Tempo Movers", "kycHint": "Aadhaar + Driving Licence recommended for shifting & tempo crews.",
+    },
+    "Home Maid, Cook & Babysitter": {
+        "title": "Trusted Home Maid / Daily Cooking Visit",
+        "description": "Hygienic daily housekeeping, floor sweeping & mopping, kitchen cleanup, or fresh home-style cooking visit by verified local staff.",
+        "price": 349, "mrp": 499, "durationMins": 120, "warrantyDays": 0, "stock": 12, "radiusKm": 10,
+        "suffix": "Home Care & Domestic Help", "kycHint": "Aadhaar or Voter ID required for trusted home-entry verification.",
+    },
+    "Laundry, Ironing & Dry Cleaning": {
+        "title": "Doorstep Wash, Fold & Steam Ironing Pickup",
+        "description": "Convenient doorstep garment pickup, fabric-safe washing, crisp steam ironing, and neat return delivery.",
+        "price": 199, "mrp": 299, "durationMins": 60, "warrantyDays": 0, "stock": 20, "radiusKm": 10,
+        "suffix": "Express Laundry & Press", "kycHint": "Aadhaar or PAN required for doorstep pickup partner activation.",
+    },
+    "Tailor & Alteration Specialist": {
+        "title": "Doorstep Measurement, Blouse Stitching & Alterations",
+        "description": "Precision fitting, blouse/suit stitching, pant hemming, zip replacement, and urgent doorstep garment alterations.",
+        "price": 299, "mrp": 449, "durationMins": 60, "warrantyDays": 7, "stock": 12, "radiusKm": 10,
+        "suffix": "Tailor & Boutique Studio", "kycHint": "Aadhaar or PAN required to activate partner bookings.",
+    },
+    "Inverter, UPS & Solar Technician": {
+        "title": "Inverter, UPS Battery Check & Solar Maintenance",
+        "description": "Home inverter installation, battery distilled water & load testing, UPS backup wiring, and solar panel cleaning/servicing.",
+        "price": 349, "mrp": 499, "durationMins": 60, "warrantyDays": 30, "stock": 10, "radiusKm": 15,
+        "suffix": "Power & Solar Tech", "kycHint": "Aadhaar or PAN required for verified technician listing.",
+    },
+    "Welder, Mason & Civil Works": {
+        "title": "Gate Welding, Tile Fixing & Minor Civil Repair Visit",
+        "description": "Skilled iron gate/grill welding, cracked tile replacement, wall plaster patching, and small home masonry work.",
+        "price": 599, "mrp": 799, "durationMins": 120, "warrantyDays": 15, "stock": 10, "radiusKm": 15,
+        "suffix": "Welding & Civil Works", "kycHint": "Aadhaar or Voter ID required for skilled trade onboarding.",
+    },
+    "Gardener, Catering & Event Helper": {
+        "title": "Home Garden Care / Event Setup & Helper Team",
+        "description": "Lawn trimming, terrace plant maintenance, or trained event helpers for home functions, catering setup, and cleanup.",
+        "price": 499, "mrp": 699, "durationMins": 120, "warrantyDays": 0, "stock": 12, "radiusKm": 15,
+        "suffix": "Garden & Event Services", "kycHint": "Aadhaar or PAN required for partner activation.",
+    },
+    "Electrician, Plumber & Carpenter": {
+        "title": "Quick Electrician, Plumber & Carpenter Inspection Visit",
+        "description": "Fast home repair for switches, fans, MCB trips, leaking taps, blocked sinks, door hinges, and furniture fittings.",
+        "price": 249, "mrp": 399, "durationMins": 45, "warrantyDays": 30, "stock": 15, "radiusKm": 15,
+        "suffix": "Home Repair Specialists", "kycHint": "Aadhaar or PAN required for rapid home dispatch.",
+    },
+    "AC & Appliance Repair": {
+        "title": "Split/Window AC Foam-Jet Service & Appliance Check",
+        "description": "Deep AC jet-pump cleaning, cooling gas check, or washing machine, fridge, and microwave repair by trained technicians.",
+        "price": 499, "mrp": 749, "durationMins": 60, "warrantyDays": 30, "stock": 12, "radiusKm": 15,
+        "suffix": "Cooling & Appliance Care", "kycHint": "Aadhaar or PAN required for verified technician onboarding.",
+    },
+    "Cleaning & Pest Control": {
+        "title": "Deep Bathroom, Kitchen & Eco-Safe Pest Control",
+        "description": "Intensive stain removal, degreasing, sanitization, and odorless cockroach/pest treatment for sparkling homes.",
+        "price": 599, "mrp": 899, "durationMins": 90, "warrantyDays": 30, "stock": 10, "radiusKm": 15,
+        "suffix": "Clean & Pest Care", "kycHint": "Aadhaar or PAN required for verified cleaning crew.",
+    },
+    "Home Painting & Waterproofing": {
+        "title": "Wall Painting, Putty Touch-Up & Dampness Inspection",
+        "description": "Clean interior/exterior painting, wall texture, putty finish, and terrace/bathroom seepage waterproofing solutions.",
+        "price": 799, "mrp": 1099, "durationMins": 120, "warrantyDays": 90, "stock": 8, "radiusKm": 25,
+        "suffix": "Painting & Waterproofing", "kycHint": "Aadhaar or PAN required for certified painter listing.",
+    },
+    "RO & Water Purifier Care": {
+        "title": "RO Service, TDS Check & Filter Replacement Visit",
+        "description": "Complete water purifier servicing, TDS calibration, membrane check, and genuine sediment/carbon filter replacement.",
+        "price": 349, "mrp": 499, "durationMins": 45, "warrantyDays": 30, "stock": 12, "radiusKm": 15,
+        "suffix": "RO & Water Care", "kycHint": "Aadhaar or PAN required for verified RO technician.",
+    },
+    "Smart Locks & CCTV Install": {
+        "title": "CCTV Camera & Smart Digital Door Lock Installation",
+        "description": "Professional Wi-Fi CCTV camera mounting, mobile app setup, and biometric smart door lock installation with demo.",
+        "price": 699, "mrp": 999, "durationMins": 90, "warrantyDays": 60, "stock": 10, "radiusKm": 25,
+        "suffix": "Smart Security Tech", "kycHint": "Aadhaar + PAN recommended for security installation partners.",
+    },
+    "Women's Salon & Spa": {
+        "title": "At-Home Facial, Waxing & Grooming Package",
+        "description": "Hygienic at-home salon session using branded single-use kits, sanitized tools, and relaxing spa care.",
+        "price": 599, "mrp": 899, "durationMins": 75, "warrantyDays": 0, "stock": 10, "radiusKm": 10,
+        "suffix": "Beauty & Salon at Home", "kycHint": "Aadhaar or PAN required for verified salon specialist.",
+    },
+    "Men's Salon & Grooming": {
+        "title": "At-Home Haircut, Beard Styling & Head Massage",
+        "description": "Precision haircut, beard trim, and relaxing head massage at home with sanitized pro grooming tools.",
+        "price": 299, "mrp": 449, "durationMins": 45, "warrantyDays": 0, "stock": 12, "radiusKm": 10,
+        "suffix": "Men's Grooming Studio", "kycHint": "Aadhaar or PAN required for verified grooming specialist.",
+    },
+}
+
+KNOWN_INDIAN_CITIES = [
+    "Hyderabad", "Secunderabad", "Bengaluru", "Bangalore", "Mumbai", "Thane", "Navi Mumbai",
+    "Pune", "Delhi", "New Delhi", "Noida", "Gurugram", "Gurgaon", "Faridabad", "Ghaziabad",
+    "Chennai", "Kolkata", "Ahmedabad", "Surat", "Vadodara", "Jaipur", "Lucknow", "Kanpur",
+    "Indore", "Bhopal", "Nagpur", "Visakhapatnam", "Vizag", "Vijayawada", "Guntur", "Tirupati",
+    "Warangal", "Karimnagar", "Khammam", "Nizamabad", "Kochi", "Cochin", "Thiruvananthapuram",
+    "Coimbatore", "Madurai", "Mysuru", "Mysore", "Mangaluru", "Chandigarh", "Ludhiana",
+    "Amritsar", "Patna", "Ranchi", "Bhubaneswar", "Guwahati", "Dehradun", "Raipur", "Nashik",
+    "Aurangabad", "Rajkot", "Jodhpur", "Udaipur", "Varanasi", "Agra", "Prayagraj", "Kakinada",
+    "Yeleswaram", "Rajahmundry", "Rajamahendravaram", "Peddapuram", "Samalkot", "Nellore",
+    "Eluru", "Kurnool", "Ongole", "Anantapur", "Kadapa", "Srikakulam", "Vizianagaram",
+]
+
+
+def snap_radius_km(val: int) -> int:
+    allowed = [5, 10, 15, 25, 40]
+    return min(allowed, key=lambda x: abs(x - val))
+
+
+def assist_service_apply(state: Dict[str, Any], req: Dict[str, Any]) -> Dict[str, Any]:
+    prompt = str(req.get("prompt") or "").strip()[:1000]
+    if not prompt:
+        raise ValueError("Describe your service, skills, city, or PIN code so the Python agent can fill your application.")
+
+    user_name = str(req.get("userName") or "").strip()[:80]
+    current_city = str(req.get("currentCity") or "").strip()[:80]
+    current_area = str(req.get("currentArea") or "").strip()[:80]
+    current_pin = str(req.get("currentPostalCode") or "").strip()[:16]
+
+    lower = f" {prompt.lower()} "
+
+    # 1. Multi-label service category detection (keyword boost + Naive Bayes ML)
+    keyword_scores: Dict[str, float] = {}
+    for cat, kws in SERVICE_APPLY_KEYWORDS.items():
+        score = 0.0
+        for kw in kws:
+            if kw in lower:
+                score += 2.2 if " " in kw.strip() else 1.5
+        if score > 0:
+            keyword_scores[cat] = score
+
+    nb_cat, nb_conf, nb_top = classify_text(state, prompt, SERVICE_CATEGORIES)
+
+    combined: Dict[str, float] = {}
+    for cat, sc in keyword_scores.items():
+        combined[cat] = sc
+    for cat, prob in nb_top:
+        combined[cat] = combined.get(cat, 0.0) + (prob * 1.4)
+
+    ranked = sorted(combined.items(), key=lambda kv: kv[1], reverse=True)
+    matched_categories: List[Dict[str, Any]] = []
+    selected_cats: List[str] = []
+
+    if keyword_scores:
+        # Include all strongly keyword-matched categories (up to 4)
+        max_sc = ranked[0][1] if ranked else 1.0
+        for cat, sc in ranked:
+            if cat in keyword_scores and len(selected_cats) < 4:
+                selected_cats.append(cat)
+                pct = min(0.99, max(0.55, sc / max(max_sc, 1.5)))
+                matched_categories.append({"category": cat, "confidence": round(pct, 2)})
+    if not selected_cats:
+        selected_cats = [nb_cat]
+        matched_categories = [{"category": nb_cat, "confidence": round(max(0.45, nb_conf), 2)}]
+
+    primary_cat = selected_cats[0]
+    template = SERVICE_STARTER_TEMPLATES.get(primary_cat, SERVICE_STARTER_TEMPLATES["Electrician, Plumber & Carpenter"])
+
+    # 2. Extract PIN code (6 digits)
+    pin_match = re.search(r"\b([1-9][0-9]{5})\b", prompt)
+    postal_code = pin_match.group(1) if pin_match else current_pin
+
+    # 3. Extract Indian city
+    city = current_city
+    for known_city in KNOWN_INDIAN_CITIES:
+        if re.search(rf"\b{re.escape(known_city.lower())}\b", lower):
+            city = known_city
+            break
+
+    # 4. Extract locality / area (e.g. "in Madhapur Hyderabad" or "at Kukatpally")
+    area_name = current_area
+    loc_match = re.search(
+        r"\b(?:in|at|near|from|area|locality)\s+([A-Za-z][A-Za-z0-9\s\-]{1,42}?)(?=\s*(?:,|with|for|exp|year|yr|km|pin|\d{6}|₹|rs\.?|$))",
+        prompt,
+        re.IGNORECASE,
+    )
+    if loc_match:
+        raw_loc = loc_match.group(1).strip(" ,.-")
+        # If city appears inside raw_loc, separate area from city
+        if city:
+            stripped = re.sub(rf"\b{re.escape(city)}\b", "", raw_loc, flags=re.IGNORECASE).strip(" ,.-")
+            if len(stripped) >= 2:
+                area_name = stripped.title()[:80]
+            elif not area_name:
+                area_name = city
+        else:
+            parts = [p.strip() for p in re.split(r"[,\s]+", raw_loc) if p.strip()]
+            if len(parts) >= 2:
+                area_name = " ".join(parts[:-1]).title()[:80]
+                city = parts[-1].title()[:80]
+            elif len(parts) == 1:
+                city = parts[0].title()[:80]
+                area_name = city
+    if not area_name and city:
+        area_name = city
+
+    # 5. Extract Owner Name
+    owner_name = user_name
+    name_match = re.search(
+        r"(?:^|\b)(?:i\s*am|i'm|my\s+name\s+is|this\s+is|name\s*[:\-])\s+([A-Za-z][A-Za-z\s]{1,36}?)(?=\s*(?:,|from|in|at|mobile|laptop|bike|car|kooli|cooli|coolie|delivery|driver|plumber|electrician|ac|salon|maid|cook|tailor|welder|mason|gardener|helper|technician|mechanic|with|\d|$))",
+        prompt,
+        re.IGNORECASE,
+    )
+    if name_match:
+        cand_name = name_match.group(1).strip(" ,.-")
+        if 2 <= len(cand_name) <= 60:
+            owner_name = cand_name.title()
+    if not owner_name:
+        owner_name = "Service Partner"
+
+    # 6. Extract Experience Years & Alert Radius
+    exp_match = re.search(r"\b(\d{1,2})\s*\+?\s*(?:years?|yrs?|yr)\b", lower)
+    experience_years = min(60, max(0, int(exp_match.group(1)))) if exp_match else 2
+
+    rad_match = re.search(r"\b(\d{1,3})\s*(?:km|kms|kilometer|kilometres?)\b", lower)
+    radius_km = snap_radius_km(int(rad_match.group(1))) if rad_match else int(template["radiusKm"])
+
+    # 7. Craft Business / Studio Name
+    shop_match = re.search(
+        r"(?:shop|store|studio|business|center|centre|enterprise|name)\s*(?:is|:|-)\s*([A-Za-z0-9][A-Za-z0-9\s&'\-]{2,60}?)(?=\s*(?:,|in|at|\d{6}|$))",
+        prompt,
+        re.IGNORECASE,
+    )
+    if shop_match:
+        business_name = shop_match.group(1).strip(" ,.-")[:80]
+    else:
+        first_name = owner_name.split()[0] if owner_name and owner_name != "Service Partner" else (city or "D-Zone")
+        if len(selected_cats) >= 2 and "Mobile" in selected_cats[0] and "Laptop" in selected_cats[1]:
+            business_name = f"{first_name} Mobile & Laptop Tech"
+        else:
+            business_name = f"{first_name} {template['suffix']}"
+        business_name = business_name[:80]
+
+    # 8. Extract optional price/rate for starter package
+    detected_price = None
+    price_match = re.search(
+        r"(?:₹|rs\.?|inr|rate|price|charge|wage|daily|fee)\s*[:\-]?\s*(\d{2,5})\b|\b(\d{2,5})\s*(?:rs|inr|rupees|per\s*day|per\s*visit)\b",
+        lower,
+    )
+    if price_match:
+        raw_p = price_match.group(1) or price_match.group(2)
+        if raw_p:
+            p_int = int(raw_p)
+            if 49 <= p_int <= 50000:
+                detected_price = p_int
+
+    pkg_price = detected_price if detected_price is not None else int(template["price"])
+    pkg_mrp = max(pkg_price, int(round(pkg_price * 1.25 / 10) * 10)) if detected_price is not None else int(template["mrp"])
+
+    suggested_package = {
+        "category": primary_cat,
+        "title": template["title"],
+        "description": template["description"],
+        "price": pkg_price,
+        "mrp": pkg_mrp,
+        "durationMins": int(template["durationMins"]),
+        "warrantyDays": int(template["warrantyDays"]),
+        "stock": int(template["stock"]),
+    }
+
+    # 9. Auto-train Python ML state (PII-free: category + sanitized skill terms only)
+    safe_tokens = [t for t in tokenize(prompt) if not t.isdigit() and len(t) >= 3][:12]
+    if safe_tokens:
+        train_nb_document(state, primary_cat, " ".join(safe_tokens), weight=2)
+        state["total_events"] = int(state.get("total_events", 0)) + 1
+        state["trained_epochs"] = int(state.get("trained_epochs", 0)) + 1
+        state["last_trained_at"] = now_utc_iso()
+        save_state(state)
+
+    cats_joined = ", ".join(selected_cats)
+    loc_summary = ", ".join(p for p in [area_name, city, postal_code] if p) or "Enter your City/PIN or tap Lock GPS"
+    reply = (
+        f"Python Agent matched {len(selected_cats)} "
+        f"{'category' if len(selected_cats) == 1 else 'categories'}: {cats_joined}. "
+        f"Filled profile for \"{business_name}\" ({experience_years} yr exp · {radius_km} km radar · {loc_summary}) "
+        f"and drafted a starter service package at ₹{pkg_price}."
+    )
+
+    return {
+        "ok": True,
+        "reply": reply,
+        "matchedCategories": matched_categories,
+        "draft": {
+            "businessName": business_name,
+            "ownerName": owner_name,
+            "categories": selected_cats,
+            "city": city,
+            "areaName": area_name,
+            "postalCode": postal_code,
+            "radiusKm": radius_km,
+            "experienceYears": experience_years,
+            "recommendDrivingLicence": primary_cat in (
+                "Delivery Boy & Local Courier",
+                "Driver on Demand & Auto/Cab",
+                "Bike & Two-Wheeler Mechanic",
+                "Car Mechanic & Breakdown Help",
+                "Packers, Movers & Tempo Shifting",
+            ),
+            "kycHint": template["kycHint"],
+            "suggestedPackage": suggested_package,
+        },
+    }
+
+
 def main() -> None:
     try:
         raw_input = sys.stdin.read()
@@ -2273,6 +2752,8 @@ def main() -> None:
             prompt = str(req.get("prompt") or "").strip()
             snapshot = req.get("snapshot") if isinstance(req.get("snapshot"), dict) else {}
             result = handle_ask(state, prompt, snapshot)
+        elif action == "assist_service_apply":
+            result = assist_service_apply(state, req)
         else:
             raise ValueError(f"Unsupported action: {action}")
 

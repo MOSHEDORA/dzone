@@ -920,7 +920,21 @@ export type ServiceCategory =
   | 'Electrician, Plumber & Carpenter'
   | 'Home Painting & Waterproofing'
   | 'RO & Water Purifier Care'
-  | 'Smart Locks & CCTV Install';
+  | 'Smart Locks & CCTV Install'
+  | 'Mobile & Phone Technician'
+  | 'Laptop & Computer Technician'
+  | 'Delivery Boy & Local Courier'
+  | 'Kooli, Coolie & Daily Helper'
+  | 'Bike & Two-Wheeler Mechanic'
+  | 'Car Mechanic & Breakdown Help'
+  | 'Driver on Demand & Auto/Cab'
+  | 'Packers, Movers & Tempo Shifting'
+  | 'Home Maid, Cook & Babysitter'
+  | 'Laundry, Ironing & Dry Cleaning'
+  | 'Tailor & Alteration Specialist'
+  | 'Inverter, UPS & Solar Technician'
+  | 'Welder, Mason & Civil Works'
+  | 'Gardener, Catering & Event Helper';
 
 export const VALID_SERVICE_CATEGORIES: readonly ServiceCategory[] = [
   "Women's Salon & Spa",
@@ -931,6 +945,20 @@ export const VALID_SERVICE_CATEGORIES: readonly ServiceCategory[] = [
   'Home Painting & Waterproofing',
   'RO & Water Purifier Care',
   'Smart Locks & CCTV Install',
+  'Mobile & Phone Technician',
+  'Laptop & Computer Technician',
+  'Delivery Boy & Local Courier',
+  'Kooli, Coolie & Daily Helper',
+  'Bike & Two-Wheeler Mechanic',
+  'Car Mechanic & Breakdown Help',
+  'Driver on Demand & Auto/Cab',
+  'Packers, Movers & Tempo Shifting',
+  'Home Maid, Cook & Babysitter',
+  'Laundry, Ironing & Dry Cleaning',
+  'Tailor & Alteration Specialist',
+  'Inverter, UPS & Solar Technician',
+  'Welder, Mason & Civil Works',
+  'Gardener, Catering & Event Helper',
 ];
 
 export type ServiceBookingStatus =
@@ -965,9 +993,81 @@ export interface ServiceCategoryTileMeta {
 
 export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
   {
+    id: 'Mobile & Phone Technician',
+    shortTitle: 'Mobile Tech',
+    subtitle: 'Screen, Battery, Charging Port & Software',
+    warrantyNote: 'Doorstep & Shop Repair',
+    orbGradient: 'linear-gradient(135deg, #2563EB 0%, #60A5FA 100%)',
+    bubbleTint: 'rgba(37, 99, 235, 0.14)',
+    accentHex: '#1D4ED8',
+  },
+  {
+    id: 'Laptop & Computer Technician',
+    shortTitle: 'Laptop & PC Tech',
+    subtitle: 'Laptop Repair, OS Setup, SSD/RAM & Wi-Fi',
+    warrantyNote: 'Certified IT Techs',
+    orbGradient: 'linear-gradient(135deg, #0F172A 0%, #334155 100%)',
+    bubbleTint: 'rgba(15, 23, 42, 0.14)',
+    accentHex: '#0F172A',
+  },
+  {
+    id: 'Delivery Boy & Local Courier',
+    shortTitle: 'Delivery Boys',
+    subtitle: 'Parcels, Kirana, Food & Medicine Pickup/Drop',
+    warrantyNote: 'KYC Verified Riders',
+    orbGradient: 'linear-gradient(135deg, #EA580C 0%, #FB923C 100%)',
+    bubbleTint: 'rgba(234, 88, 12, 0.14)',
+    accentHex: '#C2410C',
+  },
+  {
+    id: 'Kooli, Coolie & Daily Helper',
+    shortTitle: 'Kooli / Coolie',
+    subtitle: 'Loading, Unloading, Shifting & Daily Labor',
+    warrantyNote: 'Instant Local Helpers',
+    orbGradient: 'linear-gradient(135deg, #B45309 0%, #F59E0B 100%)',
+    bubbleTint: 'rgba(180, 83, 9, 0.15)',
+    accentHex: '#92400E',
+  },
+  {
+    id: 'Bike & Two-Wheeler Mechanic',
+    shortTitle: 'Bike Mechanic',
+    subtitle: 'Puncture, Roadside Breakdown & Servicing',
+    warrantyNote: 'Rapid Roadside Help',
+    orbGradient: 'linear-gradient(135deg, #DC2626 0%, #F87171 100%)',
+    bubbleTint: 'rgba(220, 38, 38, 0.14)',
+    accentHex: '#B91C1C',
+  },
+  {
+    id: 'Car Mechanic & Breakdown Help',
+    shortTitle: 'Car Mechanic',
+    subtitle: 'Battery Jumpstart, Repair, AC & Towing',
+    warrantyNote: 'Trusted Auto Pros',
+    orbGradient: 'linear-gradient(135deg, #374151 0%, #6B7280 100%)',
+    bubbleTint: 'rgba(55, 65, 81, 0.14)',
+    accentHex: '#374151',
+  },
+  {
+    id: 'Electrician, Plumber & Carpenter',
+    shortTitle: 'Electrician & Plumber',
+    subtitle: 'Switchboards, Leaks, Fans & Furniture',
+    warrantyNote: 'Rapid Dispatch',
+    orbGradient: 'linear-gradient(135deg, #D97706 0%, #FBBF24 100%)',
+    bubbleTint: 'rgba(217, 119, 6, 0.15)',
+    accentHex: '#B45309',
+  },
+  {
+    id: 'AC & Appliance Repair',
+    shortTitle: 'AC & Appliances',
+    subtitle: 'Foam-Jet Service, Gas, Fridge & Washer',
+    warrantyNote: 'Verified Technicians',
+    orbGradient: 'linear-gradient(135deg, #0284C7 0%, #38BDF8 100%)',
+    bubbleTint: 'rgba(2, 132, 199, 0.15)',
+    accentHex: '#0369A1',
+  },
+  {
     id: "Women's Salon & Spa",
     shortTitle: "Women's Salon",
-    subtitle: 'Facials, Waxing & Spa at Home',
+    subtitle: 'Facials, Waxing, Bridal & Spa at Home',
     warrantyNote: 'Single-Use Hygiene Kits',
     orbGradient: 'linear-gradient(135deg, #BE185D 0%, #F472B6 100%)',
     bubbleTint: 'rgba(190, 24, 93, 0.14)',
@@ -983,36 +1083,18 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     accentHex: '#334155',
   },
   {
-    id: 'AC & Appliance Repair',
-    shortTitle: 'AC & Appliances',
-    subtitle: 'Foam-Jet Service, Gas & Repair',
-    warrantyNote: 'Verified Technicians',
-    orbGradient: 'linear-gradient(135deg, #0284C7 0%, #38BDF8 100%)',
-    bubbleTint: 'rgba(2, 132, 199, 0.15)',
-    accentHex: '#0369A1',
-  },
-  {
     id: 'Cleaning & Pest Control',
     shortTitle: 'Deep Cleaning',
-    subtitle: 'Bathroom, Kitchen, Sofa & Pest',
+    subtitle: 'Bathroom, Kitchen, Sofa & Pest Control',
     warrantyNote: 'Eco-Safe Chemicals',
     orbGradient: 'linear-gradient(135deg, #059669 0%, #34D399 100%)',
     bubbleTint: 'rgba(5, 150, 105, 0.15)',
     accentHex: '#047857',
   },
   {
-    id: 'Electrician, Plumber & Carpenter',
-    shortTitle: 'Quick Repairs',
-    subtitle: 'Switchboards, Leaks & Hinges',
-    warrantyNote: 'Rapid Dispatch',
-    orbGradient: 'linear-gradient(135deg, #D97706 0%, #FBBF24 100%)',
-    bubbleTint: 'rgba(217, 119, 6, 0.15)',
-    accentHex: '#B45309',
-  },
-  {
     id: 'Home Painting & Waterproofing',
     shortTitle: 'Home Painting',
-    subtitle: 'Rooms, Textured Walls & Seepage',
+    subtitle: 'Rooms, Textured Walls & Seepage Care',
     warrantyNote: 'Certified Painters',
     orbGradient: 'linear-gradient(135deg, #9E1B32 0%, #E11D48 100%)',
     bubbleTint: 'rgba(158, 27, 50, 0.14)',
@@ -1021,7 +1103,7 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
   {
     id: 'RO & Water Purifier Care',
     shortTitle: 'RO & Purifier',
-    subtitle: 'Filter Replacement & TDS Check',
+    subtitle: 'Filter Replacement, Membrane & TDS Check',
     warrantyNote: 'Genuine Spare Parts',
     orbGradient: 'linear-gradient(135deg, #0F766E 0%, #2DD4BF 100%)',
     bubbleTint: 'rgba(15, 118, 110, 0.15)',
@@ -1029,12 +1111,84 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
   },
   {
     id: 'Smart Locks & CCTV Install',
-    shortTitle: 'Smart Home Tech',
-    subtitle: 'Digital Door Locks & Wi-Fi CCTV',
+    shortTitle: 'CCTV & Smart Locks',
+    subtitle: 'Digital Door Locks & Wi-Fi CCTV Setup',
     warrantyNote: 'Verified Security Pros',
     orbGradient: 'linear-gradient(135deg, #4F46E5 0%, #818CF8 100%)',
     bubbleTint: 'rgba(79, 70, 229, 0.15)',
     accentHex: '#4338CA',
+  },
+  {
+    id: 'Driver on Demand & Auto/Cab',
+    shortTitle: 'Drivers & Rides',
+    subtitle: 'Hourly Car Driver, Outstation & Local Drop',
+    warrantyNote: 'DL Verified Drivers',
+    orbGradient: 'linear-gradient(135deg, #0369A1 0%, #0EA5E9 100%)',
+    bubbleTint: 'rgba(3, 105, 161, 0.14)',
+    accentHex: '#0369A1',
+  },
+  {
+    id: 'Packers, Movers & Tempo Shifting',
+    shortTitle: 'Packers & Tempo',
+    subtitle: 'Home Shifting, Mini-Truck & Luggage Move',
+    warrantyNote: 'Safe Shifting Crew',
+    orbGradient: 'linear-gradient(135deg, #7C2D12 0%, #EA580C 100%)',
+    bubbleTint: 'rgba(124, 45, 18, 0.14)',
+    accentHex: '#9A3412',
+  },
+  {
+    id: 'Home Maid, Cook & Babysitter',
+    shortTitle: 'Maid & Cook',
+    subtitle: 'Daily Housekeeping, Home Chef & Caretaker',
+    warrantyNote: 'Background Checked',
+    orbGradient: 'linear-gradient(135deg, #9333EA 0%, #C084FC 100%)',
+    bubbleTint: 'rgba(147, 51, 234, 0.14)',
+    accentHex: '#7E22CE',
+  },
+  {
+    id: 'Laundry, Ironing & Dry Cleaning',
+    shortTitle: 'Laundry & Ironing',
+    subtitle: 'Wash & Fold, Steam Press & Dry Cleaning',
+    warrantyNote: 'Doorstep Pickup/Drop',
+    orbGradient: 'linear-gradient(135deg, #0891B2 0%, #22D3EE 100%)',
+    bubbleTint: 'rgba(8, 145, 178, 0.14)',
+    accentHex: '#0E7490',
+  },
+  {
+    id: 'Tailor & Alteration Specialist',
+    shortTitle: 'Tailor & Stitching',
+    subtitle: 'Blouse, Suit Fitting & Urgent Alterations',
+    warrantyNote: 'Home Measurement',
+    orbGradient: 'linear-gradient(135deg, #DB2777 0%, #F472B6 100%)',
+    bubbleTint: 'rgba(219, 39, 119, 0.14)',
+    accentHex: '#BE185D',
+  },
+  {
+    id: 'Inverter, UPS & Solar Technician',
+    shortTitle: 'Inverter & Solar',
+    subtitle: 'Inverter Battery, UPS Wiring & Solar Care',
+    warrantyNote: 'Power Backup Pros',
+    orbGradient: 'linear-gradient(135deg, #CA8A04 0%, #FACC15 100%)',
+    bubbleTint: 'rgba(202, 138, 4, 0.15)',
+    accentHex: '#A16207',
+  },
+  {
+    id: 'Welder, Mason & Civil Works',
+    shortTitle: 'Welder & Mason',
+    subtitle: 'Gate Welding, Tiles, Plaster & Civil Work',
+    warrantyNote: 'Skilled Trade Crew',
+    orbGradient: 'linear-gradient(135deg, #57534E 0%, #A8A29E 100%)',
+    bubbleTint: 'rgba(87, 83, 78, 0.15)',
+    accentHex: '#44403C',
+  },
+  {
+    id: 'Gardener, Catering & Event Helper',
+    shortTitle: 'Garden & Events',
+    subtitle: 'Lawn Care, Event Setup, Catering & Helper',
+    warrantyNote: 'Flexible Local Teams',
+    orbGradient: 'linear-gradient(135deg, #15803D 0%, #4ADE80 100%)',
+    bubbleTint: 'rgba(21, 128, 61, 0.14)',
+    accentHex: '#15803D',
   },
 ];
 
