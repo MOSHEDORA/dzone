@@ -37,6 +37,7 @@ interface VendorNearbyAlertsPanelProps {
   defaultRadiusKm?: number;
   defaultIsOnline?: boolean;
   kycVerifiedOrSubmitted: boolean;
+  onLocationSaved?: (saved: VendorLocationProfile) => Promise<void> | void;
   onAccepted?: (broadcast: GeoVendorBroadcast) => Promise<void> | void;
   onNotify: (msg: string) => void;
 }
@@ -56,6 +57,7 @@ export function VendorNearbyAlertsPanel({
   defaultRadiusKm = 15,
   defaultIsOnline = true,
   kycVerifiedOrSubmitted,
+  onLocationSaved,
   onAccepted,
   onNotify,
 }: VendorNearbyAlertsPanelProps) {
@@ -170,8 +172,8 @@ export function VendorNearbyAlertsPanel({
       setLat(loc.lat);
       setLng(loc.lng);
       setHasCoords(true);
-      if (!city.trim() && loc.city) setCity(loc.city);
-      if (!postalCode.trim() && loc.postalCode) setPostalCode(loc.postalCode);
+      if (loc.city) setCity(loc.city);
+      if (loc.postalCode) setPostalCode(loc.postalCode);
       onNotify(`${loc.message} Save location to apply.`);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Unable to lock location.');
@@ -199,10 +201,16 @@ export function VendorNearbyAlertsPanel({
         isOnline,
       });
       setLocation(saved);
+      setLat(saved.lat);
+      setLng(saved.lng);
+      setHasCoords(saved.hasCoords);
+      if (onLocationSaved) {
+        await onLocationSaved(saved);
+      }
       onNotify(
-        `Location updated (${saved.city || 'India'}${
-          saved.hasCoords ? ' · Exact GPS' : ''
-        }). You will receive nearby ${broadcastType === 'order' ? 'product orders' : 'service requests'} first.`
+        `Location updated (${saved.city || 'India'}${saved.postalCode ? ` · PIN ${saved.postalCode}` : ''}${
+          saved.hasCoords ? ` · ${saved.lat.toFixed(4)}, ${saved.lng.toFixed(4)}` : ''
+        }). Customers nearby can now find you on the live map.`
       );
       void loadAlerts(true);
     } catch (err) {
@@ -341,7 +349,12 @@ export function VendorNearbyAlertsPanel({
         {location && (
           <p className="text-[11px] font-mono text-[#6A625A]">
             Registered coordinates: {location.lat.toFixed(4)}, {location.lng.toFixed(4)} (
-            {location.coordsSource === 'gps' ? 'Exact GPS' : 'City/PIN Geocode'})
+            {location.coordsSource === 'gps'
+              ? 'Exact GPS'
+              : location.coordsSource === 'google_maps'
+                ? 'Google Maps Geocode'
+                : 'City/PIN Geocode'}
+            )
           </p>
         )}
       </form>

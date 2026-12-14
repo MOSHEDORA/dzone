@@ -1286,7 +1286,7 @@ export interface VendorLocationProfile {
   lat: number;
   lng: number;
   hasCoords: boolean;
-  coordsSource: 'gps' | 'city_lookup' | 'pin_lookup' | 'default';
+  coordsSource: 'gps' | 'google_maps' | 'city_lookup' | 'pin_lookup' | 'default';
   baseRadiusKm: number;
   isOnline: boolean;
   updatedAt: string;

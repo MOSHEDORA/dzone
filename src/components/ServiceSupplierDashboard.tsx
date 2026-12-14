@@ -31,7 +31,11 @@ import type { ServiceAgentDraft } from '../lib/agentClient';
 import { fetchDeliveryDispatches } from '../lib/commerceOpsClient';
 import { formatAuthError } from '../lib/firebase';
 import { formatINR, formatTimestamp } from '../lib/format';
-import { detectLocationSmart, upsertVendorLocation } from '../lib/geoDispatchClient';
+import {
+  detectLocationSmart,
+  geocodeLocationInput,
+  upsertVendorLocation,
+} from '../lib/geoDispatchClient';
 import { fetchMyVendorKyc, readFileAsBase64, submitVendorKyc } from '../lib/kycClient';
 import {
   acceptServiceBookingAtomic,
@@ -261,8 +265,9 @@ export function ServiceSupplierDashboard({
         lng: loc.lng,
         hasCoords: true,
       });
-      if (!city.trim() && loc.city) setCity(loc.city);
-      if (!postalCode.trim() && loc.postalCode) setPostalCode(loc.postalCode);
+      if (loc.city) setCity(loc.city);
+      if (loc.postalCode) setPostalCode(loc.postalCode);
+      if (loc.areaName) setAreaName(loc.areaName);
       onNotify(loc.message);
     } catch (err) {
       onNotify(
@@ -326,6 +331,28 @@ export function ServiceSupplierDashboard({
         setSupplierKyc(savedKyc);
       }
 
+      let finalLat = coords.lat;
+      let finalLng = coords.lng;
+      let finalHasCoords = coords.hasCoords && (Math.abs(coords.lat) > 0.001 || Math.abs(coords.lng) > 0.001);
+
+      if (!finalHasCoords) {
+        try {
+          const geo = await geocodeLocationInput({
+            city: city.trim(),
+            postalCode: postalCode.trim(),
+            areaName: areaName.trim(),
+          });
+          if (geo && (Math.abs(geo.lat) > 0.001 || Math.abs(geo.lng) > 0.001)) {
+            finalLat = geo.lat;
+            finalLng = geo.lng;
+            finalHasCoords = true;
+            setCoords({ lat: finalLat, lng: finalLng, hasCoords: true });
+          }
+        } catch {
+          // Non-blocking fallback
+        }
+      }
+
       await saveServiceProviderProfile(firebaseUser.uid, providerProfile, {
         businessName,
         ownerName,
@@ -333,9 +360,9 @@ export function ServiceSupplierDashboard({
         city,
         areaName,
         postalCode,
-        lat: coords.lat,
-        lng: coords.lng,
-        hasCoords: coords.hasCoords,
+        lat: finalLat,
+        lng: finalLng,
+        hasCoords: finalHasCoords,
         radiusKm,
         experienceYears,
         isOnline: providerProfile ? providerProfile.isOnline : true,
@@ -349,16 +376,16 @@ export function ServiceSupplierDashboard({
         city,
         areaName,
         postalCode,
-        lat: coords.lat,
-        lng: coords.lng,
-        hasCoords: coords.hasCoords,
+        lat: finalLat,
+        lng: finalLng,
+        hasCoords: finalHasCoords,
         baseRadiusKm: radiusKm,
         isOnline: providerProfile ? providerProfile.isOnline : true,
       }).catch(() => {});
 
       onNotify(
         providerProfile
-          ? 'Service coverage profile updated.'
+          ? 'Service coverage profile & live map coordinates updated.'
           : 'Government Proof submitted and partner profile activated! Nearby service & delivery alerts are live.'
       );
       setActiveTab('alerts');
@@ -1114,6 +1141,27 @@ export function ServiceSupplierDashboard({
             defaultRadiusKm={providerProfile.radiusKm}
             defaultIsOnline={providerProfile.isOnline}
             kycVerifiedOrSubmitted={hasValidSupplierKyc}
+            onLocationSaved={async (saved) => {
+              if (!firebaseUser || !providerProfile) return;
+              try {
+                await saveServiceProviderProfile(firebaseUser.uid, providerProfile, {
+                  businessName: providerProfile.businessName,
+                  ownerName: providerProfile.ownerName,
+                  categories: providerProfile.categories,
+                  city: saved.city || providerProfile.city,
+                  areaName: saved.areaName || providerProfile.areaName,
+                  postalCode: saved.postalCode || providerProfile.postalCode,
+                  lat: saved.lat,
+                  lng: saved.lng,
+                  hasCoords: saved.hasCoords || Math.abs(saved.lat) > 0.001,
+                  radiusKm: Math.max(2, Math.min(100, saved.baseRadiusKm || providerProfile.radiusKm)),
+                  experienceYears: providerProfile.experienceYears,
+                  isOnline: saved.isOnline,
+                });
+              } catch {
+                // Keep server geo-dispatch save even if Firestore transiently fails
+              }
+            }}
             onNotify={onNotify}
           />
           {openAlerts.length === 0 ? (

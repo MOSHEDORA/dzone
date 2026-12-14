@@ -1,4 +1,5 @@
 import type { User } from 'firebase/auth';
+import { Timestamp } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BellRing,
@@ -32,16 +33,22 @@ import {
   createGeoBroadcast,
   detectLocationSmart,
   fetchGeoBroadcasts,
+  fetchOnlineGeoVendors,
+  geocodeLocationInput,
 } from '../lib/geoDispatchClient';
 import {
   cancelServiceBookingByBuyer,
   createServiceBookingWithAlerts,
+  extractPinPrefix,
+  haversineKm,
   matchSurroundingProvidersFromList,
+  normalizeCityKey,
 } from '../lib/serviceEngine';
 import {
   getServiceOfferingStock,
   SERVICE_CATEGORY_TILES,
   SERVICE_TIME_SLOTS,
+  VALID_SERVICE_CATEGORIES,
   type GeoVendorBroadcast,
   type PaymentMethod,
   type ServiceBooking,
@@ -49,8 +56,13 @@ import {
   type ServiceOffering,
   type ServiceProviderProfile,
   type UserProfile,
+  type VendorLocationProfile,
 } from '../types';
 import { GeoBroadcastRadarCard } from './GeoBroadcastRadarCard';
+import {
+  ServiceProvidersRapidoMap,
+  type MapSupplierEntry,
+} from './ServiceProvidersRapidoMap';
 
 interface ServiceBuyerViewProps {
   firebaseUser: User | null;
@@ -114,7 +126,10 @@ export function ServiceBuyerView({
     lng: 0,
     hasCoords: false,
   });
+  const [coordsText, setCoordsText] = useState('');
   const [locatingGps, setLocatingGps] = useState(false);
+  const [pinningSearchLoc, setPinningSearchLoc] = useState(false);
+  const [serverOnlineVendors, setServerOnlineVendors] = useState<VendorLocationProfile[]>([]);
 
   // Booking modal state
   const [selectedOffering, setSelectedOffering] = useState<ServiceOffering | null>(null);
@@ -129,6 +144,24 @@ export function ServiceBuyerView({
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [serviceBroadcasts, setServiceBroadcasts] = useState<GeoVendorBroadcast[]>([]);
+
+  // Load live online service providers registered via the Geo-Dispatch API (auto-geocodes stale PIN/City records)
+  useEffect(() => {
+    let active = true;
+    const loadVendors = () => {
+      void fetchOnlineGeoVendors('service_provider')
+        .then((list) => {
+          if (active) setServerOnlineVendors(list);
+        })
+        .catch(() => {});
+    };
+    loadVendors();
+    const timer = window.setInterval(loadVendors, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (!firebaseUser) {
@@ -176,8 +209,14 @@ export function ServiceBuyerView({
         lng: loc.lng,
         hasCoords: true,
       });
-      if (!city.trim() && loc.city) setCity(loc.city);
-      if (!postalCode.trim() && loc.postalCode) setPostalCode(loc.postalCode);
+      setCoordsText(`${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}`);
+      if (loc.city) setCity(loc.city);
+      if (loc.postalCode) setPostalCode(loc.postalCode);
+      if (!serviceAddress.trim() && loc.formattedAddress) {
+        setServiceAddress(loc.formattedAddress.slice(0, 180));
+      } else if (!serviceAddress.trim() && loc.areaName) {
+        setServiceAddress(loc.areaName);
+      }
       onNotify(loc.message);
     } catch (err) {
       onNotify(
@@ -189,6 +228,137 @@ export function ServiceBuyerView({
       setLocatingGps(false);
     }
   };
+
+  const handlePinLocationLookup = async () => {
+    // Allow direct "lat, lng" coordinate entry as well as City / PIN code geocoding
+    const rawCoordsMatch = coordsText
+      .trim()
+      .match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (rawCoordsMatch) {
+      const lat = Number(rawCoordsMatch[1]);
+      const lng = Number(rawCoordsMatch[2]);
+      if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+        setCoords({ lat, lng, hasCoords: true });
+        onNotify(`Coordinates pinned on map (${lat.toFixed(4)}, ${lng.toFixed(4)}).`);
+        return;
+      }
+    }
+
+    if (!city.trim() && !postalCode.trim()) {
+      await handleDetectGps();
+      return;
+    }
+
+    setPinningSearchLoc(true);
+    try {
+      const geo = await geocodeLocationInput({
+        city: city.trim(),
+        postalCode: postalCode.trim(),
+      });
+      if (geo && (Math.abs(geo.lat) > 0.001 || Math.abs(geo.lng) > 0.001)) {
+        setCoords({ lat: geo.lat, lng: geo.lng, hasCoords: true });
+        setCoordsText(`${geo.lat.toFixed(5)}, ${geo.lng.toFixed(5)}`);
+        if (!city.trim() && geo.city) setCity(geo.city);
+        if (!postalCode.trim() && geo.postalCode) setPostalCode(geo.postalCode);
+        onNotify(
+          `Pinned ${[geo.city || city.trim(), geo.postalCode || postalCode.trim()]
+            .filter(Boolean)
+            .join(' · ')} (${geo.lat.toFixed(4)}, ${geo.lng.toFixed(4)}) on the live map.`
+        );
+      } else {
+        onNotify('Matched specialists by City & PIN code.');
+      }
+    } catch {
+      onNotify('Matched specialists by City & PIN code.');
+    } finally {
+      setPinningSearchLoc(false);
+    }
+  };
+
+  // Merge Firestore onlineProviders + server geo-dispatch online vendors so saved suppliers ALWAYS appear
+  const mergedOnlineProviders = useMemo<ServiceProviderProfile[]>(() => {
+    const byId: Record<string, ServiceProviderProfile> = {};
+
+    for (const p of onlineProviders) {
+      if (!p.isOnline) continue;
+      byId[p.providerId] = {
+        ...p,
+        cityKey: p.cityKey || normalizeCityKey(p.city || ''),
+        pinPrefix:
+          p.pinPrefix && p.pinPrefix !== '000'
+            ? p.pinPrefix
+            : extractPinPrefix(p.postalCode || ''),
+      };
+    }
+
+    for (const v of serverOnlineVendors) {
+      if (!v.isOnline) continue;
+      const validCategories = (v.categories || []).filter((c): c is ServiceCategory =>
+        (VALID_SERVICE_CATEGORIES as readonly string[]).includes(c)
+      );
+      const existing = byId[v.vendorId];
+      const serverHasRealCoords =
+        Math.abs(v.lat) > 0.001 &&
+        Math.abs(v.lng) > 0.001 &&
+        (v.hasCoords ||
+          v.coordsSource === 'gps' ||
+          v.coordsSource === 'google_maps' ||
+          v.coordsSource === 'city_lookup');
+
+      if (existing) {
+        const firestoreHasRealCoords =
+          existing.hasCoords &&
+          (Math.abs(existing.lat) > 0.001 || Math.abs(existing.lng) > 0.001);
+        const useServerCoords = serverHasRealCoords && (!firestoreHasRealCoords || v.coordsSource === 'gps' || v.coordsSource === 'google_maps');
+        const nextCity = v.city || existing.city;
+        const nextArea = v.areaName || existing.areaName;
+        const nextPin = v.postalCode || existing.postalCode;
+        byId[v.vendorId] = {
+          ...existing,
+          city: nextCity,
+          cityKey: normalizeCityKey(nextCity || nextArea),
+          areaName: nextArea,
+          postalCode: nextPin,
+          pinPrefix: extractPinPrefix(nextPin),
+          lat: useServerCoords ? v.lat : existing.lat,
+          lng: useServerCoords ? v.lng : existing.lng,
+          hasCoords: useServerCoords ? true : existing.hasCoords,
+          radiusKm: Math.max(existing.radiusKm || 15, v.baseRadiusKm || 15),
+          categories:
+            existing.categories.length > 0
+              ? existing.categories
+              : validCategories.length > 0
+                ? validCategories
+                : ['AC & Appliance Repair'],
+        };
+      } else {
+        const nextCity = v.city || v.areaName || 'India';
+        byId[v.vendorId] = {
+          providerId: v.vendorId,
+          businessName: v.businessName || 'Service Partner',
+          ownerName: v.ownerName || v.businessName || 'Specialist',
+          categories:
+            validCategories.length > 0 ? validCategories : ['AC & Appliance Repair'],
+          city: nextCity,
+          cityKey: normalizeCityKey(nextCity),
+          areaName: v.areaName || nextCity,
+          postalCode: v.postalCode || '',
+          pinPrefix: extractPinPrefix(v.postalCode || ''),
+          lat: v.lat,
+          lng: v.lng,
+          hasCoords: serverHasRealCoords || Math.abs(v.lat) > 0.001,
+          radiusKm: Math.max(5, Math.min(100, v.baseRadiusKm || 15)),
+          experienceYears: 1,
+          isOnline: true,
+          completedJobs: 0,
+          createdAt: Timestamp.now(),
+          updatedAt: Timestamp.now(),
+        };
+      }
+    }
+
+    return Object.values(byId);
+  }, [onlineProviders, serverOnlineVendors]);
 
   // Real live offering counts & real lowest price per category (zero hardcoded numbers)
   const categoryStats = useMemo(() => {
@@ -210,7 +380,7 @@ export function ServiceBuyerView({
   const nearbyCountByCategory = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const tile of SERVICE_CATEGORY_TILES) {
-      counts[tile.id] = matchSurroundingProvidersFromList(onlineProviders, {
+      counts[tile.id] = matchSurroundingProvidersFromList(mergedOnlineProviders, {
         category: tile.id,
         city,
         postalCode,
@@ -220,26 +390,126 @@ export function ServiceBuyerView({
       }).length;
     }
     return counts;
-  }, [onlineProviders, city, postalCode, coords]);
+  }, [mergedOnlineProviders, city, postalCode, coords]);
 
   const totalUniqueNearbyPros = useMemo(() => {
     if (!city.trim() && !postalCode.trim() && !coords.hasCoords) {
-      return onlineProviders.length;
+      return mergedOnlineProviders.length;
     }
-    const ids = new Set<string>();
-    for (const tile of SERVICE_CATEGORY_TILES) {
-      const matched = matchSurroundingProvidersFromList(onlineProviders, {
-        category: tile.id,
-        city,
-        postalCode,
-        lat: coords.lat,
-        lng: coords.lng,
-        hasCoords: coords.hasCoords,
-      });
-      for (const m of matched) ids.add(m.provider.providerId);
+    return matchSurroundingProvidersFromList(mergedOnlineProviders, {
+      category: activeCategory,
+      city,
+      postalCode,
+      lat: coords.lat,
+      lng: coords.lng,
+      hasCoords: coords.hasCoords,
+    }).length;
+  }, [mergedOnlineProviders, activeCategory, city, postalCode, coords]);
+
+  // Build unified Rapido Map entries: matched nearby suppliers first, plus any remaining online suppliers on map
+  const mapSupplierEntries = useMemo<MapSupplierEntry[]>(() => {
+    const hasFilterLocation = Boolean(city.trim() || postalCode.trim() || coords.hasCoords);
+    const matchedList = hasFilterLocation
+      ? matchSurroundingProvidersFromList(mergedOnlineProviders, {
+          category: activeCategory,
+          city,
+          postalCode,
+          lat: coords.lat,
+          lng: coords.lng,
+          hasCoords: coords.hasCoords,
+        })
+      : [];
+    const matchedById: Record<string, (typeof matchedList)[number]> = {};
+    for (const m of matchedList) {
+      matchedById[m.provider.providerId] = m;
     }
-    return ids.size;
-  }, [onlineProviders, city, postalCode, coords]);
+
+    const offeringsByProvider: Record<string, { count: number; minPrice: number | null }> = {};
+    for (const off of liveOfferings) {
+      const prev = offeringsByProvider[off.providerId] || { count: 0, minPrice: null };
+      prev.count += 1;
+      prev.minPrice = prev.minPrice === null ? off.price : Math.min(prev.minPrice, off.price);
+      offeringsByProvider[off.providerId] = prev;
+    }
+
+    const categoryFilteredProviders = mergedOnlineProviders.filter(
+      (p) =>
+        activeCategory === 'All' ||
+        (Array.isArray(p.categories) && p.categories.includes(activeCategory))
+    );
+
+    const entries: MapSupplierEntry[] = categoryFilteredProviders.map((provider) => {
+      const m = matchedById[provider.providerId];
+      const offStat = offeringsByProvider[provider.providerId] || { count: 0, minPrice: null };
+      const buyerValid =
+        coords.hasCoords && (Math.abs(coords.lat) > 0.001 || Math.abs(coords.lng) > 0.001);
+      const provValid = Math.abs(provider.lat) > 0.001 || Math.abs(provider.lng) > 0.001;
+      const dist =
+        m && m.distanceKm >= 0
+          ? m.distanceKm
+          : buyerValid && provValid
+            ? haversineKm(coords.lat, coords.lng, provider.lat, provider.lng)
+            : -1;
+
+      return {
+        provider,
+        distanceKm: dist,
+        matchReason: m ? m.matchReason : 'Active Online',
+        isNearbyMatch: hasFilterLocation ? Boolean(m) : true,
+        offeringCount: offStat.count,
+        startingPrice: offStat.minPrice,
+      };
+    });
+
+    return entries.sort((a, b) => {
+      if (a.isNearbyMatch !== b.isNearbyMatch) return a.isNearbyMatch ? -1 : 1;
+      if (a.distanceKm >= 0 && b.distanceKm >= 0 && a.distanceKm !== b.distanceKm) {
+        return a.distanceKm - b.distanceKm;
+      }
+      return (b.provider.completedJobs || 0) - (a.provider.completedJobs || 0);
+    });
+  }, [mergedOnlineProviders, liveOfferings, activeCategory, city, postalCode, coords]);
+
+  const handleBookFromMapProvider = (entry: MapSupplierEntry) => {
+    const { provider } = entry;
+    const providerOffering = liveOfferings.find(
+      (o) =>
+        o.providerId === provider.providerId &&
+        getServiceOfferingStock(o) > 0 &&
+        (activeCategory === 'All' || o.category === activeCategory)
+    );
+    if (providerOffering) {
+      openBookingModal(providerOffering);
+      return;
+    }
+
+    const chosenCategory: ServiceCategory =
+      activeCategory !== 'All' && provider.categories.includes(activeCategory)
+        ? activeCategory
+        : provider.categories[0] || 'AC & Appliance Repair';
+
+    const directDraftOffering: ServiceOffering = {
+      offeringId: 'direct_request',
+      providerId: provider.providerId,
+      businessName: provider.businessName,
+      category: chosenCategory,
+      title: `${chosenCategory} — Direct Visit & Inspection`,
+      description: `Direct doorstep service request dispatched to ${provider.businessName} (${
+        [provider.areaName, provider.city].filter(Boolean).join(', ')
+      } · PIN ${provider.postalCode}) and nearby online specialists.`,
+      durationMins: 60,
+      price: 499,
+      mrp: 599,
+      warrantyDays: 15,
+      city: provider.city,
+      stock: 10,
+      lastBookingId: '',
+      status: 'active',
+      createdAt: Timestamp.now(),
+      updatedAt: Timestamp.now(),
+    };
+    openBookingModal(directDraftOffering);
+  };
 
   const filteredOfferings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -258,7 +528,7 @@ export function ServiceBuyerView({
 
   const selectedMatchedPros = useMemo(() => {
     if (!selectedOffering) return [];
-    const matched = matchSurroundingProvidersFromList(onlineProviders, {
+    const matched = matchSurroundingProvidersFromList(mergedOnlineProviders, {
       category: selectedOffering.category,
       city,
       postalCode,
@@ -267,7 +537,7 @@ export function ServiceBuyerView({
       hasCoords: coords.hasCoords,
     });
     if (!matched.some((m) => m.provider.providerId === selectedOffering.providerId)) {
-      const ownerOnline = onlineProviders.find(
+      const ownerOnline = mergedOnlineProviders.find(
         (p) => p.providerId === selectedOffering.providerId && p.isOnline
       );
       if (ownerOnline) {
@@ -275,7 +545,7 @@ export function ServiceBuyerView({
       }
     }
     return matched;
-  }, [selectedOffering, onlineProviders, city, postalCode, coords]);
+  }, [selectedOffering, mergedOnlineProviders, city, postalCode, coords]);
 
   const openBookingModal = (offering: ServiceOffering) => {
     if (getServiceOfferingStock(offering) <= 0) {
@@ -430,39 +700,91 @@ export function ServiceBuyerView({
             instantly notifies surrounding online service owners in your area.
           </p>
 
-          {/* Compact Location & Live Radar Strip */}
-          <div className="mt-6 bg-white/95 backdrop-blur-md text-[#171514] p-3 border border-white/40 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
-            <div className="sm:col-span-5 flex items-center gap-2 px-2.5 min-h-[42px] bg-[#FAF9F7] border border-[#E7E3DC]">
-              <MapPin className="w-4 h-4 text-[#9E1B32] shrink-0" />
-              <input
-                type="text"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="Enter your city"
-                aria-label="Service City"
-                className="w-full bg-transparent text-sm text-[#171514] focus:outline-none"
-              />
+          {/* Compact Location, Coordinates & Live Radar Strip */}
+          <div className="mt-6 bg-white/95 backdrop-blur-md text-[#171514] p-3 border border-white/40 space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+              <div className="sm:col-span-4 flex items-center gap-2 px-2.5 min-h-[42px] bg-[#FAF9F7] border border-[#E7E3DC]">
+                <MapPin className="w-4 h-4 text-[#9E1B32] shrink-0" />
+                <input
+                  type="text"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handlePinLocationLookup();
+                    }
+                  }}
+                  placeholder="City or Area (e.g. Kakinada)"
+                  aria-label="Service City"
+                  className="w-full bg-transparent text-sm text-[#171514] focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-3 flex items-center px-2.5 min-h-[42px] bg-[#FAF9F7] border border-[#E7E3DC]">
+                <input
+                  type="text"
+                  value={postalCode}
+                  onChange={(e) => setPostalCode(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handlePinLocationLookup();
+                    }
+                  }}
+                  placeholder="PIN code (e.g. 533001)"
+                  aria-label="Service PIN Code"
+                  className="w-full bg-transparent text-sm font-mono tabular-nums text-[#171514] focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-3 flex items-center px-2.5 min-h-[42px] bg-[#FAF9F7] border border-[#E7E3DC]">
+                <input
+                  type="text"
+                  value={coordsText}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCoordsText(val);
+                    const m = val.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+                    if (m) {
+                      const lat = Number(m[1]);
+                      const lng = Number(m[2]);
+                      if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                        setCoords({ lat, lng, hasCoords: true });
+                      }
+                    }
+                  }}
+                  placeholder="Lat, Lng (optional)"
+                  aria-label="Coordinates Lat Lng"
+                  className="w-full bg-transparent text-xs font-mono tabular-nums text-[#171514] focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => void handlePinLocationLookup()}
+                  disabled={pinningSearchLoc}
+                  className="w-full min-h-[42px] px-3 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <Search className="w-3.5 h-3.5 shrink-0" />
+                  <span>{pinningSearchLoc ? 'Finding...' : 'Find'}</span>
+                </button>
+              </div>
             </div>
-            <div className="sm:col-span-3 flex items-center px-2.5 min-h-[42px] bg-[#FAF9F7] border border-[#E7E3DC]">
-              <input
-                type="text"
-                value={postalCode}
-                onChange={(e) => setPostalCode(e.target.value)}
-                placeholder="PIN code"
-                aria-label="Service PIN Code"
-                className="w-full bg-transparent text-sm font-mono tabular-nums text-[#171514] focus:outline-none"
-              />
-            </div>
-            <div className="sm:col-span-4">
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#EFECE6]">
+              <span className="text-[11px] font-mono text-[#57524C] tabular-nums">
+                {coords.hasCoords
+                  ? `Map Radar Pinned: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`
+                  : 'Enter City, PIN, Lat/Lng or click Use GPS Radar to pin your live map'}
+              </span>
               <button
                 type="button"
-                onClick={handleDetectGps}
+                onClick={() => void handleDetectGps()}
                 disabled={locatingGps}
-                className="w-full min-h-[42px] px-3 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                className="min-h-[34px] px-3 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
               >
                 <LocateFixed className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  {locatingGps ? 'Locating...' : coords.hasCoords ? 'GPS Locked' : 'Use GPS Radar'}
+                  {locatingGps ? 'Locating...' : coords.hasCoords ? 'Update GPS Radar' : 'Use GPS Radar'}
                 </span>
               </button>
             </div>
@@ -474,8 +796,14 @@ export function ServiceBuyerView({
               <span className="tabular-nums">
                 {totalUniqueNearbyPros} online service{' '}
                 {totalUniqueNearbyPros === 1 ? 'owner' : 'owners'}
-                {city.trim() ? ` near ${city.trim()}` : ' active'}
+                {city.trim() || postalCode.trim()
+                  ? ` near ${[city.trim(), postalCode.trim()].filter(Boolean).join(' · ')}`
+                  : ' active'}
               </span>
+            </span>
+            <span className="text-white/40">·</span>
+            <span className="tabular-nums">
+              {mergedOnlineProviders.length} live on map
             </span>
             <span className="text-white/40">·</span>
             <span className="tabular-nums">
@@ -539,6 +867,19 @@ export function ServiceBuyerView({
 
       {subTab === 'browse' ? (
         <>
+          {/* Rapido-Style Live Google Map Showing Available Online Service Suppliers */}
+          <ServiceProvidersRapidoMap
+            buyerLat={coords.lat}
+            buyerLng={coords.lng}
+            buyerHasCoords={coords.hasCoords}
+            buyerLabel={[city.trim(), postalCode.trim()].filter(Boolean).join(' · ')}
+            activeCategory={activeCategory}
+            suppliers={mapSupplierEntries}
+            onBookProvider={handleBookFromMapProvider}
+            onRefreshGps={() => void handleDetectGps()}
+            locatingGps={locatingGps}
+          />
+
           {/* 8 Bubbly Glossy Service Category Tiles */}
           <section className="mb-10">
             <div className="flex items-end justify-between gap-4 mb-4">

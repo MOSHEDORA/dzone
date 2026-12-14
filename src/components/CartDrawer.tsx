@@ -162,8 +162,13 @@ export function CartDrawer({
         postalCode: shippingPostalCode,
       });
       setBuyerGps({ lat: pos.lat, lng: pos.lng, hasGps: true });
-      if (!shippingCity.trim() && pos.city) setShippingCity(pos.city);
-      if (!shippingPostalCode.trim() && pos.postalCode) setShippingPostalCode(pos.postalCode);
+      if (pos.city) setShippingCity(pos.city);
+      if (pos.postalCode) setShippingPostalCode(pos.postalCode);
+      if (!shippingAddress.trim() && pos.formattedAddress) {
+        setShippingAddress(pos.formattedAddress.slice(0, 180));
+      } else if (!shippingAddress.trim() && pos.areaName) {
+        setShippingAddress(pos.areaName);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to lock location.');
     } finally {

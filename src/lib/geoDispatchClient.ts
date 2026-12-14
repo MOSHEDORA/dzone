@@ -25,8 +25,57 @@ export interface SmartDetectedLocation {
   city: string;
   postalCode: string;
   areaName: string;
-  source: 'gps' | 'nominatim' | 'network_ip' | 'city_lookup' | 'pin_lookup' | 'default';
+  formattedAddress: string;
+  source:
+    | 'gps'
+    | 'google_maps'
+    | 'nominatim'
+    | 'network_ip'
+    | 'city_lookup'
+    | 'pin_lookup'
+    | 'default';
   message: string;
+}
+
+function notifyGmpQuotaExceeded(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+  }
+}
+
+export async function reverseGeocodeCoordinates(
+  lat: number,
+  lng: number
+): Promise<{
+  city: string;
+  postalCode: string;
+  areaName: string;
+  formattedAddress: string;
+  source: SmartDetectedLocation['source'];
+}> {
+  const qs = new URLSearchParams({
+    lat: String(lat),
+    lng: String(lng),
+  });
+  const res = await fetch(`/api/geo-dispatch/reverse-geocode?${qs.toString()}`);
+  const data = (await res.json().catch(() => ({}))) as {
+    city?: string;
+    postalCode?: string;
+    areaName?: string;
+    formattedAddress?: string;
+    source?: SmartDetectedLocation['source'];
+    quotaExceeded?: boolean;
+  };
+  if (res.status === 429 || data.quotaExceeded) {
+    notifyGmpQuotaExceeded();
+  }
+  return {
+    city: String(data.city || '').trim(),
+    postalCode: String(data.postalCode || '').trim(),
+    areaName: String(data.areaName || '').trim(),
+    formattedAddress: String(data.formattedAddress || '').trim(),
+    source: data.source || 'google_maps',
+  };
 }
 
 export async function detectLocationSmart(hint?: {
@@ -38,7 +87,7 @@ export async function detectLocationSmart(hint?: {
   const hintPin = (hint?.postalCode || '').trim();
   const hintArea = (hint?.areaName || '').trim();
 
-  // 1. Try native browser GPS first
+  // 1. Try native browser GPS first, then reverse-geocode lat/lng via Google Maps Geocoding API to fill Pincode, City & Area
   if (typeof navigator !== 'undefined' && navigator.geolocation) {
     try {
       const gps = await new Promise<{ lat: number; lng: number }>((resolve, reject) => {
@@ -49,24 +98,47 @@ export async function detectLocationSmart(hint?: {
               lng: Number(pos.coords.longitude.toFixed(5)),
             }),
           (err) => reject(err),
-          { enableHighAccuracy: true, timeout: 5500, maximumAge: 60000 }
+          { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
         );
       });
+
+      let resolvedCity = hintCity;
+      let resolvedPin = hintPin;
+      let resolvedArea = hintArea;
+      let formattedAddress = '';
+
+      try {
+        const rev = await reverseGeocodeCoordinates(gps.lat, gps.lng);
+        if (rev.city) resolvedCity = rev.city;
+        if (rev.postalCode) resolvedPin = rev.postalCode;
+        if (rev.areaName) resolvedArea = rev.areaName;
+        if (rev.formattedAddress) formattedAddress = rev.formattedAddress;
+      } catch {
+        // Keep GPS coordinates even if reverse-geocode fails
+      }
+
+      const placeParts = [resolvedArea, resolvedCity, resolvedPin ? `PIN ${resolvedPin}` : ''].filter(
+        Boolean
+      );
       return {
         lat: gps.lat,
         lng: gps.lng,
-        city: hintCity,
-        postalCode: hintPin,
-        areaName: hintArea,
+        city: resolvedCity,
+        postalCode: resolvedPin,
+        areaName: resolvedArea,
+        formattedAddress,
         source: 'gps',
-        message: `Live GPS coordinates locked (${gps.lat.toFixed(4)}, ${gps.lng.toFixed(4)}).`,
+        message:
+          placeParts.length > 0
+            ? `GPS locked: ${placeParts.join(', ')} (${gps.lat.toFixed(4)}, ${gps.lng.toFixed(4)}).`
+            : `Live GPS coordinates locked (${gps.lat.toFixed(4)}, ${gps.lng.toFixed(4)}).`,
       };
     } catch {
       // Browser GPS blocked (common inside embedded iframes) or denied — fall back smoothly!
     }
   }
 
-  // 2. Fallback: Resolve exact coordinates via server-side City/PIN or Network IP locator
+  // 2. Fallback: Resolve exact coordinates + official City & Pincode via server-side Google Maps Geocoding / IP locator
   const qs = new URLSearchParams();
   if (hintCity) qs.set('city', hintCity);
   if (hintPin) qs.set('postalCode', hintPin);
@@ -79,10 +151,16 @@ export async function detectLocationSmart(hint?: {
     city?: string;
     postalCode?: string;
     areaName?: string;
+    formattedAddress?: string;
     source?: SmartDetectedLocation['source'];
     label?: string;
+    quotaExceeded?: boolean;
     error?: string;
   };
+
+  if (res.status === 429 || data.quotaExceeded) {
+    notifyGmpQuotaExceeded();
+  }
 
   if (!res.ok || typeof data.lat !== 'number' || typeof data.lng !== 'number') {
     throw new Error(data.error || 'Enter your City & PIN code to lock your location.');
@@ -90,23 +168,27 @@ export async function detectLocationSmart(hint?: {
 
   const resolvedCity = data.city || hintCity;
   const resolvedPin = data.postalCode || hintPin;
+  const resolvedArea = data.areaName || hintArea;
   const placeLabel =
+    [resolvedArea, resolvedCity, resolvedPin ? `PIN ${resolvedPin}` : ''].filter(Boolean).join(', ') ||
     data.label ||
-    [resolvedCity, resolvedPin ? `PIN ${resolvedPin}` : ''].filter(Boolean).join(', ') ||
     'your area';
 
   const source = data.source || 'city_lookup';
   const message =
-    source === 'network_ip'
-      ? `Location detected via network (${placeLabel}) · Coordinates locked (${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}).`
-      : `Location coordinates locked for ${placeLabel} (${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}).`;
+    source === 'google_maps'
+      ? `Location pinned via Google Maps: ${placeLabel} (${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}).`
+      : source === 'network_ip'
+        ? `Location detected via network: ${placeLabel} (${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}).`
+        : `Location locked: ${placeLabel} (${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}).`;
 
   return {
     lat: data.lat,
     lng: data.lng,
     city: resolvedCity,
     postalCode: resolvedPin,
-    areaName: data.areaName || hintArea,
+    areaName: resolvedArea,
+    formattedAddress: data.formattedAddress || '',
     source,
     message,
   };
@@ -166,6 +248,66 @@ export async function fetchMyVendorLocation(
     throw new Error(data.error || 'Unable to load vendor location.');
   }
   return data.location || null;
+}
+
+export async function fetchOnlineGeoVendors(
+  vendorType: GeoVendorType = 'service_provider'
+): Promise<VendorLocationProfile[]> {
+  const res = await fetch(
+    `/api/geo-dispatch/online-vendors?vendorType=${encodeURIComponent(vendorType)}`
+  );
+  const data = (await res.json().catch(() => ({}))) as {
+    vendors?: VendorLocationProfile[];
+    quotaExceeded?: boolean;
+    error?: string;
+  };
+  if (res.status === 429 || data.quotaExceeded) {
+    notifyGmpQuotaExceeded();
+  }
+  if (!res.ok) {
+    throw new Error(data.error || 'Unable to load nearby online vendors.');
+  }
+  return Array.isArray(data.vendors) ? data.vendors : [];
+}
+
+export async function geocodeLocationInput(input: {
+  city?: string;
+  postalCode?: string;
+  areaName?: string;
+}): Promise<SmartDetectedLocation | null> {
+  const qs = new URLSearchParams();
+  if (input.city?.trim()) qs.set('city', input.city.trim());
+  if (input.postalCode?.trim()) qs.set('postalCode', input.postalCode.trim());
+  if (input.areaName?.trim()) qs.set('areaName', input.areaName.trim());
+  if (!qs.toString()) return null;
+
+  const res = await fetch(`/api/geo-dispatch/locate?${qs.toString()}`);
+  const data = (await res.json().catch(() => ({}))) as {
+    lat?: number;
+    lng?: number;
+    city?: string;
+    postalCode?: string;
+    areaName?: string;
+    formattedAddress?: string;
+    source?: SmartDetectedLocation['source'];
+    quotaExceeded?: boolean;
+  };
+  if (res.status === 429 || data.quotaExceeded) {
+    notifyGmpQuotaExceeded();
+  }
+  if (!res.ok || typeof data.lat !== 'number' || typeof data.lng !== 'number') {
+    return null;
+  }
+  return {
+    lat: data.lat,
+    lng: data.lng,
+    city: data.city || input.city?.trim() || '',
+    postalCode: data.postalCode || input.postalCode?.trim() || '',
+    areaName: data.areaName || input.areaName?.trim() || '',
+    formattedAddress: data.formattedAddress || '',
+    source: data.source || 'google_maps',
+    message: `Pinned ${data.city || input.city || ''} ${data.postalCode || input.postalCode || ''}`.trim(),
+  };
 }
 
 export async function fetchNearbyVendorPreview(params: {

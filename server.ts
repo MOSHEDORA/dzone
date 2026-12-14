@@ -4461,7 +4461,7 @@ async function startServer() {
     lat: number;
     lng: number;
     hasCoords: boolean;
-    coordsSource: 'gps' | 'city_lookup' | 'pin_lookup' | 'default';
+    coordsSource: 'gps' | 'google_maps' | 'city_lookup' | 'pin_lookup' | 'default';
     baseRadiusKm: number;
     isOnline: boolean;
     updatedAt: string;
@@ -4597,6 +4597,16 @@ async function startServer() {
     varanasi: [25.3176, 82.9739],
     agra: [27.1767, 78.0081],
     prayagraj: [25.4358, 81.8463],
+    kakinada: [16.9891, 82.2475],
+    yeleswaram: [17.2836, 82.1039],
+    rajahmundry: [17.0005, 81.804],
+    rajamahendravaram: [17.0005, 81.804],
+    peddapuram: [17.0764, 82.1381],
+    samalkot: [17.0531, 82.1695],
+    nellore: [14.4426, 79.9865],
+    eluru: [16.7107, 81.0952],
+    kurnool: [15.8281, 78.0373],
+    ongole: [15.5057, 80.0499],
   };
 
   const INDIA_PIN2_COORDS: Record<string, [number, number]> = {
@@ -5299,18 +5309,406 @@ async function startServer() {
     geoEscalationTimer.unref();
   }
 
-  // 0. GET /api/geo-dispatch/locate (Smart fallback when browser GPS is blocked in embedded iframe)
+  // Google Maps Platform Geocoding REST API server-side proxy helpers (avoids browser CORS; CF1)
+  // Doc: https://developers.google.com/maps/documentation/geocoding/requests-reverse-geocoding?utm_campaign=gmp_mcp_codeassist_v1_aistudio
+  const GMP_SOLUTION_ID = 'gmp_mcp_codeassist_v1_aistudio';
+
+  interface ReverseGeoResult {
+    lat: number;
+    lng: number;
+    city: string;
+    postalCode: string;
+    areaName: string;
+    formattedAddress: string;
+    source: 'google_maps' | 'nominatim' | 'city_lookup' | 'pin_lookup' | 'network_ip' | 'default';
+    quotaExceeded?: boolean;
+  }
+
+  function extractIndianComponentsFromGoogle(
+    components: Array<{
+      longText?: string;
+      shortText?: string;
+      long_name?: string;
+      short_name?: string;
+      types?: string[];
+    }>
+  ): { city: string; postalCode: string; areaName: string } {
+    const pick = (...targetTypes: string[]): string => {
+      for (const t of targetTypes) {
+        const match = components.find((c) => Array.isArray(c.types) && c.types.includes(t));
+        const val = (match?.longText || match?.long_name || match?.shortText || match?.short_name || '').trim();
+        if (val) return val;
+      }
+      return '';
+    };
+
+    const postalCode = pick('postal_code').replace(/[^0-9A-Za-z-]/g, '').slice(0, 16);
+    const city = pick(
+      'locality',
+      'postal_town',
+      'administrative_area_level_2',
+      'administrative_area_level_3',
+      'administrative_area_level_1'
+    ).slice(0, 80);
+    const areaName = pick(
+      'sublocality_level_1',
+      'sublocality',
+      'neighborhood',
+      'sublocality_level_2',
+      'route'
+    ).slice(0, 80);
+
+    return { city, postalCode, areaName };
+  }
+
+  async function googleMapsReverseGeocode(
+    lat: number,
+    lng: number
+  ): Promise<ReverseGeoResult | null> {
+    const apiKey = (
+      process.env.VITE_GOOGLE_MAPS_API_KEY ||
+      process.env.GOOGLE_MAPS_API_KEY ||
+      ''
+    ).trim();
+    if (!apiKey) return null;
+
+    // 1. Try Geocoding API v4 structured location endpoint with FieldMask & attribution header
+    try {
+      const v4Url = new URL('https://geocode.googleapis.com/v4/geocode/location');
+      v4Url.searchParams.set('location.latitude', String(lat));
+      v4Url.searchParams.set('location.longitude', String(lng));
+      v4Url.searchParams.set('languageCode', 'en');
+      v4Url.searchParams.set('regionCode', 'IN');
+
+      const v4Res = await fetch(v4Url.toString(), {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask': 'results.placeId,results.formattedAddress,results.addressComponents',
+          'X-Goog-Maps-Solution-ID': GMP_SOLUTION_ID,
+        },
+        signal: AbortSignal.timeout(3500),
+      });
+
+      const v4Json = (await v4Res.json().catch(() => ({}))) as {
+        results?: Array<{
+          formattedAddress?: string;
+          addressComponents?: Array<{ longText?: string; shortText?: string; types?: string[] }>;
+        }>;
+        error?: { status?: string; code?: number };
+      };
+
+      if (v4Res.status === 429 || v4Json.error?.status === 'RESOURCE_EXHAUSTED') {
+        return {
+          lat,
+          lng,
+          city: '',
+          postalCode: '',
+          areaName: '',
+          formattedAddress: '',
+          source: 'google_maps',
+          quotaExceeded: true,
+        };
+      }
+
+      if (v4Res.ok && Array.isArray(v4Json.results) && v4Json.results.length > 0) {
+        let city = '';
+        let postalCode = '';
+        let areaName = '';
+        for (const r of v4Json.results.slice(0, 4)) {
+          const parsed = extractIndianComponentsFromGoogle(r.addressComponents || []);
+          if (!postalCode && parsed.postalCode) postalCode = parsed.postalCode;
+          if (!city && parsed.city) city = parsed.city;
+          if (!areaName && parsed.areaName) areaName = parsed.areaName;
+          if (city && postalCode && areaName) break;
+        }
+        return {
+          lat: Number(lat.toFixed(5)),
+          lng: Number(lng.toFixed(5)),
+          city,
+          postalCode,
+          areaName,
+          formattedAddress: String(v4Json.results[0].formattedAddress || '').slice(0, 200),
+          source: 'google_maps',
+        };
+      }
+    } catch {
+      // Fall through to standard Geocoding REST API JSON endpoint
+    }
+
+    // 2. Fallback to standard Google Maps Geocoding REST API JSON endpoint
+    try {
+      const restUrl = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(
+        `${lat},${lng}`
+      )}&language=en&region=in&key=${encodeURIComponent(apiKey)}`;
+      const restRes = await fetch(restUrl, {
+        headers: { 'X-Goog-Maps-Solution-ID': GMP_SOLUTION_ID },
+        signal: AbortSignal.timeout(3500),
+      });
+      const restJson = (await restRes.json().catch(() => ({}))) as {
+        status?: string;
+        results?: Array<{
+          formatted_address?: string;
+          address_components?: Array<{ long_name?: string; short_name?: string; types?: string[] }>;
+        }>;
+      };
+
+      if (restRes.status === 429 || restJson.status === 'OVER_QUERY_LIMIT') {
+        return {
+          lat,
+          lng,
+          city: '',
+          postalCode: '',
+          areaName: '',
+          formattedAddress: '',
+          source: 'google_maps',
+          quotaExceeded: true,
+        };
+      }
+
+      if (
+        restRes.ok &&
+        restJson.status === 'OK' &&
+        Array.isArray(restJson.results) &&
+        restJson.results.length > 0
+      ) {
+        let city = '';
+        let postalCode = '';
+        let areaName = '';
+        for (const r of restJson.results.slice(0, 4)) {
+          const parsed = extractIndianComponentsFromGoogle(r.address_components || []);
+          if (!postalCode && parsed.postalCode) postalCode = parsed.postalCode;
+          if (!city && parsed.city) city = parsed.city;
+          if (!areaName && parsed.areaName) areaName = parsed.areaName;
+          if (city && postalCode && areaName) break;
+        }
+        return {
+          lat: Number(lat.toFixed(5)),
+          lng: Number(lng.toFixed(5)),
+          city,
+          postalCode,
+          areaName,
+          formattedAddress: String(restJson.results[0].formatted_address || '').slice(0, 200),
+          source: 'google_maps',
+        };
+      }
+    } catch {
+      // Non-fatal; caller falls back cleanly
+    }
+
+    return null;
+  }
+
+  async function googleMapsForwardGeocode(queryText: string): Promise<ReverseGeoResult | null> {
+    const apiKey = (
+      process.env.VITE_GOOGLE_MAPS_API_KEY ||
+      process.env.GOOGLE_MAPS_API_KEY ||
+      ''
+    ).trim();
+    if (!apiKey || !queryText.trim()) return null;
+
+    try {
+      const restUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
+        queryText.trim()
+      )}&components=country:IN&language=en&region=in&key=${encodeURIComponent(apiKey)}`;
+      const restRes = await fetch(restUrl, {
+        headers: { 'X-Goog-Maps-Solution-ID': GMP_SOLUTION_ID },
+        signal: AbortSignal.timeout(3500),
+      });
+      const restJson = (await restRes.json().catch(() => ({}))) as {
+        status?: string;
+        results?: Array<{
+          formatted_address?: string;
+          geometry?: { location?: { lat?: number; lng?: number } };
+          address_components?: Array<{ long_name?: string; short_name?: string; types?: string[] }>;
+        }>;
+      };
+
+      if (restRes.status === 429 || restJson.status === 'OVER_QUERY_LIMIT') {
+        return {
+          lat: 0,
+          lng: 0,
+          city: '',
+          postalCode: '',
+          areaName: '',
+          formattedAddress: '',
+          source: 'google_maps',
+          quotaExceeded: true,
+        };
+      }
+
+      const first = restJson.results?.[0];
+      const lat = first?.geometry?.location?.lat;
+      const lng = first?.geometry?.location?.lng;
+      if (
+        restRes.ok &&
+        restJson.status === 'OK' &&
+        first &&
+        typeof lat === 'number' &&
+        typeof lng === 'number'
+      ) {
+        const parsed = extractIndianComponentsFromGoogle(first.address_components || []);
+        return {
+          lat: Number(lat.toFixed(5)),
+          lng: Number(lng.toFixed(5)),
+          city: parsed.city,
+          postalCode: parsed.postalCode,
+          areaName: parsed.areaName,
+          formattedAddress: String(first.formatted_address || '').slice(0, 200),
+          source: 'google_maps',
+        };
+      }
+    } catch {
+      // Non-fatal
+    }
+    return null;
+  }
+
+  async function nominatimReverseGeocode(lat: number, lng: number): Promise<ReverseGeoResult | null> {
+    try {
+      const nomUrl = `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&lat=${encodeURIComponent(
+        String(lat)
+      )}&lon=${encodeURIComponent(String(lng))}`;
+      const nomRes = await fetch(nomUrl, {
+        headers: { 'User-Agent': 'DZoneMarketplace/1.0' },
+        signal: AbortSignal.timeout(2800),
+      });
+      if (!nomRes.ok) return null;
+      const data = (await nomRes.json()) as {
+        display_name?: string;
+        address?: {
+          postcode?: string;
+          city?: string;
+          town?: string;
+          village?: string;
+          state_district?: string;
+          county?: string;
+          suburb?: string;
+          neighbourhood?: string;
+          road?: string;
+        };
+      };
+      const addr = data.address || {};
+      const city = String(
+        addr.city || addr.town || addr.village || addr.state_district || addr.county || ''
+      )
+        .trim()
+        .slice(0, 80);
+      const postalCode = String(addr.postcode || '')
+        .replace(/[^0-9A-Za-z-]/g, '')
+        .slice(0, 16);
+      const areaName = String(addr.suburb || addr.neighbourhood || addr.road || '')
+        .trim()
+        .slice(0, 80);
+      return {
+        lat: Number(lat.toFixed(5)),
+        lng: Number(lng.toFixed(5)),
+        city,
+        postalCode,
+        areaName,
+        formattedAddress: String(data.display_name || '').slice(0, 200),
+        source: 'nominatim',
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  // 0a. GET /api/geo-dispatch/reverse-geocode?lat=...&lng=... (Converts GPS coordinates -> Pincode, City, Area via Google Maps Geocoding API)
+  app.get('/api/geo-dispatch/reverse-geocode', async (req: Request, res: Response) => {
+    try {
+      const lat = Number(req.query.lat);
+      const lng = Number(req.query.lng);
+      if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lng) ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180
+      ) {
+        res.status(400).json({ error: 'Valid latitude and longitude are required.' });
+        return;
+      }
+
+      const googleResult = await googleMapsReverseGeocode(lat, lng);
+      if (googleResult?.quotaExceeded) {
+        const nomFallback = await nominatimReverseGeocode(lat, lng);
+        res.status(200).json({
+          lat: Number(lat.toFixed(5)),
+          lng: Number(lng.toFixed(5)),
+          city: nomFallback?.city || '',
+          postalCode: nomFallback?.postalCode || '',
+          areaName: nomFallback?.areaName || '',
+          formattedAddress: nomFallback?.formattedAddress || '',
+          source: nomFallback ? 'nominatim' : 'google_maps',
+          quotaExceeded: true,
+        });
+        return;
+      }
+
+      if (googleResult && (googleResult.city || googleResult.postalCode || googleResult.areaName)) {
+        res.json(googleResult);
+        return;
+      }
+
+      const nomResult = await nominatimReverseGeocode(lat, lng);
+      if (nomResult) {
+        res.json(nomResult);
+        return;
+      }
+
+      res.json({
+        lat: Number(lat.toFixed(5)),
+        lng: Number(lng.toFixed(5)),
+        city: '',
+        postalCode: '',
+        areaName: '',
+        formattedAddress: '',
+        source: 'default',
+      });
+    } catch {
+      res.status(500).json({ error: 'Unable to reverse geocode coordinates right now.' });
+    }
+  });
+
+  // 0b. GET /api/geo-dispatch/locate (Smart fallback when browser GPS is blocked in embedded iframe; uses Google Maps Geocoding API)
   app.get('/api/geo-dispatch/locate', async (req: Request, res: Response) => {
     try {
       const city = String(req.query.city || '').trim().slice(0, 80);
       const areaName = String(req.query.areaName || '').trim().slice(0, 80);
-      const postalCode = String(req.query.postalCode || '').replace(/[^0-9A-Za-z\s-]/g, '').trim().slice(0, 16);
+      const postalCode = String(req.query.postalCode || '')
+        .replace(/[^0-9A-Za-z\s-]/g, '')
+        .trim()
+        .slice(0, 16);
 
-      // 1. If user already typed City / Area / PIN, try OpenStreetMap Nominatim for exact locality coordinates
+      // 1. If user already typed City / Area / PIN, resolve exact coordinates + official City & PIN via Google Maps Geocoding API
       const queryParts = [areaName, city, postalCode].filter(Boolean);
       if (queryParts.length > 0) {
+        const gmForward = await googleMapsForwardGeocode(queryParts.join(', '));
+        if (gmForward && !gmForward.quotaExceeded && Math.abs(gmForward.lat) > 0.001) {
+          const finalCity = gmForward.city || city;
+          const finalPin = gmForward.postalCode || postalCode;
+          const finalArea = gmForward.areaName || areaName;
+          res.json({
+            lat: gmForward.lat,
+            lng: gmForward.lng,
+            city: finalCity,
+            postalCode: finalPin,
+            areaName: finalArea,
+            formattedAddress: gmForward.formattedAddress,
+            source: 'google_maps',
+            label: [finalArea, finalCity, finalPin].filter(Boolean).join(', ') || queryParts.join(', '),
+          });
+          return;
+        }
+
+        const quotaFlag = Boolean(gmForward?.quotaExceeded);
+
+        // Fallback to OpenStreetMap Nominatim if Google Maps returned no match or quota reached
         try {
-          const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(
+          const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&countrycodes=in&q=${encodeURIComponent(
             queryParts.join(', ')
           )}`;
           const geoRes = await fetch(nominatimUrl, {
@@ -5322,19 +5720,26 @@ async function startServer() {
               lat?: string;
               lon?: string;
               display_name?: string;
+              address?: { postcode?: string; city?: string; town?: string; suburb?: string };
             }>;
             if (Array.isArray(items) && items.length > 0) {
               const lat = Number(items[0].lat);
               const lng = Number(items[0].lon);
               if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) > 0.001) {
+                const finalCity =
+                  city || items[0].address?.city || items[0].address?.town || '';
+                const finalPin = postalCode || items[0].address?.postcode || '';
+                const finalArea = areaName || items[0].address?.suburb || '';
                 res.json({
                   lat: Number(lat.toFixed(5)),
                   lng: Number(lng.toFixed(5)),
-                  city,
-                  postalCode,
-                  areaName,
+                  city: finalCity,
+                  postalCode: finalPin,
+                  areaName: finalArea,
+                  formattedAddress: String(items[0].display_name || '').slice(0, 200),
                   source: 'nominatim',
-                  label: queryParts.join(', '),
+                  label: [finalCity, finalPin].filter(Boolean).join(', ') || queryParts.join(', '),
+                  ...(quotaFlag ? { quotaExceeded: true } : {}),
                 });
                 return;
               }
@@ -5351,13 +5756,15 @@ async function startServer() {
           city,
           postalCode,
           areaName,
+          formattedAddress: queryParts.join(', '),
           source: local.coordsSource,
           label: queryParts.join(', '),
+          ...(quotaFlag ? { quotaExceeded: true } : {}),
         });
         return;
       }
 
-      // 2. If no City/PIN typed yet, try public client IP lookup (safe fixed endpoint, skips private IPs)
+      // 2. If no City/PIN typed yet, detect approximate coordinates from client IP and enrich exact City & Pincode with Google Maps Reverse Geocoding
       const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
       const rawIp = xff || String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
       const isPrivateIp =
@@ -5387,20 +5794,30 @@ async function startServer() {
               typeof ipData.latitude === 'number' &&
               typeof ipData.longitude === 'number'
             ) {
+              const gmRev = await googleMapsReverseGeocode(ipData.latitude, ipData.longitude);
+              const finalCity =
+                (gmRev && !gmRev.quotaExceeded && gmRev.city) ||
+                String(ipData.city || '').slice(0, 80);
+              const finalPin =
+                (gmRev && !gmRev.quotaExceeded && gmRev.postalCode) ||
+                String(ipData.postal || '').slice(0, 16);
+              const finalArea = (gmRev && !gmRev.quotaExceeded && gmRev.areaName) || '';
               res.json({
                 lat: Number(ipData.latitude.toFixed(5)),
                 lng: Number(ipData.longitude.toFixed(5)),
-                city: String(ipData.city || '').slice(0, 80),
-                postalCode: String(ipData.postal || '').slice(0, 16),
-                areaName: '',
-                source: 'network_ip',
-                label: [ipData.city, ipData.postal].filter(Boolean).join(', ') || 'Network Location',
+                city: finalCity,
+                postalCode: finalPin,
+                areaName: finalArea,
+                formattedAddress: gmRev?.formattedAddress || '',
+                source: gmRev && !gmRev.quotaExceeded ? 'google_maps' : 'network_ip',
+                label: [finalCity, finalPin].filter(Boolean).join(', ') || 'Network Location',
+                ...(gmRev?.quotaExceeded ? { quotaExceeded: true } : {}),
               });
               return;
             }
           }
         } catch {
-          // Fall through to default India hub
+          // Fall through to default hub
         }
       }
 
@@ -5410,7 +5827,8 @@ async function startServer() {
         lng: fallback.lng,
         city: 'Hyderabad',
         postalCode: '500081',
-        areaName: '',
+        areaName: 'Madhapur',
+        formattedAddress: 'Madhapur, Hyderabad, Telangana 500081, India',
         source: 'default',
         label: 'Hyderabad (500081)',
       });
@@ -5442,13 +5860,63 @@ async function startServer() {
       const baseRadiusKm = Math.max(2, Math.min(200, Math.round(Number(body.baseRadiusKm) || 15)));
       const isOnline = body.isOnline === undefined ? true : Boolean(body.isOnline);
 
-      const resolved = resolveGeoCoordinates({
-        lat: body.lat,
-        lng: body.lng,
-        hasCoords: body.hasCoords,
-        city,
-        postalCode,
-      });
+      const rawLat = Number(body.lat);
+      const rawLng = Number(body.lng);
+      const hasExplicitGps =
+        Boolean(body.hasCoords) &&
+        Number.isFinite(rawLat) &&
+        Number.isFinite(rawLng) &&
+        Math.abs(rawLat) > 0.001 &&
+        Math.abs(rawLng) > 0.001 &&
+        rawLat >= -90 &&
+        rawLat <= 90 &&
+        rawLng >= -180 &&
+        rawLng <= 180;
+
+      let resolvedLat = 0;
+      let resolvedLng = 0;
+      let resolvedHasCoords = false;
+      let resolvedSource: ServerVendorLocation['coordsSource'] = 'default';
+
+      if (hasExplicitGps) {
+        resolvedLat = Number(rawLat.toFixed(5));
+        resolvedLng = Number(rawLng.toFixed(5));
+        resolvedHasCoords = true;
+        resolvedSource = 'gps';
+      } else {
+        // Resolve accurate coordinates via Google Maps Forward Geocoding when PIN/City/Area is supplied
+        const geoQuery = [areaName, city, postalCode].filter(Boolean).join(', ');
+        const gGeo = geoQuery ? await googleMapsForwardGeocode(geoQuery) : null;
+        if (gGeo && !gGeo.quotaExceeded && Math.abs(gGeo.lat) > 0.001) {
+          resolvedLat = gGeo.lat;
+          resolvedLng = gGeo.lng;
+          resolvedHasCoords = true;
+          resolvedSource = 'google_maps';
+        } else {
+          const fallback = resolveGeoCoordinates({
+            lat: body.lat,
+            lng: body.lng,
+            hasCoords: false,
+            city: city || areaName,
+            postalCode,
+          });
+          // Also check areaName if city wasn't in the static lookup table
+          const areaFallback =
+            fallback.coordsSource === 'pin_lookup' || fallback.coordsSource === 'default'
+              ? resolveGeoCoordinates({
+                  hasCoords: false,
+                  city: areaName,
+                  postalCode,
+                })
+              : null;
+          const chosen =
+            areaFallback && areaFallback.coordsSource === 'city_lookup' ? areaFallback : fallback;
+          resolvedLat = chosen.lat;
+          resolvedLng = chosen.lng;
+          resolvedHasCoords = chosen.coordsSource === 'city_lookup';
+          resolvedSource = chosen.coordsSource;
+        }
+      }
 
       const nowIso = new Date().toISOString();
       const locations = readJsonArray<ServerVendorLocation>(VENDOR_LOCATIONS_PATH);
@@ -5465,10 +5933,10 @@ async function startServer() {
         city,
         areaName,
         postalCode,
-        lat: resolved.lat,
-        lng: resolved.lng,
-        hasCoords: resolved.hasGps,
-        coordsSource: resolved.coordsSource,
+        lat: resolvedLat,
+        lng: resolvedLng,
+        hasCoords: resolvedHasCoords,
+        coordsSource: resolvedSource,
         baseRadiusKm,
         isOnline,
         updatedAt: nowIso,
@@ -5484,6 +5952,85 @@ async function startServer() {
       res.json({ location: record });
     } catch (error) {
       res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // 1b. GET /api/geo-dispatch/online-vendors?vendorType=service_provider|seller (Public non-PII live map discovery)
+  app.get('/api/geo-dispatch/online-vendors', async (req: Request, res: Response) => {
+    try {
+      const vendorType =
+        String(req.query.vendorType || 'service_provider').trim() === 'seller'
+          ? 'seller'
+          : 'service_provider';
+      const locations = readJsonArray<ServerVendorLocation>(VENDOR_LOCATIONS_PATH);
+      let mutated = false;
+      let quotaExceeded = false;
+
+      // Auto-upgrade any previously saved approximate pin_lookup/default coords via Google Maps Geocoding
+      for (let i = 0; i < locations.length; i += 1) {
+        const v = locations[i];
+        if (!v.isOnline || v.vendorType !== vendorType) continue;
+        if (v.coordsSource === 'pin_lookup' || v.coordsSource === 'default') {
+          const q = [v.areaName, v.city, v.postalCode].filter(Boolean).join(', ');
+          if (q && !quotaExceeded) {
+            const gGeo = await googleMapsForwardGeocode(q);
+            if (gGeo?.quotaExceeded) {
+              quotaExceeded = true;
+            } else if (gGeo && Math.abs(gGeo.lat) > 0.001) {
+              locations[i] = {
+                ...v,
+                lat: gGeo.lat,
+                lng: gGeo.lng,
+                hasCoords: true,
+                coordsSource: 'google_maps',
+              };
+              mutated = true;
+              continue;
+            }
+          }
+          // Static city/area upgrade if Google Maps key unavailable
+          const cityTry = resolveGeoCoordinates({
+            hasCoords: false,
+            city: v.city,
+            postalCode: v.postalCode,
+          });
+          const areaTry = resolveGeoCoordinates({
+            hasCoords: false,
+            city: v.areaName,
+            postalCode: v.postalCode,
+          });
+          const better =
+            cityTry.coordsSource === 'city_lookup'
+              ? cityTry
+              : areaTry.coordsSource === 'city_lookup'
+                ? areaTry
+                : null;
+          if (better) {
+            locations[i] = {
+              ...v,
+              lat: better.lat,
+              lng: better.lng,
+              hasCoords: true,
+              coordsSource: better.coordsSource,
+            };
+            mutated = true;
+          }
+        }
+      }
+
+      if (mutated) {
+        writeJsonArray(VENDOR_LOCATIONS_PATH, locations);
+      }
+
+      const online = locations.filter((v) => v.vendorType === vendorType && v.isOnline);
+      res.json({
+        vendors: online,
+        ...(quotaExceeded ? { quotaExceeded: true } : {}),
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to load online vendors',
+      });
     }
   });
 

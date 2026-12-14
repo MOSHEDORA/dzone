@@ -74,17 +74,59 @@ export interface MatchedSurroundingProvider {
   matchReason: ServiceMatchReason;
 }
 
+const CITY_ALIAS_GROUPS: string[][] = [
+  ['bengaluru', 'bangalore'],
+  ['mumbai', 'bombay'],
+  ['chennai', 'madras'],
+  ['kolkata', 'calcutta'],
+  ['visakhapatnam', 'vizag', 'vishakhapatnam'],
+  ['rajahmundry', 'rajamahendravaram'],
+  ['hyderabad', 'secunderabad', 'cyberabad'],
+  ['gurugram', 'gurgaon'],
+  ['mysuru', 'mysore'],
+  ['mangaluru', 'mangalore'],
+  ['prayagraj', 'allahabad'],
+  ['vadodara', 'baroda'],
+  ['thiruvananthapuram', 'trivandrum'],
+  ['kochi', 'cochin'],
+  ['pune', 'poona'],
+];
+
+function canonicalCityAlias(cityKey: string): string {
+  for (const group of CITY_ALIAS_GROUPS) {
+    if (group.some((alias) => cityKey === alias || cityKey.includes(alias))) {
+      return group[0];
+    }
+  }
+  return cityKey;
+}
+
+function cityOrAreaMatches(targetKey: string, providerCity: string, providerArea: string): boolean {
+  if (!targetKey) return false;
+  const targetCanon = canonicalCityAlias(targetKey);
+  const candidates = [normalizeCityKey(providerCity), normalizeCityKey(providerArea)].filter(Boolean);
+  for (const cand of candidates) {
+    if (cand === targetKey) return true;
+    if (cand.length >= 3 && targetKey.length >= 3) {
+      if (cand.includes(targetKey) || targetKey.includes(cand)) return true;
+    }
+    const candCanon = canonicalCityAlias(cand);
+    if (candCanon === targetCanon) return true;
+  }
+  return false;
+}
+
 /**
  * Match online service owners in the surrounding area for a requested category.
  * Matches via:
- *  1) GPS Haversine distance within provider's configured radiusKm (when both have GPS)
- *  2) Same postal PIN prefix (first 3 digits)
- *  3) Same normalized city name
+ *  1) GPS Haversine distance within provider's configured radiusKm (when both have valid coords)
+ *  2) Exact PIN code or same 3-digit postal PIN prefix
+ *  3) Normalized city OR locality/area name (including Indian city aliases)
  */
 export function matchSurroundingProvidersFromList(
   providers: ServiceProviderProfile[],
   params: {
-    category: ServiceCategory;
+    category: 'All' | ServiceCategory;
     city: string;
     postalCode: string;
     lat: number;
@@ -93,47 +135,87 @@ export function matchSurroundingProvidersFromList(
   }
 ): MatchedSurroundingProvider[] {
   const targetCityKey = normalizeCityKey(params.city);
+  const cleanTargetPin = params.postalCode.replace(/\D/g, '');
   const targetPinPrefix = extractPinPrefix(params.postalCode);
+  const buyerHasValidCoords =
+    params.hasCoords &&
+    Number.isFinite(params.lat) &&
+    Number.isFinite(params.lng) &&
+    (Math.abs(params.lat) > 0.001 || Math.abs(params.lng) > 0.001);
+
   const matched: MatchedSurroundingProvider[] = [];
 
   for (const p of providers) {
     if (!p.isOnline) continue;
-    if (!Array.isArray(p.categories) || !p.categories.includes(params.category)) continue;
+    if (
+      params.category !== 'All' &&
+      (!Array.isArray(p.categories) || !p.categories.includes(params.category))
+    ) {
+      continue;
+    }
 
-    if (params.hasCoords && p.hasCoords) {
-      const km = haversineKm(params.lat, params.lng, p.lat, p.lng);
-      const maxRadius = Math.max(2, Math.min(100, p.radiusKm || 15));
-      if (km <= maxRadius) {
-        matched.push({ provider: p, distanceKm: km, matchReason: 'GPS Nearby' });
+    const providerHasValidCoords =
+      Number.isFinite(p.lat) &&
+      Number.isFinite(p.lng) &&
+      (Math.abs(p.lat) > 0.001 || Math.abs(p.lng) > 0.001) &&
+      (p.hasCoords || Math.abs(p.lat) > 0.001);
+
+    const computedKm =
+      buyerHasValidCoords && providerHasValidCoords
+        ? haversineKm(params.lat, params.lng, p.lat, p.lng)
+        : -1;
+
+    if (computedKm >= 0) {
+      const maxRadius = Math.max(5, Math.min(120, p.radiusKm || 15));
+      if (computedKm <= maxRadius) {
+        matched.push({ provider: p, distanceKm: computedKm, matchReason: 'GPS Nearby' });
         continue;
       }
     }
 
+    const providerCleanPin = String(p.postalCode || '').replace(/\D/g, '');
+    const providerPinPrefix =
+      p.pinPrefix && p.pinPrefix !== '000'
+        ? p.pinPrefix
+        : extractPinPrefix(p.postalCode || '');
+
     if (
-      targetPinPrefix !== '000' &&
-      p.pinPrefix &&
-      p.pinPrefix !== '000' &&
-      p.pinPrefix === targetPinPrefix
+      (cleanTargetPin.length >= 4 &&
+        providerCleanPin.length >= 4 &&
+        providerCleanPin === cleanTargetPin) ||
+      (targetPinPrefix !== '000' &&
+        providerPinPrefix !== '000' &&
+        providerPinPrefix === targetPinPrefix)
     ) {
-      matched.push({ provider: p, distanceKm: -1, matchReason: 'Same PIN Zone' });
+      matched.push({
+        provider: p,
+        distanceKm: computedKm,
+        matchReason: 'Same PIN Zone',
+      });
       continue;
     }
 
-    if (targetCityKey && p.cityKey && p.cityKey === targetCityKey) {
-      matched.push({ provider: p, distanceKm: -1, matchReason: 'Same City' });
+    if (cityOrAreaMatches(targetCityKey, p.cityKey || p.city || '', p.areaName || '')) {
+      matched.push({
+        provider: p,
+        distanceKm: computedKm,
+        matchReason: 'Same City',
+      });
     }
   }
 
   return matched
     .sort((a, b) => {
+      if (a.distanceKm >= 0 && b.distanceKm >= 0 && a.distanceKm !== b.distanceKm) {
+        return a.distanceKm - b.distanceKm;
+      }
       const rank = (m: MatchedSurroundingProvider) =>
         m.matchReason === 'GPS Nearby' ? 0 : m.matchReason === 'Same PIN Zone' ? 1 : 2;
       const rDiff = rank(a) - rank(b);
       if (rDiff !== 0) return rDiff;
-      if (a.distanceKm >= 0 && b.distanceKm >= 0) return a.distanceKm - b.distanceKm;
       return (b.provider.completedJobs || 0) - (a.provider.completedJobs || 0);
     })
-    .slice(0, 15);
+    .slice(0, 30);
 }
 
 /**
@@ -492,24 +574,26 @@ export async function createServiceBookingWithAlerts(input: {
   const platformFee = Math.round(price * PLATFORM_FEE_RATE);
   const providerNetAmount = price - platformFee;
 
-  // Verify live offering stock before creating the booking
+  // Verify live offering stock before creating the booking (skip for direct map requests)
   const offeringRef = doc(db, 'serviceOfferings', input.packageId);
   let offeringStockToDecrement: number | null = null;
-  try {
-    const offSnap = await getDoc(offeringRef);
-    if (offSnap.exists()) {
-      const offData = offSnap.data() as ServiceOffering;
-      const currentStock = getServiceOfferingStock(offData);
-      if (currentStock <= 0) {
-        throw new Error('This service is currently out of stock.');
+  if (input.packageId && input.packageId !== 'direct_request') {
+    try {
+      const offSnap = await getDoc(offeringRef);
+      if (offSnap.exists()) {
+        const offData = offSnap.data() as ServiceOffering;
+        const currentStock = getServiceOfferingStock(offData);
+        if (currentStock <= 0) {
+          throw new Error('This service is currently out of stock.');
+        }
+        offeringStockToDecrement = currentStock;
       }
-      offeringStockToDecrement = currentStock;
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('out of stock')) {
+        throw error;
+      }
+      handleFirestoreError(error, OperationType.GET, `serviceOfferings/${input.packageId}`);
     }
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('out of stock')) {
-      throw error;
-    }
-    handleFirestoreError(error, OperationType.GET, `serviceOfferings/${input.packageId}`);
   }
 
   // Query live online service providers to find all surrounding service owners
