@@ -16,6 +16,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { appConfig } from '../config/appConfig';
 import type { ServiceCategory, ServiceProviderProfile } from '../types';
 
 export interface MapSupplierEntry {
@@ -39,7 +40,7 @@ interface ServiceProvidersRapidoMapProps {
   locatingGps: boolean;
 }
 
-const DEFAULT_INDIA_CENTER = { lat: 17.385, lng: 78.4867 };
+const DEFAULT_INDIA_CENTER = appConfig.maps.defaultCenter;
 
 function isValidCoord(lat: number, lng: number): boolean {
   return (
@@ -236,7 +237,7 @@ export function ServiceProvidersRapidoMap({
   onRefreshGps,
   locatingGps,
 }: ServiceProvidersRapidoMapProps) {
-  const mapsApiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+  const mapsApiKey = appConfig.maps.apiKey;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAllOnline, setShowAllOnline] = useState(true);
   const [recenterTick, setRecenterTick] = useState(0);
@@ -391,10 +392,15 @@ export function ServiceProvidersRapidoMap({
         <div className="lg:col-span-8 relative border-b lg:border-b-0 lg:border-r border-[#EFECE6]">
           <div className="h-[380px] sm:h-[450px] w-full bg-[#F5F3EE] relative">
             {mapsApiKey ? (
-              <APIProvider apiKey={mapsApiKey} libraries={['marker']} language="en" region="IN">
+              <APIProvider
+                apiKey={mapsApiKey}
+                libraries={['marker']}
+                language={appConfig.maps.language}
+                region={appConfig.maps.region}
+              >
                 <GoogleMap
-                  mapId="DEMO_MAP_ID"
-                  internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+                  mapId={appConfig.maps.mapId}
+                  internalUsageAttributionIds={[appConfig.maps.attributionId]}
                   defaultCenter={initialCenter}
                   defaultZoom={12}
                   gestureHandling="greedy"

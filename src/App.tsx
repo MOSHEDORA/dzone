@@ -33,6 +33,7 @@ import { ServiceSupplierDashboard } from './components/ServiceSupplierDashboard'
 import { PortalAccessDeniedModal, SiteFooter } from './components/SiteFooter';
 import { VendorRapidoAlertOverlay } from './components/VendorRapidoAlertOverlay';
 import { WishlistDrawer } from './components/WishlistDrawer';
+import { appConfig } from './config/appConfig';
 import {
   fetchMyAccess,
   logUserTrainingSignal,
@@ -198,7 +199,7 @@ function DivineFashionsApp() {
   const [serverIsAdmin, setServerIsAdmin] = useState(false);
   const [serverIsEmployee, setServerIsEmployee] = useState(false);
   const [employeeRecord, setEmployeeRecord] = useState<SyncedEmployeeRecord | null>(null);
-  const [adminEmails, setAdminEmails] = useState<string[]>(['jpavisualsmedia@gmail.com']);
+  const [adminEmails, setAdminEmails] = useState<string[]>([...appConfig.access.adminEmails]);
 
   const purgedDocsRef = useRef<Set<string>>(new Set());
   const ensuringProfileUidRef = useRef<string | null>(null);
@@ -335,7 +336,7 @@ function DivineFashionsApp() {
         setServerIsAdmin(false);
         setServerIsEmployee(false);
         setEmployeeRecord(null);
-        setAdminEmails(['jpavisualsmedia@gmail.com']);
+        setAdminEmails([...appConfig.access.adminEmails]);
         alertsInitializedRef.current = false;
       } else {
         const primaryAdmin = isAdminEmail(user.email);
@@ -1374,7 +1375,7 @@ function DivineFashionsApp() {
       <PortalAccessDeniedModal
         portal={deniedPortal}
         firebaseUser={firebaseUser}
-        adminEmail={adminEmails[0] || 'jpavisualsmedia@gmail.com'}
+        adminEmail={adminEmails[0] || appConfig.access.primaryAdminEmail}
         onClose={() => setDeniedPortal(null)}
         onSignIn={(requestedPortal) => {
           pendingStaffPortalRef.current = requestedPortal;

@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore';
+import { appConfig } from './config/appConfig';
 
 export type AccountMode = 'buyer' | 'seller';
 export type UserRole =
@@ -9,7 +10,7 @@ export type UserRole =
   | 'employee'
   | 'admin';
 
-export const ADMIN_EMAILS = new Set(['jpavisualsmedia@gmail.com']);
+export const ADMIN_EMAILS = new Set<string>(appConfig.access.adminEmails);
 
 export function isAdminEmail(email?: string | null): boolean {
   if (!email) return false;
@@ -606,7 +607,7 @@ export function inferDefaultVariantMode(
   };
 }
 
-export const PLATFORM_FEE_RATE = 0.08;
+export const PLATFORM_FEE_RATE = appConfig.commerce.platformFeeRate;
 
 // Verbatim schema boundaries synced with firebase-blueprint.json & firestore.rules
 export const SCHEMA_LIMITS = {

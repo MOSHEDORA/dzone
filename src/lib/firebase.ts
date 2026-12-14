@@ -18,8 +18,9 @@ import {
   persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { appConfig } from '../config/appConfig';
 
+const firebaseConfig = appConfig.firebase;
 const app = initializeApp(firebaseConfig);
 
 export let analytics: Analytics | null = null;

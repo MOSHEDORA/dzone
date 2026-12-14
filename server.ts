@@ -1,23 +1,21 @@
-import 'dotenv/config';
 import { GoogleGenAI, ThinkingLevel, Type, type Schema } from '@google/genai';
 import { spawn } from 'child_process';
 import crypto from 'crypto';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { getGeminiApiKey, getGoogleMapsApiKey, serverConfig } from './serverConfig.ts';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __dirname = serverConfig.storage.rootDir;
 
-const FIREBASE_PROJECT_ID = 'dzone-777';
-const PRIMARY_ADMIN_EMAIL = 'jpavisualsmedia@gmail.com';
-const DATA_DIR = path.resolve(__dirname, 'data');
-const ACCESS_REGISTRY_PATH = path.resolve(DATA_DIR, 'access_registry.json');
-const PYTHON_SCRIPT_PATH = path.resolve(__dirname, 'python_model', 'dzone_model.py');
+const FIREBASE_PROJECT_ID = serverConfig.firebase.projectId;
+const PRIMARY_ADMIN_EMAIL = serverConfig.access.primaryAdminEmail;
+const DATA_DIR = serverConfig.storage.dataDir;
+const ACCESS_REGISTRY_PATH = serverConfig.storage.accessRegistryPath;
+const PYTHON_SCRIPT_PATH = serverConfig.storage.pythonScriptPath;
 
-const PORT = Number(process.env.PORT) || 3000;
-const IS_PROD = process.env.NODE_ENV === 'production';
+const PORT = serverConfig.runtime.port;
+const IS_PROD = serverConfig.runtime.isProd;
 
 // Exact schema enumerations aligned with src/types.ts & firestore.rules
 const PRODUCT_CATEGORIES = [
@@ -104,8 +102,8 @@ interface IncomingMessage {
 }
 
 function getGenAIClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
     throw new Error(
       'GEMINI_API_KEY is not configured. Please check your API key in the Settings > Secrets panel.'
     );
@@ -824,7 +822,7 @@ function readAccessRegistry(): AccessRegistry {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     if (!fs.existsSync(ACCESS_REGISTRY_PATH)) {
       const initial: AccessRegistry = {
-        adminEmails: [PRIMARY_ADMIN_EMAIL],
+        adminEmails: [...serverConfig.access.seedAdminEmails],
         employees: [],
         updatedAt: new Date().toISOString(),
       };
@@ -832,7 +830,7 @@ function readAccessRegistry(): AccessRegistry {
       return initial;
     }
     const parsed = JSON.parse(fs.readFileSync(ACCESS_REGISTRY_PATH, 'utf8')) as Partial<AccessRegistry>;
-    const adminSet = new Set<string>([PRIMARY_ADMIN_EMAIL]);
+    const adminSet = new Set<string>(serverConfig.access.seedAdminEmails);
     if (Array.isArray(parsed.adminEmails)) {
       for (const e of parsed.adminEmails) {
         if (typeof e === 'string' && e.includes('@')) {
@@ -847,7 +845,7 @@ function readAccessRegistry(): AccessRegistry {
     };
   } catch {
     return {
-      adminEmails: [PRIMARY_ADMIN_EMAIL],
+      adminEmails: [...serverConfig.access.seedAdminEmails],
       employees: [],
       updatedAt: new Date().toISOString(),
     };
@@ -4445,9 +4443,9 @@ async function startServer() {
     throw new Error('Geo-dispatch data paths must stay confined within DATA_DIR.');
   }
 
-  const GEO_RINGS_KM = [5, 15, 40, 100, 5000] as const;
-  const DEFAULT_RING_TIMEOUT_SECONDS = 45;
-  const DEFAULT_APP_TEAM_TIMEOUT_SECONDS = 120;
+  const GEO_RINGS_KM = serverConfig.geoDispatch.ringsKm;
+  const DEFAULT_RING_TIMEOUT_SECONDS = serverConfig.geoDispatch.defaultRingTimeoutSeconds;
+  const DEFAULT_APP_TEAM_TIMEOUT_SECONDS = serverConfig.geoDispatch.defaultAppTeamTimeoutSeconds;
 
   interface ServerVendorLocation {
     vendorId: string;
@@ -5311,7 +5309,7 @@ async function startServer() {
 
   // Google Maps Platform Geocoding REST API server-side proxy helpers (avoids browser CORS; CF1)
   // Doc: https://developers.google.com/maps/documentation/geocoding/requests-reverse-geocoding?utm_campaign=gmp_mcp_codeassist_v1_aistudio
-  const GMP_SOLUTION_ID = 'gmp_mcp_codeassist_v1_aistudio';
+  const GMP_SOLUTION_ID = serverConfig.maps.solutionId;
 
   interface ReverseGeoResult {
     lat: number;
@@ -5365,11 +5363,7 @@ async function startServer() {
     lat: number,
     lng: number
   ): Promise<ReverseGeoResult | null> {
-    const apiKey = (
-      process.env.VITE_GOOGLE_MAPS_API_KEY ||
-      process.env.GOOGLE_MAPS_API_KEY ||
-      ''
-    ).trim();
+    const apiKey = getGoogleMapsApiKey();
     if (!apiKey) return null;
 
     // 1. Try Geocoding API v4 structured location endpoint with FieldMask & attribution header
@@ -5501,11 +5495,7 @@ async function startServer() {
   }
 
   async function googleMapsForwardGeocode(queryText: string): Promise<ReverseGeoResult | null> {
-    const apiKey = (
-      process.env.VITE_GOOGLE_MAPS_API_KEY ||
-      process.env.GOOGLE_MAPS_API_KEY ||
-      ''
-    ).trim();
+    const apiKey = getGoogleMapsApiKey();
     if (!apiKey || !queryText.trim()) return null;
 
     try {
