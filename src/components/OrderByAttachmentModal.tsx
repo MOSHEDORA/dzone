@@ -78,6 +78,55 @@ async function compressImageIfNeeded(file: File): Promise<UploadAttachmentPayloa
   });
 }
 
+const DRAFT_STORAGE_KEY = 'dzone_attachment_order_draft_v1';
+
+interface AttachmentOrderDraft {
+  desk: 'medicines' | 'kirana';
+  priority: 'urgent' | 'high';
+  attachments: UploadAttachmentPayload[];
+  notes: string;
+  phone: string;
+  addressLine: string;
+  city: string;
+  postalCode: string;
+  preferredPayment: PaymentMethod;
+}
+
+function readSavedDraft(): Partial<AttachmentOrderDraft> | null {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<AttachmentOrderDraft>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedDraft(draft: AttachmentOrderDraft): void {
+  try {
+    window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  } catch {
+    // If large image attachments exceed sessionStorage quota, preserve text fields at minimum
+    try {
+      window.sessionStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({ ...draft, attachments: [] })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+}
+
+function clearSavedDraft(): void {
+  try {
+    window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function OrderByAttachmentModal({
   isOpen,
   initialDesk,
@@ -88,22 +137,86 @@ export function OrderByAttachmentModal({
   onCreated,
   onNotify,
 }: OrderByAttachmentModalProps) {
-  const [desk, setDesk] = useState<'medicines' | 'kirana'>(initialDesk);
-  const [priority, setPriority] = useState<'urgent' | 'high'>('high');
-  const [attachments, setAttachments] = useState<UploadAttachmentPayload[]>([]);
-  const [notes, setNotes] = useState('');
-  const [phone, setPhone] = useState(userProfile?.phone || '');
-  const [addressLine, setAddressLine] = useState(userProfile?.addressLine || '');
-  const [city, setCity] = useState(userProfile?.city || '');
-  const [postalCode, setPostalCode] = useState(userProfile?.postalCode || '');
-  const [preferredPayment, setPreferredPayment] = useState<PaymentMethod>('COD');
+  const initialDraft = readSavedDraft();
+  const [desk, setDesk] = useState<'medicines' | 'kirana'>(
+    initialDraft?.desk === 'medicines' || initialDraft?.desk === 'kirana'
+      ? initialDraft.desk
+      : initialDesk
+  );
+  const [priority, setPriority] = useState<'urgent' | 'high'>(
+    initialDraft?.priority === 'urgent' ? 'urgent' : 'high'
+  );
+  const [attachments, setAttachments] = useState<UploadAttachmentPayload[]>(
+    Array.isArray(initialDraft?.attachments) ? initialDraft.attachments : []
+  );
+  const [notes, setNotes] = useState(typeof initialDraft?.notes === 'string' ? initialDraft.notes : '');
+  const [phone, setPhone] = useState(
+    (typeof initialDraft?.phone === 'string' && initialDraft.phone) || userProfile?.phone || ''
+  );
+  const [addressLine, setAddressLine] = useState(
+    (typeof initialDraft?.addressLine === 'string' && initialDraft.addressLine) ||
+      userProfile?.addressLine ||
+      ''
+  );
+  const [city, setCity] = useState(
+    (typeof initialDraft?.city === 'string' && initialDraft.city) || userProfile?.city || ''
+  );
+  const [postalCode, setPostalCode] = useState(
+    (typeof initialDraft?.postalCode === 'string' && initialDraft.postalCode) ||
+      userProfile?.postalCode ||
+      ''
+  );
+  const [preferredPayment, setPreferredPayment] = useState<PaymentMethod>(
+    initialDraft?.preferredPayment === 'UPI' || initialDraft?.preferredPayment === 'CARD'
+      ? initialDraft.preferredPayment
+      : 'COD'
+  );
   const [submitting, setSubmitting] = useState(false);
   const [createdTicket, setCreatedTicket] = useState<SupportTicket | null>(null);
+  const [restoredAfterAuth, setRestoredAfterAuth] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const wasSignedInRef = useRef<boolean>(isSignedIn);
+
+  // Sync draft to sessionStorage whenever fields or attachments change
+  useEffect(() => {
+    const hasDraftContent =
+      attachments.length > 0 ||
+      notes.trim().length > 0 ||
+      phone.trim().length > 0 ||
+      addressLine.trim().length > 0 ||
+      city.trim().length > 0 ||
+      postalCode.trim().length > 0;
+    if (hasDraftContent) {
+      writeSavedDraft({
+        desk,
+        priority,
+        attachments,
+        notes,
+        phone,
+        addressLine,
+        city,
+        postalCode,
+        preferredPayment,
+      });
+    }
+  }, [desk, priority, attachments, notes, phone, addressLine, city, postalCode, preferredPayment]);
+
+  // Detect transition from guest -> signed-in so we can confirm draft restoration clearly
+  useEffect(() => {
+    if (!wasSignedInRef.current && isSignedIn) {
+      if (attachments.length > 0 || notes.trim().length > 0 || addressLine.trim().length > 0) {
+        setRestoredAfterAuth(true);
+      }
+    }
+    wasSignedInRef.current = isSignedIn;
+  }, [isSignedIn, attachments.length, notes, addressLine]);
 
   useEffect(() => {
     if (isOpen) {
-      setDesk(initialDesk);
+      // Only override desk from trigger button if the user doesn't have an active unsent draft
+      if (attachments.length === 0 && !notes.trim()) {
+        setDesk(initialDesk);
+      }
       setCreatedTicket(null);
       if (userProfile) {
         setPhone((p) => p || userProfile.phone || '');
@@ -202,6 +315,8 @@ export function OrderByAttachmentModal({
       setCreatedTicket(ticket);
       setAttachments([]);
       setNotes('');
+      setRestoredAfterAuth(false);
+      clearSavedDraft();
       onNotify(
         `Sent to ${ticket.routedDeskLabel || 'Support Desk'} (${ticket.ticketNumber}). Our specialist will call you to confirm.`
       );
@@ -280,7 +395,16 @@ export function OrderByAttachmentModal({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="p-6 space-y-5">
+            {restoredAfterAuth && isSignedIn && (
+              <div className="p-3 bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#166534] flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-[#16A34A]" />
+                <span>
+                  Signed in! Your uploaded list and delivery details are preserved below — click{' '}
+                  <strong>Submit List &amp; Request Call</strong> to finish.
+                </span>
+              </div>
+            )}
             {/* Step 1: Select Desk (Medicines vs Kirana) */}
             <div className="grid grid-cols-2 gap-3">
               <button

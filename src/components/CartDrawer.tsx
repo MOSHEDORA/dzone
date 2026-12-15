@@ -15,6 +15,13 @@ import { formatAuthError } from '../lib/firebase';
 import { formatINR } from '../lib/format';
 import { createGeoBroadcast, detectBrowserGps } from '../lib/geoDispatchClient';
 import {
+  attachOrdersToPayment,
+  fetchPaymentGatewayConfig,
+  processRealtimePayment,
+  type PaymentGatewayConfig,
+  type VerifiedPaymentReceipt,
+} from '../lib/paymentClient';
+import {
   placeOrdersFromCart,
   removeCartItem,
   updateCartItemQuantity,
@@ -57,8 +64,11 @@ export function CartDrawer({
   const [shippingPostalCode, setShippingPostalCode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
   const [submitting, setSubmitting] = useState(false);
+  const [paymentStageLabel, setPaymentStageLabel] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmedOrders, setConfirmedOrders] = useState<string[]>([]);
+  const [verifiedReceipt, setVerifiedReceipt] = useState<VerifiedPaymentReceipt | null>(null);
+  const [gatewayConfig, setGatewayConfig] = useState<PaymentGatewayConfig | null>(null);
   const [buyerGps, setBuyerGps] = useState<{ lat: number; lng: number; hasGps: boolean }>({
     lat: 0,
     lng: 0,
@@ -72,6 +82,7 @@ export function CartDrawer({
       if (step === 'confirmed' && cartItems.length > 0) {
         setStep('bag');
       }
+      void fetchPaymentGatewayConfig().then(setGatewayConfig);
     }
   }, [isOpen, cartItems.length, step]);
 
@@ -88,6 +99,7 @@ export function CartDrawer({
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const mrpTotal = cartItems.reduce((sum, item) => sum + item.mrp * item.quantity, 0);
   const totalSavings = Math.max(0, mrpTotal - subtotal);
+  const totalPayable = subtotal >= 1999 ? subtotal : subtotal + 149;
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +118,27 @@ export function CartDrawer({
     }
 
     setSubmitting(true);
+    setVerifiedReceipt(null);
     try {
+      let paymentReceipt: VerifiedPaymentReceipt | null = null;
+      if (paymentMethod === 'UPI' || paymentMethod === 'CARD') {
+        setPaymentStageLabel(
+          paymentMethod === 'UPI'
+            ? 'Opening Real-Time UPI Checkout...'
+            : 'Opening Secure Card Checkout...'
+        );
+        paymentReceipt = await processRealtimePayment({
+          amountInr: totalPayable,
+          method: paymentMethod,
+          purpose: 'product_order',
+          description: `D-Zone Order (${cartItems.length} item${cartItems.length > 1 ? 's' : ''})`,
+          customerName: buyerName,
+          customerEmail: userProfile?.email,
+          customerPhone: buyerPhone,
+        });
+      }
+
+      setPaymentStageLabel('Confirming Order...');
       const createdOrders: CreatedOrderSummary[] = [];
       const orderNumbers = await placeOrdersFromCart({
         buyerId: userId,
@@ -122,6 +154,12 @@ export function CartDrawer({
           createdOrders.push(summary);
         },
       });
+
+      if (paymentReceipt) {
+        void attachOrdersToPayment(paymentReceipt.paymentId, orderNumbers);
+        setVerifiedReceipt(paymentReceipt);
+      }
+
       // Notify closest online sellers first and auto-expand radius if none respond
       for (const ord of createdOrders) {
         void createGeoBroadcast({
@@ -150,6 +188,7 @@ export function CartDrawer({
       setErrorMsg(formatAuthError(err));
     } finally {
       setSubmitting(false);
+      setPaymentStageLabel('');
     }
   };
 
@@ -262,6 +301,17 @@ export function CartDrawer({
                           {num} — Preparing Shipment
                         </p>
                       ))}
+                      {verifiedReceipt && (
+                        <div className="pt-2 mt-2 border-t border-[#E7E3DC] text-xs text-[#166534] space-y-0.5">
+                          <p className="font-semibold">
+                            Paid {formatINR(verifiedReceipt.amountInr)} via{' '}
+                            {verifiedReceipt.instrumentSummary}
+                          </p>
+                          <p className="font-mono text-[11px] text-[#57524C]">
+                            Payment ID: {verifiedReceipt.paymentId}
+                          </p>
+                        </div>
+                      )}
                     </div>
                     <motion.button
                       type="button"
@@ -536,6 +586,23 @@ export function CartDrawer({
                           </motion.button>
                         ))}
                       </div>
+                      <p className="text-[11px] text-[#6A625A] mt-2">
+                        {paymentMethod === 'UPI'
+                          ? 'Instant real-time UPI checkout via GPay, PhonePe, Paytm, BHIM, or UPI QR.'
+                          : paymentMethod === 'CARD'
+                            ? 'Real-time encrypted Visa, Mastercard, and RuPay card checkout with 3DS verification.'
+                            : 'Pay in cash when your order arrives at your doorstep.'}
+                      </p>
+                      {(paymentMethod === 'UPI' || paymentMethod === 'CARD') &&
+                        gatewayConfig &&
+                        !gatewayConfig.configured && (
+                          <p className="text-[11px] text-[#9A3412] bg-[#FFF7ED] border border-[#FED7AA] px-2.5 py-2 mt-2">
+                            Live UPI/Card keys are not configured yet on the server. Add{' '}
+                            <span className="font-mono">RAZORPAY_KEY_ID</span> and{' '}
+                            <span className="font-mono">RAZORPAY_KEY_SECRET</span> in Secrets /
+                            Vercel Env Vars, or select Cash (COD).
+                          </p>
+                        )}
                     </div>
                   </motion.form>
                 )}
@@ -562,9 +629,7 @@ export function CartDrawer({
                   </div>
                   <div className="flex justify-between text-base font-semibold text-[#171514] pt-2 border-t border-[#E7E3DC]">
                     <span>Total Payable</span>
-                    <span className="font-mono tabular-nums">
-                      {formatINR(subtotal >= 1999 ? subtotal : subtotal + 149)}
-                    </span>
+                    <span className="font-mono tabular-nums">{formatINR(totalPayable)}</span>
                   </div>
                 </div>
 
@@ -587,8 +652,10 @@ export function CartDrawer({
                     className="gloss-btn w-full min-h-[48px] bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium disabled:opacity-60 cursor-pointer"
                   >
                     {submitting
-                      ? 'Confirming Order...'
-                      : `Place Order (${paymentMethod}) · ${formatINR(subtotal >= 1999 ? subtotal : subtotal + 149)}`}
+                      ? paymentStageLabel || 'Confirming Order...'
+                      : paymentMethod === 'COD'
+                        ? `Place Order (COD) · ${formatINR(totalPayable)}`
+                        : `Pay ${formatINR(totalPayable)} via ${paymentMethod}`}
                   </motion.button>
                 )}
               </div>

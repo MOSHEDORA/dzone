@@ -187,12 +187,35 @@ export function getGoogleMapsApiKey(): string {
 }
 
 /**
+ * Resolves Razorpay UPI & Card payment gateway credentials dynamically from runtime env secrets.
+ */
+export function getRazorpayConfig() {
+  const keyId = readEnvString('RAZORPAY_KEY_ID', '');
+  const keySecret = readEnvString('RAZORPAY_KEY_SECRET', '');
+  const webhookSecret = readEnvString('RAZORPAY_WEBHOOK_SECRET', '');
+  const configured = Boolean(keyId && keySecret);
+  const mode: 'live' | 'test' | 'unconfigured' = !configured
+    ? 'unconfigured'
+    : keyId.startsWith('rzp_live_')
+      ? 'live'
+      : 'test';
+  return {
+    keyId,
+    keySecret,
+    webhookSecret,
+    configured,
+    mode,
+  };
+}
+
+/**
  * Safe boolean summary of configured integrations (never returns secret values).
  */
 export function getConfigHealthSummary() {
   return {
     hasGeminiApiKey: Boolean(getGeminiApiKey()),
     hasGoogleMapsApiKey: Boolean(getGoogleMapsApiKey()),
+    hasPaymentGateway: getRazorpayConfig().configured,
     hasSmtpConfig: Boolean(serverConfig.smtp.host && serverConfig.smtp.user),
     firebaseProjectId: serverConfig.firebase.projectId,
     geoDispatchRingsKm: [...serverConfig.geoDispatch.ringsKm],

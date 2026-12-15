@@ -50,6 +50,13 @@ import {
   geocodeLocationInput,
 } from '../lib/geoDispatchClient';
 import {
+  attachOrdersToPayment,
+  fetchPaymentGatewayConfig,
+  processRealtimePayment,
+  type PaymentGatewayConfig,
+  type VerifiedPaymentReceipt,
+} from '../lib/paymentClient';
+import {
   runPythonSmartSearch,
   type PythonSmartSearchResponse,
 } from '../lib/pyModelClient';
@@ -207,9 +214,17 @@ export function ServiceBuyerView({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [paymentStageLabel, setPaymentStageLabel] = useState('');
+  const [gatewayConfig, setGatewayConfig] = useState<PaymentGatewayConfig | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [serviceBroadcasts, setServiceBroadcasts] = useState<GeoVendorBroadcast[]>([]);
+
+  useEffect(() => {
+    if (selectedOffering) {
+      void fetchPaymentGatewayConfig().then(setGatewayConfig);
+    }
+  }, [selectedOffering]);
 
   const serviceSuggestions = useMemo(
     () => buildServiceSuggestionPools(liveOfferings, onlineProviders, selectedCategory),
@@ -751,6 +766,25 @@ export function ServiceBuyerView({
 
     setSubmitting(true);
     try {
+      let verifiedReceipt: VerifiedPaymentReceipt | null = null;
+      if (paymentMethod === 'UPI' || paymentMethod === 'CARD') {
+        setPaymentStageLabel(
+          paymentMethod === 'UPI'
+            ? 'Opening Real-Time UPI Checkout...'
+            : 'Opening Secure Card Checkout...'
+        );
+        verifiedReceipt = await processRealtimePayment({
+          amountInr: selectedOffering.price,
+          method: paymentMethod,
+          purpose: 'service_booking',
+          description: `${selectedOffering.title} (${scheduledDate})`,
+          customerName: buyerName,
+          customerEmail: userProfile?.email || firebaseUser.email || undefined,
+          customerPhone: buyerPhone,
+        });
+      }
+
+      setPaymentStageLabel('Notifying Nearby Pros...');
       const result = await createServiceBookingWithAlerts({
         buyerId: firebaseUser.uid,
         buyerName,
@@ -772,6 +806,10 @@ export function ServiceBuyerView({
         scheduledSlot,
         notes,
       });
+
+      if (verifiedReceipt) {
+        void attachOrdersToPayment(verifiedReceipt.paymentId, [result.bookingNumber]);
+      }
 
       void createGeoBroadcast({
         broadcastType: 'service',
@@ -803,17 +841,21 @@ export function ServiceBuyerView({
       setSelectedOffering(null);
       setNotes('');
       setCurrentSection('bookings');
+      const paidPrefix = verifiedReceipt
+        ? `Paid via ${verifiedReceipt.instrumentSummary} (${verifiedReceipt.paymentId}) · `
+        : '';
       onNotify(
         result.notifiedCount > 0
-          ? `Booked ${result.bookingNumber}! Notified ${result.notifiedCount} nearest service ${
+          ? `${paidPrefix}Booked ${result.bookingNumber}! Notified ${result.notifiedCount} nearest service ${
               result.notifiedCount === 1 ? 'owner' : 'owners'
             }.`
-          : `Booked ${result.bookingNumber}! Expanding-radius nearby search started from ${city} (${postalCode}).`
+          : `${paidPrefix}Booked ${result.bookingNumber}! Expanding-radius nearby search started from ${city} (${postalCode}).`
       );
     } catch (err) {
       setBookingError(formatAuthError(err));
     } finally {
       setSubmitting(false);
+      setPaymentStageLabel('');
     }
   };
 
@@ -1868,6 +1910,23 @@ export function ServiceBuyerView({
                       </button>
                     ))}
                   </div>
+                  <p className="text-[11px] text-[#6A625A] mt-1.5">
+                    {paymentMethod === 'UPI'
+                      ? 'Instant real-time UPI checkout (GPay, PhonePe, Paytm, QR).'
+                      : paymentMethod === 'CARD'
+                        ? 'Secure real-time Visa, Mastercard, and RuPay card payment.'
+                        : 'Pay directly after the technician completes the service.'}
+                  </p>
+                  {(paymentMethod === 'UPI' || paymentMethod === 'CARD') &&
+                    gatewayConfig &&
+                    !gatewayConfig.configured && (
+                      <p className="text-[11px] text-[#9A3412] bg-[#FFF7ED] border border-[#FED7AA] rounded-lg px-2.5 py-2 mt-1.5">
+                        Live UPI/Card keys are not configured yet on the server. Add{' '}
+                        <span className="font-mono">RAZORPAY_KEY_ID</span> and{' '}
+                        <span className="font-mono">RAZORPAY_KEY_SECRET</span> in Secrets / Vercel
+                        Env Vars, or choose Pay After Service.
+                      </p>
+                    )}
                 </div>
 
                 <div>
@@ -1905,8 +1964,10 @@ export function ServiceBuyerView({
                     className="h-11 px-6 rounded-lg bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium disabled:opacity-60"
                   >
                     {submitting
-                      ? 'Notifying Nearby Pros...'
-                      : `Confirm & Alert Pros · ${formatINR(selectedOffering.price)}`}
+                      ? paymentStageLabel || 'Notifying Nearby Pros...'
+                      : paymentMethod === 'COD'
+                        ? `Confirm & Alert Pros · ${formatINR(selectedOffering.price)}`
+                        : `Pay ${formatINR(selectedOffering.price)} via ${paymentMethod} & Book`}
                   </button>
                 </div>
               </form>

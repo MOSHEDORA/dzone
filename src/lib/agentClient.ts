@@ -85,6 +85,40 @@ export interface AgentIntakeResponse<TDraft extends AnyAgentDraft = AnyAgentDraf
   fetchedImage?: FetchedAgentImage;
 }
 
+function normalizeAgentErrorMessage(raw: unknown, status: number): string {
+  if (typeof raw === 'string' && raw.trim()) {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(trimmed) as {
+          error?: { code?: number; message?: string; status?: string };
+          message?: string;
+        };
+        const code = parsed.error?.code;
+        const apiStatus = parsed.error?.status;
+        if (code === 503 || apiStatus === 'UNAVAILABLE') {
+          return 'The AI model is experiencing a temporary spike in demand. Please retry in a few seconds.';
+        }
+        if (code === 429 || apiStatus === 'RESOURCE_EXHAUSTED') {
+          return 'AI rate limit reached. Please try again in a moment.';
+        }
+        if (parsed.error?.message) return parsed.error.message;
+        if (parsed.message) return parsed.message;
+      } catch {
+        // Fall through to raw string
+      }
+    }
+    return trimmed;
+  }
+  if (status === 503) {
+    return 'The AI model is experiencing a temporary spike in demand. Please retry in a few seconds.';
+  }
+  if (status === 429) {
+    return 'Agent rate limit reached. Please try again in a moment.';
+  }
+  return 'Could not reach the Listing Agent. Please try again.';
+}
+
 export async function runIntakeAgent<TDraft extends AnyAgentDraft>(params: {
   mode: AgentIntakeMode;
   messages: AgentChatMessage[];
@@ -98,16 +132,17 @@ export async function runIntakeAgent<TDraft extends AnyAgentDraft>(params: {
   });
 
   const data = (await response.json().catch(() => ({}))) as Partial<AgentIntakeResponse<TDraft>> & {
-    error?: string;
+    error?: string | { code?: number; message?: string; status?: string };
   };
 
   if (!response.ok) {
-    throw new Error(
-      data.error ||
-        (response.status === 429
-          ? 'Agent rate limit reached. Please try again in a moment.'
-          : 'Could not reach the Listing Agent. Please try again.')
-    );
+    const rawErr =
+      typeof data.error === 'string'
+        ? data.error
+        : data.error && typeof data.error === 'object'
+          ? JSON.stringify({ error: data.error })
+          : undefined;
+    throw new Error(normalizeAgentErrorMessage(rawErr, response.status));
   }
 
   return {

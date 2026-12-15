@@ -166,6 +166,8 @@ function DivineFashionsApp() {
   const [serviceBuyerSection, setServiceBuyerSection] = useState<ServiceBuyerSection>('find');
   const [supplierTab, setSupplierTab] = useState<SupplierTab>('alerts');
   const pendingRoleAfterAuthRef = useRef<UserRole | null>(null);
+  const pendingResumeAttachmentModalRef = useRef<boolean>(false);
+  const resumedAttachmentAtRef = useRef<number>(0);
 
   const [activeView, setActiveView] = useState<AppView>('shop');
   const [activeCategory, setActiveCategory] = useState<'All' | ProductCategory>('All');
@@ -371,15 +373,51 @@ function DivineFashionsApp() {
         alertsInitializedRef.current = false;
       } else {
         const primaryAdmin = isAdminEmail(user.email);
-        const restored = readSessionRole(user.uid, primaryAdmin, primaryAdmin);
-        setSessionRole(restored);
-        if (restored === 'service_buyer') setActiveView('services');
-        else if (restored === 'service_supplier') setActiveView('service_supplier');
-        else if (restored === 'seller') setActiveView('seller');
-        else if (restored === 'admin') setActiveView('admin');
-        else if (restored === 'employee') setActiveView('employee');
-        else if (restored === 'buyer') setActiveView('shop');
-        else setRolePickerOpen(true);
+        let shouldResumeAttachment = pendingResumeAttachmentModalRef.current;
+        if (!shouldResumeAttachment) {
+          try {
+            shouldResumeAttachment =
+              window.sessionStorage.getItem('dzone_resume_attachment_after_auth') === '1';
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        const pendingRole = pendingRoleAfterAuthRef.current;
+
+        if (shouldResumeAttachment) {
+          pendingResumeAttachmentModalRef.current = false;
+          pendingRoleAfterAuthRef.current = null;
+          resumedAttachmentAtRef.current = Date.now();
+          try {
+            window.sessionStorage.removeItem('dzone_resume_attachment_after_auth');
+          } catch {
+            // Ignore storage errors
+          }
+          writeSessionRole(user.uid, 'buyer');
+          setSessionRole('buyer');
+          setRolePickerOpen(false);
+          setActiveView('shop');
+          setAuthModalOpen(false);
+          setAttachmentModalOpen(true);
+        } else if (pendingRole && pendingRole !== 'admin' && pendingRole !== 'employee') {
+          writeSessionRole(user.uid, pendingRole);
+          setSessionRole(pendingRole);
+          setRolePickerOpen(false);
+          if (pendingRole === 'seller') setActiveView('seller');
+          else if (pendingRole === 'service_buyer') setActiveView('services');
+          else if (pendingRole === 'service_supplier') setActiveView('service_supplier');
+          else setActiveView('shop');
+        } else {
+          const restored = readSessionRole(user.uid, primaryAdmin, primaryAdmin);
+          setSessionRole(restored);
+          if (restored === 'service_buyer') setActiveView('services');
+          else if (restored === 'service_supplier') setActiveView('service_supplier');
+          else if (restored === 'seller') setActiveView('seller');
+          else if (restored === 'admin') setActiveView('admin');
+          else if (restored === 'employee') setActiveView('employee');
+          else if (restored === 'buyer') setActiveView('shop');
+          else setRolePickerOpen(true);
+        }
 
         // Fetch cryptographically verified server-side Admin / Employee access permissions
         void fetchMyAccess()
@@ -902,9 +940,35 @@ function DivineFashionsApp() {
   };
 
   const handleAfterGoogleSignIn = (user: User) => {
+    let shouldResumeAttachment =
+      pendingResumeAttachmentModalRef.current ||
+      Date.now() - resumedAttachmentAtRef.current < 5000;
+    if (!shouldResumeAttachment) {
+      try {
+        shouldResumeAttachment =
+          window.sessionStorage.getItem('dzone_resume_attachment_after_auth') === '1';
+      } catch {
+        // Ignore storage errors
+      }
+    }
     const pendingRole = pendingRoleAfterAuthRef.current;
     pendingRoleAfterAuthRef.current = null;
-    if (pendingRole && pendingRole !== 'admin' && pendingRole !== 'employee') {
+
+    if (shouldResumeAttachment) {
+      pendingResumeAttachmentModalRef.current = false;
+      resumedAttachmentAtRef.current = Date.now();
+      try {
+        window.sessionStorage.removeItem('dzone_resume_attachment_after_auth');
+      } catch {
+        // Ignore storage errors
+      }
+      writeSessionRole(user.uid, 'buyer');
+      setSessionRole('buyer');
+      setRolePickerOpen(false);
+      setActiveView('shop');
+      setAttachmentModalOpen(true);
+      showToast('Signed in! Your shopping list upload is restored and ready to submit.');
+    } else if (pendingRole && pendingRole !== 'admin' && pendingRole !== 'employee') {
       writeSessionRole(user.uid, pendingRole);
       setSessionRole(pendingRole);
       setRolePickerOpen(false);
@@ -912,6 +976,11 @@ function DivineFashionsApp() {
       else if (pendingRole === 'service_buyer') setActiveView('services');
       else if (pendingRole === 'service_supplier') setActiveView('service_supplier');
       else setActiveView('shop');
+    } else if (attachmentModalOpen) {
+      writeSessionRole(user.uid, 'buyer');
+      setSessionRole('buyer');
+      setRolePickerOpen(false);
+      setActiveView('shop');
     } else {
       writeSessionRole(user.uid, null);
       setSessionRole(null);
@@ -1732,6 +1801,13 @@ function DivineFashionsApp() {
         isSignedIn={Boolean(firebaseUser)}
         onClose={() => setAttachmentModalOpen(false)}
         onRequireAuth={() => {
+          pendingRoleAfterAuthRef.current = 'buyer';
+          pendingResumeAttachmentModalRef.current = true;
+          try {
+            window.sessionStorage.setItem('dzone_resume_attachment_after_auth', '1');
+          } catch {
+            // Ignore storage errors
+          }
           setAttachmentModalOpen(false);
           openAuthForMode('buyer');
         }}
@@ -1748,7 +1824,19 @@ function DivineFashionsApp() {
         userProfile={userProfile}
         sellerStore={sellerStore}
         defaultMode={authDefaultMode}
-        onClose={() => setAuthModalOpen(false)}
+        onClose={() => {
+          setAuthModalOpen(false);
+          if (!firebaseUser && pendingResumeAttachmentModalRef.current) {
+            pendingResumeAttachmentModalRef.current = false;
+            pendingRoleAfterAuthRef.current = null;
+            try {
+              window.sessionStorage.removeItem('dzone_resume_attachment_after_auth');
+            } catch {
+              // Ignore storage errors
+            }
+            setAttachmentModalOpen(true);
+          }
+        }}
         onSignedIn={handleAfterGoogleSignIn}
         onSuccess={(role) => {
           handleSelectRole(role);

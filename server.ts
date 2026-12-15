@@ -5,7 +5,12 @@ import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getGeminiApiKey, getGoogleMapsApiKey, serverConfig } from './serverConfig.ts';
+import {
+  getGeminiApiKey,
+  getGoogleMapsApiKey,
+  getRazorpayConfig,
+  serverConfig,
+} from './serverConfig.ts';
 
 const __dirname = serverConfig.storage.rootDir;
 
@@ -117,6 +122,9 @@ interface IncomingMessage {
   content: string;
 }
 
+const GEMINI_PRIMARY_MODEL = 'gemini-4-hydrogen';
+const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+
 function getGenAIClient(): GoogleGenAI {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
@@ -132,6 +140,166 @@ function getGenAIClient(): GoogleGenAI {
       },
     },
   });
+}
+
+function parseGeminiErrorDetails(error: unknown): {
+  code?: number;
+  statusText?: string;
+  message: string;
+} {
+  const rawMessage = error instanceof Error ? error.message : String(error ?? '');
+  const errObj = error as { status?: number; code?: number } | null;
+  let code: number | undefined =
+    typeof errObj?.status === 'number'
+      ? errObj.status
+      : typeof errObj?.code === 'number'
+        ? errObj.code
+        : undefined;
+  let statusText: string | undefined;
+  let message = rawMessage.trim();
+
+  // @google/genai often wraps upstream JSON payloads directly in Error.message
+  const jsonStart = rawMessage.indexOf('{');
+  const jsonEnd = rawMessage.lastIndexOf('}');
+  if (jsonStart !== -1 && jsonEnd > jsonStart) {
+    try {
+      const parsed = JSON.parse(rawMessage.slice(jsonStart, jsonEnd + 1)) as {
+        error?: { code?: number; message?: string; status?: string };
+        code?: number;
+        message?: string;
+        status?: string;
+      };
+      const inner = parsed.error || parsed;
+      if (typeof inner.code === 'number') code = inner.code;
+      if (typeof inner.status === 'string') statusText = inner.status;
+      if (typeof inner.message === 'string' && inner.message.trim()) {
+        message = inner.message.trim();
+      }
+    } catch {
+      // Keep original message if not valid JSON
+    }
+  }
+
+  return { code, statusText, message };
+}
+
+function isTransientGeminiError(error: unknown): boolean {
+  const { code, statusText, message } = parseGeminiErrorDetails(error);
+  if (code === 503 || code === 502 || code === 504 || code === 429) return true;
+  if (
+    statusText === 'UNAVAILABLE' ||
+    statusText === 'RESOURCE_EXHAUSTED' ||
+    statusText === 'DEADLINE_EXCEEDED' ||
+    statusText === 'INTERNAL'
+  ) {
+    return true;
+  }
+  return /high demand|temporarily unavailable|overloaded|try again later|rate limit|ECONNRESET|ETIMEDOUT|fetch failed/i.test(
+    message
+  );
+}
+
+function formatCleanGeminiError(error: unknown): { status: number; message: string } {
+  const { code, statusText, message } = parseGeminiErrorDetails(error);
+  if (
+    code === 403 ||
+    statusText === 'PERMISSION_DENIED' ||
+    /API_KEY_INVALID|PERMISSION_DENIED/i.test(message)
+  ) {
+    return {
+      status: 403,
+      message:
+        'AI API key is invalid or unauthorized. Please check your GEMINI_API_KEY in Settings > Secrets.',
+    };
+  }
+  if (/GEMINI_API_KEY is not configured/i.test(message)) {
+    return {
+      status: 503,
+      message:
+        'AI service is not configured yet. Please check your GEMINI_API_KEY in Settings > Secrets.',
+    };
+  }
+  if (
+    code === 503 ||
+    statusText === 'UNAVAILABLE' ||
+    /high demand|overloaded|temporarily unavailable/i.test(message)
+  ) {
+    return {
+      status: 503,
+      message:
+        'The AI model is experiencing a temporary spike in demand. Please retry in a few seconds.',
+    };
+  }
+  if (code === 429 || statusText === 'RESOURCE_EXHAUSTED' || /quota|rate limit/i.test(message)) {
+    return {
+      status: 429,
+      message:
+        'AI rate limit reached. Please wait a moment and try again, or select a billing-enabled API key in Settings > Secrets.',
+    };
+  }
+  const safeStatus = typeof code === 'number' && code >= 400 && code < 600 ? code : 500;
+  return {
+    status: safeStatus,
+    message: message || 'Unable to reach AI Agent right now. Please try again.',
+  };
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function generateContentWithRetry(
+  ai: GoogleGenAI,
+  params: Parameters<GoogleGenAI['models']['generateContent']>[0]
+): Promise<Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>> {
+  const primaryModel = params.model || GEMINI_PRIMARY_MODEL;
+  const fallbackConfig = params.config ? { ...params.config } : undefined;
+  if (fallbackConfig && 'thinkingConfig' in fallbackConfig) {
+    delete (fallbackConfig as { thinkingConfig?: unknown }).thinkingConfig;
+  }
+
+  const attempts: Array<{
+    model: string;
+    config: typeof params.config;
+    delayBeforeMs: number;
+  }> = [
+    { model: primaryModel, config: params.config, delayBeforeMs: 0 },
+    { model: primaryModel, config: params.config, delayBeforeMs: 750 + Math.floor(Math.random() * 350) },
+    { model: primaryModel, config: params.config, delayBeforeMs: 1700 + Math.floor(Math.random() * 450) },
+  ];
+
+  if (primaryModel !== GEMINI_FALLBACK_MODEL) {
+    attempts.push(
+      { model: GEMINI_FALLBACK_MODEL, config: fallbackConfig, delayBeforeMs: 200 },
+      {
+        model: GEMINI_FALLBACK_MODEL,
+        config: fallbackConfig,
+        delayBeforeMs: 1200 + Math.floor(Math.random() * 400),
+      }
+    );
+  }
+
+  let lastError: unknown;
+  for (let i = 0; i < attempts.length; i++) {
+    const attempt = attempts[i];
+    if (attempt.delayBeforeMs > 0) {
+      await sleepMs(attempt.delayBeforeMs);
+    }
+    try {
+      return await ai.models.generateContent({
+        ...params,
+        model: attempt.model,
+        ...(attempt.config ? { config: attempt.config } : {}),
+      });
+    } catch (err) {
+      lastError = err;
+      if (!isTransientGeminiError(err)) {
+        throw err;
+      }
+    }
+  }
+
+  throw lastError;
 }
 
 function buildSchemaForMode(mode: AgentMode): Schema {
@@ -1129,7 +1297,14 @@ function extractFirstUrlFromMessage(text: string): string | null {
 export async function createServerApp(): Promise<express.Express> {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '8mb' }));
+  app.use(
+    express.json({
+      limit: '8mb',
+      verify: (req, _res, buf) => {
+        (req as Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    })
+  );
 
   // Backend health & cold-start wake-up endpoint (no secrets exposed)
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -1709,8 +1884,8 @@ export async function createServerApp(): Promise<express.Express> {
           }
         : prompt;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+      const response = await generateContentWithRetry(ai, {
+        model: GEMINI_PRIMARY_MODEL,
         contents,
         config: {
           systemInstruction: buildSystemInstruction(mode, effectiveContext),
@@ -1772,16 +1947,8 @@ export async function createServerApp(): Promise<express.Express> {
         ...(fetchedImage ? { fetchedImage } : {}),
       });
     } catch (error) {
-      const errMsg = error instanceof Error ? error.message : 'Unable to reach AI Agent.';
-      const status =
-        errMsg.includes('API_KEY_INVALID') || errMsg.includes('PERMISSION_DENIED')
-          ? 403
-          : errMsg.includes('RESOURCE_EXHAUSTED')
-            ? 429
-            : errMsg.includes('GEMINI_API_KEY is not configured')
-              ? 503
-              : 500;
-      res.status(status).json({ error: errMsg });
+      const clean = formatCleanGeminiError(error);
+      res.status(clean.status).json({ error: clean.message });
     }
   });
 
@@ -7300,8 +7467,8 @@ export async function createServerApp(): Promise<express.Express> {
     try {
       const ai = getGenAIClient();
       const today = new Date().toISOString().slice(0, 10);
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+      const response = await generateContentWithRetry(ai, {
+        model: GEMINI_PRIMARY_MODEL,
         contents: `As of ${today}, search official brand websites and recent India product launch news to list 10 real, newly launched or latest-generation commercial products currently officially available in India across smartphones, laptops/audio, TVs/appliances, fashion/shoes, beauty/skincare, home/kitchen, and groceries/wellness.
 Return ONLY a raw JSON array (no markdown fences) where each object has exact keys:
 "brand", "title" (official model/pack name), "category" (must be one of: ${PRODUCT_CATEGORIES.join(' | ')}), "subCategory", "mrp" (exact integer official Indian MRP in INR), "description" (1-2 factual sentences with key real specs), "detailLabel" (short spec summary), "sourceName" (official brand website or publication), "sourceUrl" (real https URL).`,
@@ -7470,8 +7637,8 @@ Return ONLY a raw JSON array (no markdown fences) where each object has exact ke
             ? `\nDo NOT repeat any of these existing models: ${existingTitles.slice(0, 40).join('; ')}.`
             : '';
 
-        const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+        const response = await generateContentWithRetry(ai, {
+          model: GEMINI_PRIMARY_MODEL,
           contents: `Find 12 real, currently available commercial products or Indian medicines sold in India ${targetDesc}. Include diverse real brands/manufacturers, exact model/medicine names, active salt compositions (for medicines) or storage/pack variants, factual descriptions, and official Indian MRP in INR.${excludeSnippet}
 Return ONLY a raw JSON array (no markdown fences) where each object has exact keys:
 "brand", "title", "category" (must be one of: ${PRODUCT_CATEGORIES.join(' | ')}), "subCategory", "mrp" (exact positive integer official Indian MRP in INR), "description" (1-2 factual sentences with key real specs or medicine composition), "detailLabel" (short spec or pack/salt summary), "sourceName" (official brand name), "sourceUrl" (valid https brand URL).`,
@@ -7553,6 +7720,513 @@ Return ONLY a raw JSON array (no markdown fences) where each object has exact ke
       backend: IS_VERCEL ? 'vercel-node-catalog' : 'node-python-catalog',
       timestamp: new Date().toISOString(),
     });
+  });
+
+  // ==================== REAL-TIME UPI & CARD PAYMENTS (RAZORPAY) ====================
+
+  interface PaymentLedgerRecord {
+    gateway: 'razorpay';
+    gatewayOrderId: string;
+    paymentId: string;
+    receipt: string;
+    buyerUid: string;
+    buyerEmail: string;
+    buyerName: string;
+    buyerPhone: string;
+    purpose: 'product_order' | 'service_booking';
+    requestedMethod: 'UPI' | 'CARD';
+    actualMethod: string;
+    instrumentSummary: string;
+    amountPaise: number;
+    amountInr: number;
+    currency: 'INR';
+    status: 'created' | 'paid' | 'failed' | 'refunded';
+    orderReferences: string[];
+    createdAt: string;
+    verifiedAt?: string;
+    updatedAt: string;
+  }
+
+  const PAYMENTS_LEDGER_PATH = path.resolve(DATA_DIR, 'payments_ledger.json');
+
+  function readPaymentsLedger(): PaymentLedgerRecord[] {
+    try {
+      if (!fs.existsSync(PAYMENTS_LEDGER_PATH)) return [];
+      const parsed = JSON.parse(fs.readFileSync(PAYMENTS_LEDGER_PATH, 'utf8'));
+      return Array.isArray(parsed) ? (parsed as PaymentLedgerRecord[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writePaymentsLedger(records: PaymentLedgerRecord[]): void {
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const trimmed = records.slice(-1500);
+      const tmp = `${PAYMENTS_LEDGER_PATH}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(trimmed, null, 2), 'utf8');
+      fs.renameSync(tmp, PAYMENTS_LEDGER_PATH);
+    } catch {
+      // Non-fatal on ephemeral serverless invocations
+    }
+  }
+
+  function buildRazorpayAuthHeader(keyId: string, keySecret: string): string {
+    return `Basic ${Buffer.from(`${keyId}:${keySecret}`, 'utf8').toString('base64')}`;
+  }
+
+  function timingSafeHexEqual(expectedHex: string, actualHex: string): boolean {
+    if (!expectedHex || !actualHex) return false;
+    const a = Buffer.from(expectedHex.trim().toLowerCase(), 'utf8');
+    const b = Buffer.from(actualHex.trim().toLowerCase(), 'utf8');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  }
+
+  // GET /api/payments/config — returns non-secret payment gateway readiness & publishable keyId
+  app.get('/api/payments/config', (_req: Request, res: Response) => {
+    const cfg = getRazorpayConfig();
+    res.json({
+      gateway: 'razorpay',
+      configured: cfg.configured,
+      mode: cfg.mode,
+      keyId: cfg.configured ? cfg.keyId : '',
+      currency: 'INR',
+      supportedMethods: ['UPI', 'CARD', 'COD'],
+    });
+  });
+
+  // POST /api/payments/create-order — creates a real Razorpay order for UPI or Card checkout
+  app.post('/api/payments/create-order', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const cfg = getRazorpayConfig();
+      if (!cfg.configured) {
+        res.status(503).json({
+          code: 'GATEWAY_NOT_CONFIGURED',
+          error:
+            'Real-time UPI & Card gateway is not configured yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Settings -> Secrets (or Vercel Environment Variables).',
+        });
+        return;
+      }
+
+      const body = (req.body || {}) as {
+        amountInr?: number;
+        method?: string;
+        purpose?: string;
+        description?: string;
+        customerName?: string;
+        customerPhone?: string;
+      };
+
+      const rawAmount = Number(body.amountInr);
+      if (!Number.isFinite(rawAmount) || rawAmount < 1 || rawAmount > 500000) {
+        res.status(400).json({ error: 'Invalid payment amount (must be between ₹1 and ₹5,00,000).' });
+        return;
+      }
+
+      const method = String(body.method || '').trim().toUpperCase();
+      if (method !== 'UPI' && method !== 'CARD') {
+        res.status(400).json({ error: 'Real-time gateway supports UPI or CARD payments.' });
+        return;
+      }
+
+      const purpose =
+        body.purpose === 'service_booking' ? 'service_booking' : 'product_order';
+      const amountPaise = Math.round(rawAmount * 100);
+      const amountInr = Math.round(rawAmount * 100) / 100;
+      const receipt = `dz_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+      const customerName = String(body.customerName || caller.email.split('@')[0] || 'Customer')
+        .trim()
+        .slice(0, 80);
+      const customerPhone = String(body.customerPhone || '').trim().slice(0, 24);
+
+      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          Authorization: buildRazorpayAuthHeader(cfg.keyId, cfg.keySecret),
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: 'INR',
+          receipt,
+          payment_capture: 1,
+          notes: {
+            buyerUid: caller.uid,
+            buyerEmail: caller.email,
+            purpose,
+            requestedMethod: method,
+          },
+        }),
+      });
+
+      const rzpData = (await rzpRes.json().catch(() => ({}))) as {
+        id?: string;
+        amount?: number;
+        currency?: string;
+        receipt?: string;
+        error?: { description?: string; reason?: string };
+      };
+
+      if (!rzpRes.ok || !rzpData.id) {
+        res.status(502).json({
+          error:
+            rzpData.error?.description ||
+            'Unable to initialize real-time payment order with Razorpay.',
+        });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const ledger = readPaymentsLedger();
+      ledger.push({
+        gateway: 'razorpay',
+        gatewayOrderId: rzpData.id,
+        paymentId: '',
+        receipt,
+        buyerUid: caller.uid,
+        buyerEmail: caller.email,
+        buyerName: customerName,
+        buyerPhone: customerPhone,
+        purpose,
+        requestedMethod: method,
+        actualMethod: method.toLowerCase(),
+        instrumentSummary: method === 'UPI' ? 'UPI' : 'Card',
+        amountPaise,
+        amountInr,
+        currency: 'INR',
+        status: 'created',
+        orderReferences: [],
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+      writePaymentsLedger(ledger);
+
+      res.json({
+        gateway: 'razorpay',
+        mode: cfg.mode,
+        keyId: cfg.keyId,
+        razorpayOrderId: rzpData.id,
+        amountPaise,
+        amountInr,
+        currency: 'INR',
+        receipt,
+        method,
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unable to create payment order.';
+      const code = msg.includes('Authentication') || msg.includes('Token') ? 401 : 500;
+      res.status(code).json({ error: msg });
+    }
+  });
+
+  // POST /api/payments/verify — verifies Razorpay HMAC-SHA256 signature & confirms live payment status
+  app.post('/api/payments/verify', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const cfg = getRazorpayConfig();
+      if (!cfg.configured) {
+        res.status(503).json({ error: 'Payment gateway is not configured on the server.' });
+        return;
+      }
+
+      const body = (req.body || {}) as {
+        razorpayOrderId?: string;
+        razorpayPaymentId?: string;
+        razorpaySignature?: string;
+      };
+
+      const razorpayOrderId = String(body.razorpayOrderId || '').trim();
+      const razorpayPaymentId = String(body.razorpayPaymentId || '').trim();
+      const razorpaySignature = String(body.razorpaySignature || '').trim();
+
+      if (
+        !/^order_[A-Za-z0-9]+$/.test(razorpayOrderId) ||
+        !/^pay_[A-Za-z0-9]+$/.test(razorpayPaymentId) ||
+        !/^[a-f0-9]{64}$/i.test(razorpaySignature)
+      ) {
+        res.status(400).json({ error: 'Invalid payment verification parameters.' });
+        return;
+      }
+
+      // 1. Verify HMAC-SHA256 signature using server-only RAZORPAY_KEY_SECRET
+      const expectedSig = crypto
+        .createHmac('sha256', cfg.keySecret)
+        .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+        .digest('hex');
+
+      if (!timingSafeHexEqual(expectedSig, razorpaySignature)) {
+        res.status(400).json({ error: 'Payment signature verification failed.' });
+        return;
+      }
+
+      // 2. Check ledger ownership if present
+      const ledger = readPaymentsLedger();
+      const existingIdx = ledger.findIndex((r) => r.gatewayOrderId === razorpayOrderId);
+      const existing = existingIdx >= 0 ? ledger[existingIdx] : null;
+      if (existing && existing.buyerUid !== caller.uid) {
+        res.status(403).json({ error: 'Payment order does not belong to this account.' });
+        return;
+      }
+
+      // 3. Confirm real-time payment capture directly with Razorpay REST API
+      const authHeader = buildRazorpayAuthHeader(cfg.keyId, cfg.keySecret);
+      const pmtRes = await fetch(
+        `https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}`,
+        {
+          method: 'GET',
+          headers: { Authorization: authHeader, Accept: 'application/json' },
+        }
+      );
+
+      const pmtData = (await pmtRes.json().catch(() => ({}))) as {
+        id?: string;
+        order_id?: string;
+        amount?: number;
+        currency?: string;
+        status?: string;
+        method?: string;
+        vpa?: string;
+        card?: { network?: string; last4?: string; type?: string };
+        notes?: { buyerUid?: string; purpose?: string; requestedMethod?: string };
+        error?: { description?: string };
+      };
+
+      if (!pmtRes.ok || pmtData.order_id !== razorpayOrderId) {
+        res.status(400).json({
+          error: pmtData.error?.description || 'Unable to confirm payment with Razorpay.',
+        });
+        return;
+      }
+
+      if (pmtData.notes?.buyerUid && pmtData.notes.buyerUid !== caller.uid) {
+        res.status(403).json({ error: 'Payment record mismatch for this account.' });
+        return;
+      }
+
+      if (existing && typeof pmtData.amount === 'number' && pmtData.amount !== existing.amountPaise) {
+        res.status(400).json({ error: 'Paid amount does not match the order total.' });
+        return;
+      }
+
+      let liveStatus = String(pmtData.status || '').toLowerCase();
+      if (liveStatus === 'authorized' && typeof pmtData.amount === 'number') {
+        const capRes = await fetch(
+          `https://api.razorpay.com/v1/payments/${encodeURIComponent(razorpayPaymentId)}/capture`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: authHeader,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify({ amount: pmtData.amount, currency: 'INR' }),
+          }
+        );
+        if (capRes.ok) {
+          liveStatus = 'captured';
+        }
+      }
+
+      if (liveStatus !== 'captured' && liveStatus !== 'authorized') {
+        res.status(400).json({
+          error: `Payment was not completed (gateway status: ${liveStatus || 'unknown'}).`,
+        });
+        return;
+      }
+
+      const actualMethod = String(pmtData.method || existing?.requestedMethod || 'upi').toLowerCase();
+      let instrumentSummary = actualMethod.toUpperCase();
+      if (actualMethod === 'upi' && pmtData.vpa) {
+        instrumentSummary = `UPI (${String(pmtData.vpa).slice(0, 64)})`;
+      } else if (actualMethod === 'card' && pmtData.card) {
+        const net = pmtData.card.network || 'Card';
+        const last4 = pmtData.card.last4 ? `•••• ${pmtData.card.last4}` : '';
+        instrumentSummary = `${net} ${last4}`.trim();
+      }
+
+      const nowIso = new Date().toISOString();
+      const amountPaise = Number(pmtData.amount || existing?.amountPaise || 0);
+      const amountInr = Math.round(amountPaise) / 100;
+
+      if (existing) {
+        ledger[existingIdx] = {
+          ...existing,
+          paymentId: razorpayPaymentId,
+          actualMethod,
+          instrumentSummary,
+          status: 'paid',
+          verifiedAt: nowIso,
+          updatedAt: nowIso,
+        };
+      } else {
+        ledger.push({
+          gateway: 'razorpay',
+          gatewayOrderId: razorpayOrderId,
+          paymentId: razorpayPaymentId,
+          receipt: `dz_${razorpayOrderId.slice(-8)}`,
+          buyerUid: caller.uid,
+          buyerEmail: caller.email,
+          buyerName: caller.email.split('@')[0] || 'Customer',
+          buyerPhone: '',
+          purpose:
+            pmtData.notes?.purpose === 'service_booking' ? 'service_booking' : 'product_order',
+          requestedMethod: actualMethod === 'card' ? 'CARD' : 'UPI',
+          actualMethod,
+          instrumentSummary,
+          amountPaise,
+          amountInr,
+          currency: 'INR',
+          status: 'paid',
+          orderReferences: [],
+          createdAt: nowIso,
+          verifiedAt: nowIso,
+          updatedAt: nowIso,
+        });
+      }
+      writePaymentsLedger(ledger);
+
+      res.json({
+        verified: true,
+        gateway: 'razorpay',
+        gatewayOrderId: razorpayOrderId,
+        paymentId: razorpayPaymentId,
+        method: actualMethod === 'card' ? 'CARD' : 'UPI',
+        instrumentSummary,
+        amountInr,
+        paidAt: nowIso,
+        status: 'paid',
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unable to verify payment.';
+      const code = msg.includes('Authentication') || msg.includes('Token') ? 401 : 500;
+      res.status(code).json({ error: msg });
+    }
+  });
+
+  // POST /api/payments/attach-orders — links created Firestore order/booking numbers to a verified payment
+  app.post('/api/payments/attach-orders', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const body = (req.body || {}) as { paymentId?: string; references?: string[] };
+      const paymentId = String(body.paymentId || '').trim();
+      const references = Array.isArray(body.references)
+        ? body.references
+            .map((r) => String(r || '').trim().slice(0, 40))
+            .filter(Boolean)
+            .slice(0, 30)
+        : [];
+      if (!paymentId || references.length === 0) {
+        res.status(400).json({ error: 'Provide paymentId and order references.' });
+        return;
+      }
+
+      const ledger = readPaymentsLedger();
+      const idx = ledger.findIndex((r) => r.paymentId === paymentId && r.buyerUid === caller.uid);
+      if (idx >= 0) {
+        const mergedRefs = Array.from(new Set([...ledger[idx].orderReferences, ...references]));
+        ledger[idx] = {
+          ...ledger[idx],
+          orderReferences: mergedRefs,
+          updatedAt: new Date().toISOString(),
+        };
+        writePaymentsLedger(ledger);
+      }
+      res.json({ ok: true });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // GET /api/payments/my — returns verified real-time payment receipts for signed-in buyer (or all for Admin)
+  app.get('/api/payments/my', async (req: Request, res: Response) => {
+    try {
+      const caller = await verifyFirebaseBearerToken(req);
+      const access = resolveCallerAccess(caller);
+      const scope = String(req.query.scope || 'mine').toLowerCase();
+      const ledger = readPaymentsLedger();
+      const filtered =
+        scope === 'all' && access.isAdmin
+          ? ledger
+          : ledger.filter((r) => r.buyerUid === caller.uid);
+      res.json({
+        payments: filtered.slice(-100).reverse(),
+      });
+    } catch (error) {
+      res.status(401).json({ error: error instanceof Error ? error.message : 'Unauthorized' });
+    }
+  });
+
+  // POST /api/payments/webhook — real-time Razorpay webhook receiver (HMAC-SHA256 verified over raw body)
+  app.post('/api/payments/webhook', (req: Request, res: Response) => {
+    const cfg = getRazorpayConfig();
+    if (!cfg.webhookSecret) {
+      res.status(503).json({ error: 'Webhook secret not configured.' });
+      return;
+    }
+
+    const signature = String(req.headers['x-razorpay-signature'] || '').trim();
+    const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
+    if (!signature || !rawBody) {
+      res.status(400).json({ error: 'Missing webhook signature or payload.' });
+      return;
+    }
+
+    const expected = crypto
+      .createHmac('sha256', cfg.webhookSecret)
+      .update(rawBody)
+      .digest('hex');
+
+    if (!timingSafeHexEqual(expected, signature)) {
+      res.status(401).json({ error: 'Invalid webhook signature.' });
+      return;
+    }
+
+    const eventName = String(req.body?.event || '');
+    const entity = req.body?.payload?.payment?.entity as
+      | {
+          id?: string;
+          order_id?: string;
+          method?: string;
+          vpa?: string;
+          card?: { network?: string; last4?: string };
+        }
+      | undefined;
+
+    if (entity?.order_id) {
+      const ledger = readPaymentsLedger();
+      const idx = ledger.findIndex((r) => r.gatewayOrderId === entity.order_id);
+      if (idx >= 0) {
+        const nowIso = new Date().toISOString();
+        if (eventName === 'payment.captured') {
+          ledger[idx] = {
+            ...ledger[idx],
+            paymentId: entity.id || ledger[idx].paymentId,
+            status: 'paid',
+            verifiedAt: ledger[idx].verifiedAt || nowIso,
+            updatedAt: nowIso,
+          };
+        } else if (eventName === 'payment.failed') {
+          ledger[idx] = {
+            ...ledger[idx],
+            paymentId: entity.id || ledger[idx].paymentId,
+            status: 'failed',
+            updatedAt: nowIso,
+          };
+        } else if (eventName === 'refund.processed') {
+          ledger[idx] = {
+            ...ledger[idx],
+            status: 'refunded',
+            updatedAt: nowIso,
+          };
+        }
+        writePaymentsLedger(ledger);
+      }
+    }
+
+    res.json({ ok: true });
   });
 
   // On Vercel serverless, static files and cron/background jobs are handled by Vercel CDN + Cron.
