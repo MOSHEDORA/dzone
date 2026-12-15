@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { getGeminiApiKey, getGoogleMapsApiKey, serverConfig } from './serverConfig.ts';
 
 const __dirname = serverConfig.storage.rootDir;
@@ -16,6 +17,7 @@ const PYTHON_SCRIPT_PATH = serverConfig.storage.pythonScriptPath;
 
 const PORT = serverConfig.runtime.port;
 const IS_PROD = serverConfig.runtime.isProd;
+const IS_VERCEL = serverConfig.runtime.isVercel;
 
 // Exact schema enumerations aligned with src/types.ts & firestore.rules
 const PRODUCT_CATEGORIES = [
@@ -905,7 +907,61 @@ function resolveCallerAccess(caller: VerifiedCaller) {
 
 let pythonQueue: Promise<unknown> = Promise.resolve();
 
+async function invokeVercelPythonBridge(
+  target: 'model' | 'catalog',
+  payload: Record<string, unknown>,
+  timeoutMs = 25000
+): Promise<Record<string, unknown>> {
+  const trustedHost = (
+    process.env.VERCEL_URL ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    ''
+  ).trim();
+  const baseOrigin = trustedHost
+    ? `https://${trustedHost.replace(/^https?:\/\//i, '')}`
+    : serverConfig.runtime.appUrl;
+
+  if (!baseOrigin || !/^https?:\/\//i.test(baseOrigin)) {
+    throw new Error('Vercel Python bridge origin is not configured.');
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'x-dzone-py-secret': serverConfig.access.internalPyBridgeSecret,
+    };
+    const bypassSecret = (process.env.VERCEL_AUTOMATION_BYPASS_SECRET || '').trim();
+    if (bypassSecret) {
+      headers['x-vercel-protection-bypass'] = bypassSecret;
+    }
+
+    const res = await fetch(`${baseOrigin.replace(/\/+$/, '')}/api/py_engine`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ target, payload }),
+      signal: controller.signal,
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(`Python runtime bridge returned non-JSON response (${res.status}).`);
+    }
+    const parsed = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok || typeof parsed.error === 'string') {
+      throw new Error(String(parsed.error || `Python runtime bridge failed (${res.status}).`));
+    }
+    return parsed;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function execPythonProcess(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (IS_VERCEL) {
+    return invokeVercelPythonBridge('model', payload, 22000);
+  }
   return new Promise((resolve, reject) => {
     const child = spawn('python3', [PYTHON_SCRIPT_PATH], {
       shell: false,
@@ -1070,9 +1126,20 @@ function extractFirstUrlFromMessage(text: string): string | null {
   return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
 }
 
-async function startServer() {
+export async function createServerApp(): Promise<express.Express> {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '8mb' }));
+
+  // Backend health & cold-start wake-up endpoint (no secrets exposed)
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      backend: 'node-express',
+      runtime: IS_VERCEL ? 'vercel-serverless' : 'node-server',
+      timestamp: new Date().toISOString(),
+    });
+  });
 
   // Universal Automatic Feature Auto-Training Hook:
   // Captures safe, non-PII operational telemetry from EVERY existing & future /api/* mutation
@@ -7171,6 +7238,9 @@ async function startServer() {
   function execPythonCatalogRefresher(
     payload: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
+    if (IS_VERCEL) {
+      return invokeVercelPythonBridge('catalog', payload, 45000);
+    }
     return new Promise((resolve, reject) => {
       const child = spawn('python3', [CATALOG_REFRESHER_SCRIPT_PATH], {
         shell: false,
@@ -7476,6 +7546,20 @@ Return ONLY a raw JSON array (no markdown fences) where each object has exact ke
     }
   });
 
+  // GET /api/catalog/health — quick catalog backend readiness check
+  app.get('/api/catalog/health', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      backend: IS_VERCEL ? 'vercel-node-catalog' : 'node-python-catalog',
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // On Vercel serverless, static files and cron/background jobs are handled by Vercel CDN + Cron.
+  if (IS_VERCEL) {
+    return app;
+  }
+
   // Background image warmer: gently resolves un-imaged catalog products in small chunks so all models have cached real photos
   let backgroundWarmTimer: ReturnType<typeof setTimeout> | null = null;
   const scheduleCatalogImageWarm = (delayMs: number) => {
@@ -7534,9 +7618,24 @@ Return ONLY a raw JSON array (no markdown fences) where each object has exact ke
       });
     }, 60 * 60 * 1000);
   });
+
+  return app;
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start D-Zone server:', err);
-  process.exit(1);
-});
+const isDirectEntryPoint = (() => {
+  if (IS_VERCEL) return false;
+  try {
+    const entry = process.argv[1] ? path.resolve(process.argv[1]) : '';
+    const current = path.resolve(fileURLToPath(import.meta.url));
+    return entry === current;
+  } catch {
+    return false;
+  }
+})();
+
+if (isDirectEntryPoint) {
+  createServerApp().catch((err) => {
+    console.error('Failed to start D-Zone server:', err);
+    process.exit(1);
+  });
+}

@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import crypto from 'crypto';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -51,6 +53,9 @@ function readGeoRings(key: string, fallback: readonly number[]): readonly number
   return parsed.length > 0 ? parsed : fallback;
 }
 
+const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+const firebaseProjectId = readEnvString('FIREBASE_PROJECT_ID', 'dzone-777');
+
 const primaryAdminEmail = readEnvString(
   'PRIMARY_ADMIN_EMAIL',
   readEnvString('VITE_PRIMARY_ADMIN_EMAIL', 'jpavisualsmedia@gmail.com')
@@ -59,7 +64,28 @@ const primaryAdminEmail = readEnvString(
 const additionalAdminEmails = readEnvEmailList('ADDITIONAL_ADMIN_EMAILS');
 const seedAdminEmails = Array.from(new Set([primaryAdminEmail, ...additionalAdminEmails]));
 
-const dataDir = path.resolve(__dirname, readEnvString('DATA_DIR', 'data'));
+const bundledDataDir = path.resolve(__dirname, readEnvString('DATA_DIR', 'data'));
+const dataDir = isVercel ? '/tmp/dzone_data' : bundledDataDir;
+
+// On Vercel serverless functions, the bundle directory is read-only; seed writable /tmp/dzone_data once per cold start.
+if (isVercel) {
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+    if (fs.existsSync(bundledDataDir)) {
+      for (const entry of fs.readdirSync(bundledDataDir)) {
+        if (!entry.endsWith('.json')) continue;
+        const srcPath = path.join(bundledDataDir, entry);
+        const destPath = path.join(dataDir, entry);
+        if (!fs.existsSync(destPath) && fs.statSync(srcPath).isFile()) {
+          fs.copyFileSync(srcPath, destPath);
+        }
+      }
+    }
+  } catch {
+    // Non-fatal if bundled data directory is empty
+  }
+}
+
 const pythonScriptPath = path.resolve(
   __dirname,
   readEnvString('PYTHON_MODEL_SCRIPT', path.join('python_model', 'dzone_model.py'))
@@ -69,29 +95,40 @@ const catalogRefresherScriptPath = path.resolve(
   readEnvString('PYTHON_CATALOG_REFRESHER_SCRIPT', path.join('python_model', 'catalog_refresher.py'))
 );
 
+const internalPyBridgeSecret =
+  readEnvString('INTERNAL_PY_BRIDGE_SECRET', '') ||
+  crypto
+    .createHash('sha256')
+    .update(
+      `dzone-py-bridge:${process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_PROJECT_ID || 'local'}:${firebaseProjectId}`
+    )
+    .digest('hex');
+
 /**
  * Centralized server-side configuration for D-Zone.
  * All secrets (API keys, optional passcodes, SMTP credentials) are read strictly
- * from runtime environment variables (AI Studio Settings > Secrets or a gitignored .env file).
+ * from runtime environment variables (AI Studio Settings > Secrets, Vercel Env Vars, or a gitignored .env file).
  * Never hardcode secret values in this file.
  */
 export const serverConfig = {
   runtime: {
     port: readEnvNumber('PORT', 3000, 1, 65535),
-    nodeEnv: readEnvString('NODE_ENV', 'development'),
-    isProd: readEnvString('NODE_ENV', 'development') === 'production',
-    appUrl: readEnvString('APP_URL', ''),
+    nodeEnv: readEnvString('NODE_ENV', isVercel ? 'production' : 'development'),
+    isProd: isVercel || readEnvString('NODE_ENV', 'development') === 'production',
+    isVercel,
+    appUrl: readEnvString('APP_URL', process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : ''),
     disableHmr: process.env.DISABLE_HMR === 'true',
   },
   firebase: {
-    projectId: readEnvString('FIREBASE_PROJECT_ID', 'dzone-777'),
+    projectId: firebaseProjectId,
   },
   access: {
     primaryAdminEmail,
     seedAdminEmails,
-    // Optional server-only secrets (set in Settings > Secrets or .env when needed)
+    // Optional server-only secrets (set in Settings > Secrets, Vercel Env Vars, or .env when needed)
     adminRecoveryPasscode: readEnvString('ADMIN_RECOVERY_PASSCODE', ''),
     webhookSigningSecret: readEnvString('WEBHOOK_SIGNING_SECRET', ''),
+    internalPyBridgeSecret,
   },
   maps: {
     solutionId: 'gmp_mcp_codeassist_v1_aistudio',
@@ -110,6 +147,7 @@ export const serverConfig = {
   },
   storage: {
     rootDir: __dirname,
+    bundledDataDir,
     dataDir,
     accessRegistryPath: path.resolve(dataDir, 'access_registry.json'),
     pythonScriptPath,

@@ -43,10 +43,22 @@ from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple
 
 BASE_DIR = os.path.realpath(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DATA_DIR = os.path.join(BASE_DIR, "data")
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+BUNDLED_DATA_DIR = os.path.join(BASE_DIR, "data")
+DATA_DIR = os.path.join("/tmp", "dzone_data") if IS_VERCEL else BUNDLED_DATA_DIR
 STATE_PATH = os.path.join(DATA_DIR, "pymodel_state.json")
 COMPONENTS_DIR = os.path.join(BASE_DIR, "src", "components")
 SERVER_FILE_PATH = os.path.join(BASE_DIR, "server.ts")
+
+if IS_VERCEL:
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        _src_state = os.path.join(BUNDLED_DATA_DIR, "pymodel_state.json")
+        if os.path.exists(_src_state) and not os.path.exists(STATE_PATH):
+            with open(_src_state, "rb") as _rf, open(STATE_PATH, "wb") as _wf:
+                _wf.write(_rf.read())
+    except Exception:
+        pass
 
 MAX_FETCH_BYTES = 1_500_000
 MAX_IMAGE_BYTES = 1_200_000
@@ -2886,6 +2898,45 @@ def smart_search(state: Dict[str, Any], req: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def handle_payload(req: Dict[str, Any]) -> Dict[str, Any]:
+    action = str((req or {}).get("action") or "status").strip().lower()
+    state = load_state()
+
+    if action == "status":
+        return build_status_summary(state)
+    if action == "sync_features":
+        force = bool(req.get("force", True))
+        changed = sync_all_app_features(state, force=force)
+        if changed:
+            save_state(state)
+        return {
+            "ok": True,
+            "retrained": changed,
+            "status": build_status_summary(state),
+        }
+    if action == "extract_url":
+        url = str(req.get("url") or "").strip()
+        target_type = str(req.get("targetType") or "product").strip().lower()
+        include_img = bool(req.get("includeImageBase64", False))
+        return extract_url_details(
+            state,
+            url,
+            target_type=target_type,
+            include_image_base64=include_img,
+        )
+    if action == "train":
+        return ingest_training_event(state, req)
+    if action == "ask":
+        prompt = str(req.get("prompt") or "").strip()
+        snapshot = req.get("snapshot") if isinstance(req.get("snapshot"), dict) else {}
+        return handle_ask(state, prompt, snapshot)
+    if action == "assist_service_apply":
+        return assist_service_apply(state, req)
+    if action == "smart_search":
+        return smart_search(state, req)
+    raise ValueError(f"Unsupported action: {action}")
+
+
 def main() -> None:
     try:
         raw_input = sys.stdin.read()
@@ -2894,45 +2945,8 @@ def main() -> None:
         print(json.dumps({"error": f"Invalid JSON input: {exc}"}))
         sys.exit(1)
 
-    action = str(req.get("action") or "status").strip().lower()
-    state = load_state()
-
     try:
-        if action == "status":
-            result = build_status_summary(state)
-        elif action == "sync_features":
-            force = bool(req.get("force", True))
-            changed = sync_all_app_features(state, force=force)
-            if changed:
-                save_state(state)
-            result = {
-                "ok": True,
-                "retrained": changed,
-                "status": build_status_summary(state),
-            }
-        elif action == "extract_url":
-            url = str(req.get("url") or "").strip()
-            target_type = str(req.get("targetType") or "product").strip().lower()
-            include_img = bool(req.get("includeImageBase64", False))
-            result = extract_url_details(
-                state,
-                url,
-                target_type=target_type,
-                include_image_base64=include_img,
-            )
-        elif action == "train":
-            result = ingest_training_event(state, req)
-        elif action == "ask":
-            prompt = str(req.get("prompt") or "").strip()
-            snapshot = req.get("snapshot") if isinstance(req.get("snapshot"), dict) else {}
-            result = handle_ask(state, prompt, snapshot)
-        elif action == "assist_service_apply":
-            result = assist_service_apply(state, req)
-        elif action == "smart_search":
-            result = smart_search(state, req)
-        else:
-            raise ValueError(f"Unsupported action: {action}")
-
+        result = handle_payload(req if isinstance(req, dict) else {})
         print(json.dumps(result, ensure_ascii=False))
     except Exception as exc:
         print(json.dumps({"error": str(exc)}, ensure_ascii=False))

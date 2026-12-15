@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 30,
+      "includeFiles": "data/**"
+    },
+    "api/py_catalog.py": {
+      "maxDuration": 60,
+      "includeFiles": "{python_model/**,data/**}"
+    },
+    "api/py_engine.py": {
+      "maxDuration": 30,
+      "includeFiles": "{python_model/**,data/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/catalog/:route*",
+      "destination": "/api/py_catalog?route=:route*"
+    },
+    {
+      "source": "/api/((?!py_catalog|py_engine).*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/((?!api/|assets/|catalog/|src/assets/|favicon\\.ico|robots\\.txt).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/catalog/cron",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}

@@ -54,9 +54,29 @@ except Exception:
     fetch_all_github_public_datasets = None  # type: ignore
     search_github_public_datasets = None  # type: ignore
 
-DATA_DIR = os.path.join(BASE_DIR, "data")
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+BUNDLED_DATA_DIR = os.path.join(BASE_DIR, "data")
+DATA_DIR = os.path.join("/tmp", "dzone_data") if IS_VERCEL else BUNDLED_DATA_DIR
 CATALOG_PATH = os.path.join(DATA_DIR, "live_online_catalog.json")
 IMAGE_CACHE_PATH = os.path.join(DATA_DIR, "product_image_cache.json")
+
+if IS_VERCEL:
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        for _fname in ("live_online_catalog.json", "product_image_cache.json"):
+            _dst = os.path.join(DATA_DIR, _fname)
+            if not os.path.exists(_dst):
+                _src_candidates = [
+                    os.path.join(BUNDLED_DATA_DIR, _fname),
+                    os.path.join(BASE_DIR, "public", "catalog", _fname),
+                ]
+                for _src in _src_candidates:
+                    if os.path.exists(_src):
+                        with open(_src, "rb") as _rf, open(_dst, "wb") as _wf:
+                            _wf.write(_rf.read())
+                        break
+    except Exception:
+        pass
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -1840,6 +1860,20 @@ def save_catalog_atomic(data: Dict[str, Any]) -> None:
         json.dump(data, f, ensure_ascii=False, indent=2)
     os.replace(tmp_path, CATALOG_PATH)
 
+    # Also mirror a compact copy into public/catalog/ so static hosts (e.g. Vercel)
+    # serve the full live catalog directly from CDN even when server.ts is not running.
+    if not IS_VERCEL:
+        try:
+            public_catalog_dir = os.path.join(os.path.dirname(DATA_DIR), "public", "catalog")
+            os.makedirs(public_catalog_dir, exist_ok=True)
+            public_catalog_path = os.path.join(public_catalog_dir, "live_online_catalog.json")
+            public_tmp = f"{public_catalog_path}.tmp"
+            with open(public_tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+            os.replace(public_tmp, public_catalog_path)
+        except Exception:
+            pass
+
 
 def refresh_online_catalog(
     extra_grounded_products: Optional[List[Dict[str, Any]]] = None,
@@ -2109,6 +2143,51 @@ def resolve_images_for_ids(product_ids: Optional[List[str]] = None, batch_limit:
     }
 
 
+def handle_payload(req: Dict[str, Any]) -> Dict[str, Any]:
+    action = str((req or {}).get("action") or "get").lower()
+
+    if action == "refresh":
+        extra = req.get("extraProducts") if isinstance(req.get("extraProducts"), list) else None
+        force = bool(req.get("force", True))
+        return refresh_online_catalog(extra_grounded_products=extra, force=force)
+
+    if action == "upsert_products":
+        items = req.get("products") if isinstance(req.get("products"), list) else []
+        return upsert_products_to_catalog(items)
+
+    if action == "search_github":
+        q = str(req.get("query") or "").strip()
+        cat = str(req.get("category") or "").strip()
+        limit = max(1, min(40, int(req.get("limit") or 20)))
+        found = (
+            search_github_public_datasets(query=q, category=cat, max_items=limit)
+            if search_github_public_datasets is not None
+            else []
+        )
+        return (
+            upsert_products_to_catalog(found)
+            if found
+            else {
+                "ok": True,
+                "addedCount": 0,
+                "addedProducts": [],
+                "totalProducts": 0,
+            }
+        )
+
+    if action == "resolve_images":
+        ids = req.get("productIds") if isinstance(req.get("productIds"), list) else None
+        limit = int(req.get("batchLimit") or 32)
+        return resolve_images_for_ids(product_ids=ids, batch_limit=max(1, min(60, limit)))
+
+    # Default: return cached catalog if refreshed today, otherwise auto-refresh live!
+    cached = load_cached_catalog()
+    today_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    if cached and cached.get("lastRefreshDate") == today_str and cached.get("products"):
+        return cached
+    return refresh_online_catalog(force=False)
+
+
 def main() -> None:
     # Standalone CLI mode: python3 python_model/catalog_refresher.py --refresh
     if len(sys.argv) > 1 and sys.argv[1] in ("--refresh", "--get"):
@@ -2131,54 +2210,8 @@ def main() -> None:
 
     raw_in = sys.stdin.read().strip()
     req = json.loads(raw_in) if raw_in else {"action": "get"}
-    action = str(req.get("action") or "get").lower()
-
-    if action == "refresh":
-        extra = req.get("extraProducts") if isinstance(req.get("extraProducts"), list) else None
-        force = bool(req.get("force", True))
-        data = refresh_online_catalog(extra_grounded_products=extra, force=force)
-        print(json.dumps(data, ensure_ascii=False))
-        return
-
-    if action == "upsert_products":
-        items = req.get("products") if isinstance(req.get("products"), list) else []
-        result = upsert_products_to_catalog(items)
-        print(json.dumps(result, ensure_ascii=False))
-        return
-
-    if action == "search_github":
-        q = str(req.get("query") or "").strip()
-        cat = str(req.get("category") or "").strip()
-        limit = max(1, min(40, int(req.get("limit") or 20)))
-        found = (
-            search_github_public_datasets(query=q, category=cat, max_items=limit)
-            if search_github_public_datasets is not None
-            else []
-        )
-        result = upsert_products_to_catalog(found) if found else {
-            "ok": True,
-            "addedCount": 0,
-            "addedProducts": [],
-            "totalProducts": 0,
-        }
-        print(json.dumps(result, ensure_ascii=False))
-        return
-
-    if action == "resolve_images":
-        ids = req.get("productIds") if isinstance(req.get("productIds"), list) else None
-        limit = int(req.get("batchLimit") or 32)
-        result = resolve_images_for_ids(product_ids=ids, batch_limit=max(1, min(60, limit)))
-        print(json.dumps(result, ensure_ascii=False))
-        return
-
-    # Default: return cached catalog if refreshed today, otherwise auto-refresh live!
-    cached = load_cached_catalog()
-    today_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
-    if cached and cached.get("lastRefreshDate") == today_str and cached.get("products"):
-        print(json.dumps(cached, ensure_ascii=False))
-    else:
-        data = refresh_online_catalog(force=False)
-        print(json.dumps(data, ensure_ascii=False))
+    result = handle_payload(req if isinstance(req, dict) else {"action": "get"})
+    print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":

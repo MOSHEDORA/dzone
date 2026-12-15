@@ -33,7 +33,12 @@ import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CACHE_DIR = os.path.join(BASE_DIR, "data", "github_datasets_cache")
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+CACHE_DIR = (
+    os.path.join("/tmp", "dzone_data", "github_datasets_cache")
+    if IS_VERCEL
+    else os.path.join(BASE_DIR, "data", "github_datasets_cache")
+)
 USER_AGENT = "DZone-Catalog-Sync/1.0 (Python urllib; public-github-datasets)"
 
 GITHUB_PUBLIC_DATASETS: List[Dict[str, Any]] = [

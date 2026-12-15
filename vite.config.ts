@@ -25,6 +25,20 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          // Ensure the latest live online catalog is always bundled into dist/catalog/
+          // so static deployments (Vercel, Netlify, etc.) serve all catalog items without server.ts.
+          const dataCatalogPath = path.resolve(__dirname, 'data/live_online_catalog.json');
+          const distCatalogDir = path.resolve(distDir, 'catalog');
+          const distCatalogPath = path.resolve(distCatalogDir, 'live_online_catalog.json');
+          if (fs.existsSync(distDir) && fs.existsSync(dataCatalogPath)) {
+            try {
+              fs.mkdirSync(distCatalogDir, {recursive: true});
+              const parsed = JSON.parse(fs.readFileSync(dataCatalogPath, 'utf-8'));
+              fs.writeFileSync(distCatalogPath, JSON.stringify(parsed), 'utf-8');
+            } catch {
+              fs.copyFileSync(dataCatalogPath, distCatalogPath);
+            }
+          }
         },
       },
     ],

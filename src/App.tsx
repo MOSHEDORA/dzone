@@ -253,6 +253,14 @@ function DivineFashionsApp() {
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
 
+  // Warm up both the Node.js Express backend and Python backend immediately on app start
+  useEffect(() => {
+    void Promise.allSettled([
+      fetch('/api/health', { method: 'GET', headers: { Accept: 'application/json' } }),
+      fetch('/api/catalog/health', { method: 'GET', headers: { Accept: 'application/json' } }),
+    ]);
+  }, []);
+
   useEffect(() => {
     if (!liveAlertBanner) return;
     const timer = window.setTimeout(() => setLiveAlertBanner(null), 9000);
