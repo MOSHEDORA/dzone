@@ -654,5 +654,2681 @@
   "real_qubo_tyre_inflator_pro": {
     "imageUrl": "https://m.media-amazon.com/images/I/514AN0ukLUL._SL1000_.jpg",
     "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.gyyXVwd96qHSR6JJzLKpFAHaHa?w=172"
+  },
+  "live_dell_dell_pro_headsets": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71L4N84q4VL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.3atpiYPPXqgyU7uaFnLwJgHaHa?w=184"
+  },
+  "live_vivo_vivo_x500_series": {
+    "imageUrl": "https://choicepilot.co.in/wp-content/uploads/2026/11/vivo-x500-series-india-launch-1536x864.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.GSbnX-hRq7RPZ9u0VOtMtgAAAA?w=317"
+  },
+  "live_garmin_garmin_instinct_3_smartwatch": {
+    "imageUrl": "https://cdn1.smartprix.com/rx-icEvIclgJ-w1200-h1200/cEvIclgJ.webp",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.DBmyi4ZQAN6qNOEH3YDjogHaJF?w=142"
+  },
+  "dzone-apple-apple-iphone-16-256-gb-pink": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/309729_0_mnt0xu.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.mJy_mhv25PlYQB20j5cENgHaEK?w=300"
+  },
+  "dzone-apple-apple-iphone-16-128-gb-teal": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/309729_0_mnt0xu.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.n5xho7z0OJc64qRFulL0pAHaJC?w=132"
+  },
+  "dzone-apple-apple-iphone-16-pro-max-256-gb-desert-titanium": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/309747_0_aerxf2.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.bZWQhFbP2Fq_IQOKpg9iZwHaHa?w=168"
+  },
+  "dzone-apple-apple-iphone-16-pro-max-512-gb-black-titanium": {
+    "imageUrl": "https://i5.walmartimages.com/asr/b18bb7e7-f3fa-47ec-b072-6d5bd8708507.72f01b0b9937ede0e27b05d702f00cb9.jpeg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.4kwxCwKQDvW_CerEY6UZwgHaEK?w=328"
+  },
+  "dzone-apple-apple-iphone-16-plus-128-gb-ultramarine": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/309707_0_zm3dxo.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.9egaRosJz12HNMO1QqO7RwHaEj?w=298"
+  },
+  "dzone-apple-apple-iphone-14-128-gb-midnight": {
+    "imageUrl": "https://images.indianexpress.com/2022/09/Apple-iPhone-14-iPhone-14-Plus.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.jlGe5h10GOF_JDbvCOoeMwHaEH?w=270"
+  },
+  "dzone-apple-apple-iphone-16e-128-gb-black": {
+    "imageUrl": "https://images.news18.com/ibnlive/uploads/2025/02/iPhone-16E-photo-gallery-2025-02-d74cf2d754f34df157016504bde4487f-16x9.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.z7drrpWNp1tjGiaC0vTjZQHaHa?w=153"
+  },
+  "dzone-apple-apple-ipad-10th-generation-64-gb-wi-fi-silver": {
+    "imageUrl": "https://cdn1.smartprix.com/rx-iZ6N2e21A-w1200-h1200/Z6N2e21A.webp",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.lfw1VgTuOFgJndDinN8s5QHaIZ?w=146"
+  },
+  "dzone-apple-apple-iphone-15-256-gb-green": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71657TiFeHL._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.RT4nbqtxpqU-ndK2Mt_3HgHaFe?w=224"
+  },
+  "dzone-apple-apple-iphone-13-128-gb-starlight": {
+    "imageUrl": "https://image-cdn.ubuy.com/new-apple-iphone-13-128gb-factory/400_400_100/66ea59e6206c2117d4376a44.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.UiXv2R4tWNQMKMAw9vmfEQHaEK?w=293"
+  },
+  "dzone-apple-apple-ipad-pro-13-inch-m4-256-gb-wi-fi-space-b": {
+    "imageUrl": "https://isensestore.in/uploads/products/iPad_Pro_11_M4_Cellular_Space_Black_PDP_Image_Position_8__en-IN.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.AzeEqqQUWD4V8uCINJtAhgHaHa?w=159"
+  },
+  "dzone-apple-apple-iphone-15-plus-128-gb-blue": {
+    "imageUrl": "https://m.media-amazon.com/images/I/31LJ+F9UJEL._AC_SL1200_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.qDqlS94Lm_HrD4Km_F0d3wHaDt?w=307"
+  },
+  "dzone-samsung-samsung-galaxy-s25-5g-12-gb-256-gb-navy": {
+    "imageUrl": "https://rukmini1.flixcart.com/image/1500/1500/xif0q/mobile/c/r/v/-original-imahrkmr8vxqxufp.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.R9AQCAx-U9hMrH7vDW4_ygHaHa?w=197"
+  },
+  "dzone-apple-apple-ipad-mini-a17-pro-128-gb-wi-fi-starlight": {
+    "imageUrl": "https://m.media-amazon.com/images/G/31/img24/Tablet/Apple/ipad-mini/iPad_mini_river_content_PC-3._CB545062401_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Ot5wKq82E6KLFRUv2eSsaAHaES?w=299"
+  },
+  "dzone-samsung-samsung-galaxy-s24-5g-8-gb-256-gb-onyx-black": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/assets/in/smartphones/galaxy-s24/buy/S24-Color-Marble_Grey_PC_0527_final.jpg?imbypass=true",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.8QFt3Ehh2r_jIxLLoomsZQHaD_?w=327"
+  },
+  "dzone-samsung-samsung-galaxy-z-fold6-5g-12-gb-256-gb-silve": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/p6pim/in/sm-f956bzsdins/gallery/in-galaxy-z-fold6-f956-514252-sm-f956bzsdins-542845593?$650_519_PNG$",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.B-8cOFgd4zmRiJ6INQizCwHaF6?w=225"
+  },
+  "dzone-samsung-samsung-galaxy-a55-5g-8-gb-128-gb-awesome-ic": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71ZrPkGgcLL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.0wIwm4g6vIaf8JEQ-PzDYgHaHa?w=161"
+  },
+  "dzone-samsung-samsung-galaxy-a25-5g-8-gb-128-gb-blue-black": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81AMbIcF+pL.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.JxDY55WILotoyzB3p1Lx7gHaHa?w=148"
+  },
+  "dzone-samsung-samsung-galaxy-s23-fe-5g-8-gb-128-gb-mint": {
+    "imageUrl": "https://img.global.news.samsung.com/in/wp-content/uploads/2023/10/Galaxy-S23-FE-1024x671.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.e6CE9Fg7CN8Lpaeoz-bIOQHaE2?w=269"
+  },
+  "dzone-samsung-samsung-galaxy-z-flip6-5g-12-gb-256-gb-blue": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/assets/in/smartphones/galaxy-z-flip6/buy/Flip6_1600x864.jpg?imbypass=true",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.bSA7zp8Y9AeAJwNNVj9SQQHaEK?w=304"
+  },
+  "dzone-samsung-samsung-galaxy-a16-5g-8-gb-128-gb-gold": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/mobile/z/j/d/galaxy-a16-5g-sm-a166p-ds-samsung-original-imah7egpx6fcrurx.jpeg?q=90",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.qHOUSqoVbAB_AlI1TvJnkAHaJz?w=135"
+  },
+  "dzone-samsung-samsung-galaxy-a06-4-gb-64-gb-light-blue": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/312/312/xif0q/mobile/4/o/c/galaxy-a06-5g-sm-a066bzadins-samsung-original-imaha5ahynzgngpz.jpeg?q=70",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Gb1n_zifsJHHjbe8rSCpVQHaEQ?w=324"
+  },
+  "dzone-samsung-samsung-galaxy-m55-5g-8-gb-128-gb-denim-blac": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/p6pim/in/sm-m556bzkains/gallery/in-galaxy-m55-5g-sm-m556-sm-m556bzkains-541574609?$650_519_PNG$",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.GTY329jWyLyhcXB6WN3WmQHaF6?w=186"
+  },
+  "dzone-samsung-samsung-galaxy-m15-5g-6-gb-128-gb-celestial-": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/p6pim/in/sm-m156bdbgins/gallery/in-galaxy-m-sm-m156bdbgins-front-dark-blue-541582144?$650_519_PNG$",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.0T5VJ10ndu1vA3Dnwb3dAQHaF6?w=249"
+  },
+  "dzone-samsung-samsung-galaxy-f55-5g-8-gb-128-gb-apricot-cr": {
+    "imageUrl": "https://img.global.news.samsung.com/in/wp-content/uploads/2024/05/f55.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.4ntxoaAb-TqvcsJi1Fvr3wHaGl?w=177"
+  },
+  "dzone-samsung-samsung-galaxy-a35-5g-8-gb-128-gb-awesome-li": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71MBDTglV4L.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.nihhYks_xD608imhgOaKAwHaHa?w=194"
+  },
+  "dzone-samsung-samsung-galaxy-tab-a9-8-gb-128-gb-wi-fi-grap": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/assets/in/tablets/galaxy-tab-a9/buy/17903_Tab_A9_KV_720x720.jpg?imbypass=true",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.jJZHIyuRyPu-bVhwnFMsBwHaHa?w=173"
+  },
+  "dzone-oneplus-oneplus-13-5g-16-gb-512-gb-arctic-dawn": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/312532_0_tdpug6.png",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.lgwPeObs7kfJh-1cYCVi4AHaHa?w=180"
+  },
+  "dzone-samsung-samsung-galaxy-tab-s10-12-gb-256-gb-wi-fi-mo": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/assets/in/tablets/galaxy-tab-s10/buy/S10-Ultra_Color-Selection_Moonstone-Gray_PC_1600x864.png?imbypass=true",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.afym1LxFzU8eBLt2mzzHCQHaD_?w=279"
+  },
+  "dzone-oneplus-oneplus-12-5g-12-gb-256-gb-flowy-emerald": {
+    "imageUrl": "https://m.media-amazon.com/images/I/711F6T6aySL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Bmi4ahdWYNiHvbIaHn0_IgHaHa?w=140"
+  },
+  "dzone-oneplus-oneplus-13r-5g-12-gb-256-gb-nebula-noir": {
+    "imageUrl": "https://image01-in.oneplus.net/media/202503/12/bd6df498e26aebf8aabedae6c548016d.png?x-amz-process=image/format,webp/quality,Q_80",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.A_43UsxY98MSp_J-KUYWEAHaHa?w=168"
+  },
+  "dzone-oneplus-oneplus-open-16-gb-512-gb-emerald-dusk": {
+    "imageUrl": "https://akm-img-a-in.tosshub.com/indiatoday/styles/medium_crop_simple/public/2023-10/onepluss.png?VersionId=feKjZZmoaliOqaTwkfEkTNWk0qXLWnAh",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.2CoTxghM3ayex6aEolo5uwHaHw?w=181"
+  },
+  "dzone-oneplus-oneplus-nord-4-5g-8-gb-256-gb-mercurial-silv": {
+    "imageUrl": "https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/products/pictures/item/free/original/one-plus/494793205/0/6F8N8j39ux-yKN6UN_QR-OnePlus-Nord-6-Fresh-Mint-494793205-i-1.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.3Frk9OkMVcGIKAvhoKl3OgHaHa?w=215"
+  },
+  "dzone-apple-apple-iphone-15-128-gb-black": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71657TiFeHL._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.RT4nbqtxpqU-ndK2Mt_3HgHaFe?w=224"
+  },
+  "dzone-oneplus-oneplus-12r-5g-8-gb-128-gb-iron-gray": {
+    "imageUrl": "https://oasis.opstatics.com/content/dam/oasis/page/2024/global/product/aston/aston_gray.png",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.LZ5Pgt2KZkwOzFU3_1bECgHaEK?w=279"
+  },
+  "dzone-samsung-samsung-galaxy-tab-s9-fe-6-gb-128-gb-wi-fi-g": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/assets/in/tablets/galaxy-tab-s9-fe/buy/TabS9FE_KV_MO_720x720.jpg?imbypass=true",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.4IoRbOr5X231t6kBuw5pDgHaFP?w=210"
+  },
+  "dzone-oneplus-oneplus-nord-ce4-lite-5g-8-gb-128-gb-super-s": {
+    "imageUrl": "https://www.mobigyaan.com/wp-content/uploads/2024/06/OnePlus-Nord-CE4-Lite-India.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.URH8VIVHrgNEj4Fpk1j8cAHaE8?w=291"
+  },
+  "dzone-oneplus-oneplus-pad-go-8-gb-128-gb-wi-fi-twin-mint": {
+    "imageUrl": "https://images.gizbot.com/img/2026/12/oneplus-pad-go-2r-launched-india-78541796920569.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.UEUSByqaGKZWfrOUxlzYbQHaD4?w=333"
+  },
+  "dzone-oneplus-oneplus-nord-ce4-5g-8-gb-128-gb-dark-chrome": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61nxQ62qglL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.4C6iYjHlghzjUsYDDEle9gHaHa?w=187"
+  },
+  "dzone-xiaomi-xiaomi-15-ultra-5g-16-gb-512-gb-silver-chrome": {
+    "imageUrl": "https://www.mobigyaan.com/wp-content/uploads/2025/03/Xiaomi-15-Ultra-price-India-pre-booking-offers.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.YuUkL1uwz0dciwvgCRC8EAHaDw?w=309"
+  },
+  "dzone-apple-apple-iphone-16-pro-128-gb-natural-titanium": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/309729_0_mnt0xu.png",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.akeoBcBSNrArEpfhbfpzSwHaEL?w=269"
+  },
+  "dzone-xiaomi-xiaomi-15-5g-12-gb-512-gb-black": {
+    "imageUrl": "https://images.fonearena.com/blog/wp-content/uploads/2025/03/Xiaomi-15-India-price-offers.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.W-CBElDf1X8i2LUkk6OWeAHaJl?w=135"
+  },
+  "dzone-xiaomi-xiaomi-14-5g-12-gb-512-gb-jade-green": {
+    "imageUrl": "https://media-ik.croma.com/Croma Assets/Communication/Mobiles/Images/305330_2_vd3mhw.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Q7T_4_6QrcszEDhPTrdWhQHaEK?w=297"
+  },
+  "dzone-redmi-redmi-13-5g-6-gb-128-gb-hawaiian-blue": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71NnrsYP63L._AC_UL320_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.9WtUpzDtOb0JGtzj6dFrywHaEK?w=291"
+  },
+  "dzone-redmi-redmi-a4-5g-4-gb-64-gb-sparkle-purple": {
+    "imageUrl": "https://resize.indiatvnews.com/en/resize/newbucket/1200_-/2024/11/redmi-a4-5g-2-1732729210.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.cewjt7wap8mYwYSajt-KCAHaEK?w=293"
+  },
+  "dzone-redmi-redmi-note-13-pro-5g-8-gb-256-gb-fusion-purple": {
+    "imageUrl": "https://images.timesnownews.com/thumb/msid-105795100,thumbsize-545828,width-1280,height-720,resizemode-75/105795100.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.7OX7rFuCZk2K-42CMGOZ4AHaEK?w=333"
+  },
+  "dzone-poco-poco-f6-5g-8-gb-256-gb-titanium": {
+    "imageUrl": "http://www.phonebunch.com/news-images/2024/05/POCO-F6-launch-India.webp",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.KKuEa7X0s6fNYTB53QWYkQHaD3?w=315"
+  },
+  "dzone-samsung-samsung-galaxy-s24-ultra-5g-12-gb-256-gb-tit": {
+    "imageUrl": "https://rukmini1.flixcart.com/image/1500/1500/xif0q/mobile/j/m/z/-original-imahgfmxumntk7sy.jpeg?q=90",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.E0Beag5yuYnG17W5fkEy0wHaEK?w=297"
+  },
+  "dzone-redmi-redmi-note-14-5g-6-gb-128-gb-titan-black": {
+    "imageUrl": "https://assets.thehansindia.com/h-upload/2024/12/10/1505044-redmi-note-14-series-5g-sale-starts-on-december-13-check-out-prices-and-offers.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.XfnXUXNqJKtpKv58Qv1MMgHaEc?w=279"
+  },
+  "dzone-samsung-samsung-galaxy-s24-fe-5g-8-gb-128-gb-graphit": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/assets/in/smartphones/galaxy-s24-fe/buy/S24_FE_Group_KV_Global_MO.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.JXXe-9Y111hbZndo81RLxAHaE8?w=233"
+  },
+  "dzone-redmi-redmi-14c-5g-4-gb-64-gb-starlight-blue": {
+    "imageUrl": "https://i02.appmifile.com/mi-com-product/fly-birds/redmi-14c-5g/pc/af0a6b841823648ac012258d8f94a1d8.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.rwprhBgjZIrAEiWNj5Sh2AHaG3?w=150"
+  },
+  "dzone-poco-poco-m7-pro-5g-6-gb-128-gb-lavender-frost": {
+    "imageUrl": "https://img-prd-pim.poorvika.com/product/Poco-M7-5G-Mint-Green-8GB-128GB-front-view.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.PNuscUDS7vMAh4gHK5jrNQHaED?w=305"
+  },
+  "dzone-poco-poco-x6-pro-5g-8-gb-256-gb-racing-grey": {
+    "imageUrl": "https://www.mobigyaan.com/wp-content/uploads/2024/01/POCO-X6-Pro.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.POMJ7vddrSAdsHk8_gq82gHaGW?w=179"
+  },
+  "dzone-poco-poco-m6-plus-5g-6-gb-128-gb-misty-lavender": {
+    "imageUrl": "https://cdn1.smartprix.com/rx-i39AvbsX9-w1200-h1200/39AvbsX9.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Kj5IGCQWrBe6OD0O2ByWMAHaKD?w=132"
+  },
+  "dzone-poco-poco-x7-5g-8-gb-128-gb-cosmic-silver": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/mobile/v/r/z/-original-imahbzrquuzcbyv3.jpeg?q=90",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.2HJTW2xnrN3LRLfzt4e7SAHaEo?w=287"
+  },
+  "dzone-poco-poco-c75-5g-4-gb-64-gb-aqua-bliss": {
+    "imageUrl": "https://cdn1.smartprix.com/rx-iikMYPmEs-w1200-h1200/ikMYPmEs.webp",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.5EsXYr8GsE8TeyASY8CrsQHaI9?w=146"
+  },
+  "dzone-samsung-samsung-galaxy-f15-5g-6-gb-128-gb-groovy-vio": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/p6pim/in/sm-e156blvgins/gallery/in-galaxy-f-sm-e156blvgins-sm-e---blvgins-543082961?$650_519_PNG$",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.g7kDup9WAxJ3P737QA_qMQHaFR?w=232"
+  },
+  "dzone-realme-realme-gt-7-pro-5g-12-gb-256-gb-mars-orange": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/9/547507120/FK/SA/FU/45587015/realme-gt-7-pro-mobile-phone-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.ON5e7fJx4wL30FBthJlMJgHaHa?w=164"
+  },
+  "dzone-realme-realme-gt-6t-5g-8-gb-128-gb-razor-green": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71QQ68jKvUL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.UNUQzwfj9KvG8ZkJgSikKwHaHa?w=166"
+  },
+  "dzone-realme-realme-14-pro-5g-8-gb-256-gb-pearl-white": {
+    "imageUrl": "https://mobiletelco.in/wp-content/uploads/2025/01/Realme-14-Pro-5G-image-1.webp",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.bPhOV8skG7S1IkyaIIBvjwHaEh?w=241"
+  },
+  "dzone-realme-realme-p1-5g-6-gb-128-gb-peacock-green": {
+    "imageUrl": "https://m.media-amazon.com/images/I/814pJDi0ThL._AC_UL320_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.NaTdfjvGhUBUg3zldrjf_gHaIu?w=135"
+  },
+  "dzone-realme-realme-p2-pro-5g-8-gb-128-gb-parrot-green": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81-9w9NfYnL._AC_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.pcPJ68AoonmUUWvpQC4zlgHaEK?w=307"
+  },
+  "dzone-realme-realme-narzo-70-turbo-5g-6-gb-128-gb-turbo-ye": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71kIK8UyA3L._AC_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.4wr9Kmyz9edA2W0lBBqWuQHaHa?w=141"
+  },
+  "dzone-realme-realme-narzo-70x-5g-6-gb-128-gb-ice-blue": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71w-mmKgIfL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.jyvQXwVvhmSdQC-MRwpn-gHaHZ?w=165"
+  },
+  "dzone-realme-realme-narzo-n65-5g-6-gb-128-gb-amber-gold": {
+    "imageUrl": "https://cdn1.smartprix.com/rx-iwcarKdCk-w1200-h1200/wcarKdCk.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.gOKiCwojP-h2smQc7vQBlQHaIX?w=130"
+  },
+  "dzone-realme-realme-13-pro-5g-8-gb-256-gb-monet-gold": {
+    "imageUrl": "https://i.gadgets360cdn.com/large/realme_13_pro_plus_5g_1722326616823.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.V5qA2ND1KyVUurPWL1YcWQHaDh?w=318"
+  },
+  "dzone-realme-realme-c65-5g-4-gb-64-gb-feather-green": {
+    "imageUrl": "https://cdn.findprix.com/images/products/resize/large/realme-c65-5g_1.webp",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.74alh4EmU26WanVdeualLQAAAA?w=132"
+  },
+  "dzone-vivo-vivo-x200-pro-5g-16-gb-512-gb-titanium-grey": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71NKiVg5mZL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.ysLD6BeVZ1fJZsLhN4Sg3QHaF_?w=202"
+  },
+  "dzone-xiaomi-xiaomi-14-civi-5g-8-gb-256-gb-cruise-blue": {
+    "imageUrl": "https://www.livemint.com/lm-img/img/2024/06/12/600x338/bjbj_1718198903798_1718198915250.jfif",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Mq4jS7GIpImhGgo0g7OjTAHaEL?w=254"
+  },
+  "dzone-vivo-vivo-v40e-5g-8-gb-128-gb-royal-bronze": {
+    "imageUrl": "https://in-exstatic-vivofs.vivo.com/gdHFRinHEMrj3yPG/1726630614436/e3984aa90afb23cd1f7656f372c2fb5f.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.X5etd27ylOMx2qQvEDxq0wHaHa?w=166"
+  },
+  "dzone-vivo-vivo-t3-ultra-5g-8-gb-128-gb-frost-green": {
+    "imageUrl": "https://vivonewsroom.b-cdn.net/wp-content/uploads/2025/01/Series-T3-Ultra_Price-Drop-16x9px-1.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.ihDsi0EM_CakrFkmm_JNiQHaEK?w=302"
+  },
+  "dzone-redmi-redmi-note-14-pro-5g-8-gb-256-gb-spectre-blue": {
+    "imageUrl": "https://images.fonearena.com/blog/wp-content/uploads/2025/07/Redmi-Note-14-Pro-Series-Champagne-Gold-1024x728.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.dia2yB59RlvREcCNH2Tb4gHaFQ?w=221"
+  },
+  "dzone-vivo-vivo-t3-5g-8-gb-128-gb-cosmic-blue": {
+    "imageUrl": "https://cdn.beebom.com/mobile/2024/02/Vivo-T3-5G-2.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.1iW25Ac1Rw-hWO5C2nQ1VgHaHa?w=150"
+  },
+  "dzone-oneplus-oneplus-pad-2-8-gb-128-gb-wi-fi-nimbus-gray": {
+    "imageUrl": "https://www.oneplus.com/content/dam/oasis/page/2024/global/product/rainbow/rainbow-share.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.E6mTqHv86EfjPITJ37CILQHaD4?w=279"
+  },
+  "dzone-redmi-redmi-pad-pro-5g-8-gb-128-gb-graphite-grey": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/960/xif0q/tablet/g/a/o/-enriched-transparent-2-original-imahjgsunhvanha5.png?q=20",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.VS4NlYY7XfX5BCrVbtNDaQHaEb?w=285"
+  },
+  "dzone-xiaomi-xiaomi-pad-7-8-gb-128-gb-graphite-grey": {
+    "imageUrl": "https://static.digit.in/NPN_xiaomi-pad-7-1747853365.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.Pf_f7cTjFNUGshWnyajAEAHaHf?w=159"
+  },
+  "dzone-vivo-vivo-y300-5g-8-gb-128-gb-titanium-silver": {
+    "imageUrl": "https://images.fonearena.com/blog/wp-content/uploads/2024/11/vivo-Y300-5G-1.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.rmYxKOyiRIIXpBfvg63T4wHaFU?w=251"
+  },
+  "dzone-vivo-vivo-y28s-5g-6-gb-128-gb-vintage-red": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71z99Swfj5L._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.hRM55uQOlSvaMeHA7mYrjAHaOZ?w=132"
+  },
+  "dzone-iqoo-iqoo-neo-9-pro-5g-8-gb-256-gb-fiery-red": {
+    "imageUrl": "https://in-exstatic-vivofs.vivo.com/gdHFRinHEMrj3yPG/1707995261270/102651e0f5983f8cbb5b3fb06ea49f7c.png",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.p2e6gIV8yPVc-yK7fzPPCwHaHa?w=198"
+  },
+  "dzone-iqoo-iqoo-z9s-5g-8-gb-128-gb-titanium-matte": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61nO5YRaAxL._SL1200_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.r1BbYW8nIlZ-cjeayxRfnwHaHa?w=156"
+  },
+  "dzone-vivo-vivo-t3x-5g-6-gb-128-gb-crimson-bliss": {
+    "imageUrl": "http://rukmini1.flixcart.com/image/300/300/xif0q/mobile/w/3/4/-original-imahyytukhkky5ew.jpeg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.78noahlB7VBatCBqbQUSIwHaHa?w=174"
+  },
+  "dzone-iqoo-iqoo-z9-lite-5g-4-gb-128-gb-aqua-flow": {
+    "imageUrl": "https://in-exstatic-vivofs.vivo.com/gdHFRinHEMrj3yPG/1721021535310/02ea1e9ed26a15aef712b3f50a8ff22c.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.oemwhFIAzF_JDkKeJBcV8gHaHa?w=174"
+  },
+  "dzone-oppo-oppo-find-x8-pro-5g-16-gb-512-gb-space-black": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/312050_0_nb3ksc.png",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.jagRpWFZArewfFoOXXBfLgHaHa?w=180"
+  },
+  "dzone-oppo-oppo-find-x8-5g-12-gb-256-gb-star-grey": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61dK0olz+dL._SX569_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.1G9ncx_cgastNsWkKspLlAHaIC?w=160"
+  },
+  "dzone-oppo-oppo-reno-13-pro-5g-12-gb-256-gb-graphite-grey": {
+    "imageUrl": "https://www.thetechoutlook.com/wp-content/uploads/2025/03/Oppo-Reno-13-Sky-Blue-colour.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.tF1j5SfnRUKk0qRCvOe5iQHaEK?w=333"
+  },
+  "dzone-vivo-vivo-x-fold3-pro-5g-16-gb-512-gb-celestial-blac": {
+    "imageUrl": "https://in-exstatic-vivofs.vivo.com/gdHFRinHEMrj3yPG/product/1727347302153/zip/img/vivo-x-fold3-pro-kv-in-pc.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.930Yu4MwRSRfQ-5yBlFPIwHaEC?w=309"
+  },
+  "dzone-iqoo-iqoo-z9-5g-8-gb-128-gb-brushed-green": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61nO5YRaAxL._SL1200_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.LvNEs1aeYEpQPooae4VkKgHaHa?w=142"
+  },
+  "dzone-oppo-oppo-reno-13-5g-8-gb-128-gb-luminous-blue": {
+    "imageUrl": "https://cdn.findprix.com/images/products/oppo-reno-13-5g_5.webp",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.45Bpa-xlFD21otDY4lO93QHaJF?w=142"
+  },
+  "dzone-oppo-oppo-reno-12-pro-5g-12-gb-256-gb-space-brown": {
+    "imageUrl": "https://www.reliancedigital.in/akamai/images/products/OppoReno12Pro_20.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.hgvWFozPnKH2-solR5FWzgHaDS?w=295"
+  },
+  "dzone-realme-realme-14-pro-5g-8-gb-128-gb-suede-grey": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/mobile/z/v/s/-original-imah8ffzujxhgzpu.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.-E6JtqYhyt3MBS01tsuc_AHaJi?w=153"
+  },
+  "dzone-vivo-vivo-v40-5g-8-gb-128-gb-lotus-purple": {
+    "imageUrl": "https://cdn1.smartprix.com/rx-isczhx4oO-w1200-h1200/sczhx4oO.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.1gAVg1D5Dbba6nvhU8ZWeAHaHa?w=163"
+  },
+  "dzone-oppo-oppo-f27-pro-5g-8-gb-128-gb-midnight-navy": {
+    "imageUrl": "https://image.oppo.com/content/dam/oppo/in/mkt/news/press/oppo-f27-pro-5g-ip69-monsoon-phone/OPPO f27 Pro%2b Offers_800x1120 (1).jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.eGLu5kVs_2sH31caZRRGFgHaKX?w=132"
+  },
+  "dzone-oppo-oppo-k12x-5g-6-gb-128-gb-breeze-blue": {
+    "imageUrl": "https://www.mobigyaan.com/wp-content/uploads/2024/07/OPPO-K12x-5G-India.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.vvSMoMSgrb42LuHGZttWeQHaGe?w=182"
+  },
+  "dzone-realme-realme-gt-6-5g-8-gb-256-gb-fluid-silver": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51zrGoAK1JL._SL1280_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.DBWu-wAzh368djj0w-J0eQHaD3?w=268"
+  },
+  "dzone-motorola-motorola-edge-50-ultra-5g-12-gb-512-gb-nord": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81C4Yb07lhL._AC_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.ViKAiguYFq8ccruQQeIi1gHaHa?w=156"
+  },
+  "dzone-vivo-vivo-x200-5g-12-gb-256-gb-natural-green": {
+    "imageUrl": "https://shabdsanchi.com/wp-content/uploads/2024/12/Vivo-X200-5G-SPecs-1-1024x1024.webp",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.SRJBjWXBwGynewf-Mu6FdAHaHa?w=220"
+  },
+  "dzone-vivo-vivo-t3-pro-5g-8-gb-128-gb-sandstone-orange": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/mobile/w/f/o/-original-imah924rz8zzkr3y.jpeg?q=90",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.7Qxzprivw3fWZqsnewDSNgHaJJ?w=141"
+  },
+  "dzone-motorola-motorola-edge-50-fusion-5g-8-gb-128-gb-mars": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71gvZHYYUIL._AC_SL1080_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.TUPS431kdmlQK_xPn2kTZQHaJb?w=155"
+  },
+  "dzone-motorola-motorola-g64-5g-8-gb-128-gb-mint-green": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71ynZLgkkBL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.FoFuXdN2QxdRhTbMZ_D9JAHaJs?w=142"
+  },
+  "dzone-motorola-motorola-razr-50-5g-8-gb-256-gb-spritz-oran": {
+    "imageUrl": "https://cdn1.smartprix.com/rx-i0yrHBZ61-w420-h420/motorola-razr-50-ult.webp",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Wv5W8K3nXu12g2hfjheQKgHaHa?w=171"
+  },
+  "dzone-motorola-motorola-edge-50-neo-5g-8-gb-256-gb-poincia": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71We5zSXTPL._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.kt1-gmot6jDJ5GjyctAx5QHaES?w=248"
+  },
+  "dzone-motorola-motorola-g45-5g-8-gb-128-gb-brilliant-blue": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41I+Gr26W3L._AC_UL320_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.n6AWMuItv8138LRg0_aexgHaFq?w=203"
+  },
+  "dzone-iqoo-iqoo-z9x-5g-6-gb-128-gb-tornado-green": {
+    "imageUrl": "https://www.gizbot.com/img/2024/05/iqoo-z9x-5g-india-launch-1715846579.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.tGDQZ4SYWNpr1ANLvFNm3AHaEK?w=302"
+  },
+  "dzone-motorola-motorola-g35-5g-4-gb-128-gb-guava-red": {
+    "imageUrl": "https://www.mymobileindia.com/wp-content/uploads/2024/12/moto-g35-5G.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.c7Gx111ZHg1HMz2NxOuibgHaFh?w=209"
+  },
+  "dzone-google-google-pixel-9-pro-xl-16-gb-256-gb-obsidian": {
+    "imageUrl": "https://m.media-amazon.com/images/I/712n8i9spML.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.ytczgzhcqxWTdKOmuMzkEQHaHa?w=164"
+  },
+  "dzone-google-google-pixel-9-pro-16-gb-256-gb-hazel": {
+    "imageUrl": "https://www.mobigyaan.com/wp-content/uploads/2024/10/Google-Pixel-9-Pro-India-launch-offers.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.4bJ9AH8RrWaQbp1R6POmUgHaFM?w=257"
+  },
+  "dzone-google-google-pixel-9-12-gb-256-gb-peony": {
+    "imageUrl": "https://media.telanganatoday.com/wp-content/uploads/2024/08/Google-launches-new-Pixel-9-devices-with-advanced-AI-in-India.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.-ZiINhGehFEC6Lf8U2RHqAHaEV?w=239"
+  },
+  "dzone-google-google-pixel-9-pro-fold-16-gb-256-gb-obsidian": {
+    "imageUrl": "https://i.gadgets360cdn.com/large/pixel_9_pro_fold_gadgets360_1723562677543.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.aQhgJStV_thEVwmrokRIDgHaEK?w=308"
+  },
+  "dzone-nothing-nothing-phone-2-5g-12-gb-256-gb-dark-grey": {
+    "imageUrl": "https://m.media-amazon.com/images/I/812emNTxp-L._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.LP7Q1SQTcT3eLa0evpYHKAHaEl?w=271"
+  },
+  "dzone-google-google-pixel-8-8-gb-128-gb-obsidian": {
+    "imageUrl": "https://cdn.beebom.com/mobile/2023/12/Google-Pixel-8.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.3kHhsw_P_MOmhCNmnlUK4wHaHa?w=140"
+  },
+  "dzone-google-google-pixel-8a-8-gb-128-gb-bay-blue": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71Kb1+U1zwL._AC_SL1920_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.HJfR8FIpHuF-X30aG7cD2AHaEK?w=309"
+  },
+  "dzone-nothing-nothing-phone-2a-plus-5g-8-gb-256-gb-metalli": {
+    "imageUrl": "https://static.toiimg.com/thumb/resizemode-4,msid-116207620,imgsize-500,width-800/116207620.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.rW6wAU5a-iaibrY3w0XkVwHaJC?w=132"
+  },
+  "dzone-nothing-nothing-phone-2a-5g-8-gb-128-gb-milk-white": {
+    "imageUrl": "https://m.media-amazon.com/images/I/812emNTxp-L._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.LP7Q1SQTcT3eLa0evpYHKAHaEl?w=271"
+  },
+  "dzone-nothing-nothing-phone-3a-5g-8-gb-128-gb-black": {
+    "imageUrl": "https://m.media-amazon.com/images/I/812emNTxp-L._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.JxR6g0pQFwYlR3pKFJFNoAHaJg?w=134"
+  },
+  "dzone-nothing-nothing-phone-3a-pro-5g-8-gb-256-gb-grey": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/315660_0_i2zsje.png",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.9V28e06zUZtLPeDfu1NQoQAAAA?w=169"
+  },
+  "dzone-iqoo-iqoo-12-5g-12-gb-256-gb-alpha-black": {
+    "imageUrl": "https://m.media-amazon.com/images/I/619lW2YtVhL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.EWwLed-SYZNVdw-w-NI30AHaHa?w=132"
+  },
+  "dzone-oppo-oppo-a3-pro-5g-8-gb-128-gb-moonlight-purple": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71G3OeQsUtL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.NeC38YLxOBAoud-_Op7IIAHaHa?w=182"
+  },
+  "dzone-iqoo-iqoo-z9s-pro-5g-8-gb-128-gb-luxe-marble": {
+    "imageUrl": "https://cdn.pricecr.com/products/mobile-phones/vivo-iqoo-z9s/main-1787474976102.webp",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.mvVP3C7vhvOK_vkXKoc-JgHaE7?w=270"
+  },
+  "dzone-motorola-motorola-razr-50-ultra-5g-12-gb-512-gb-midn": {
+    "imageUrl": "https://www.gizmochina.com/wp-content/uploads/2024/06/Motorola-Razr-50-Ultra-India-color-options-696x749.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.edrPywdEa-AgcocJkE8aEwHaH-?w=144"
+  },
+  "dzone-motorola-motorola-g85-5g-8-gb-128-gb-cobalt-blue": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61y2gkO89wL._AC_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.SY323GCIrrSaMg-ks4qDIQHaEK?w=288"
+  },
+  "dzone-tecno-tecno-spark-30c-5g-4-gb-64-gb-midnight-shadow": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/mobile/t/6/i/-original-imah8nh4fugfz7zj.jpeg?q=90",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP._RaiZ0U34I2NN4hbF2QLMAHaE-?w=245"
+  },
+  "dzone-tecno-tecno-phantom-v-fold2-5g-12-gb-512-gb-karst-gr": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61soZY2XVvL._SL1280_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.fpJt5irSirlSXR7ciBGGOwHaEK?w=279"
+  },
+  "dzone-infinix-infinix-gt-20-pro-5g-8-gb-256-gb-mecha-blue": {
+    "imageUrl": "https://images.fonearena.com/blog/wp-content/uploads/2024/04/Infinix-GT-20-Pro.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.t3aN_Z-3355XaDiTWlZY9AHaFm?w=242"
+  },
+  "dzone-lava-lava-blaze-x-5g-6-gb-128-gb-titanium-grey": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/312/312/xif0q/mobile/y/j/a/blaze-3-5g-blaze-3-5g-lava-original-imah5z48tv7qypms.jpeg?q=70",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.SEvBIiRcEUeFkMgKzpsCIwHaJ3?w=142"
+  },
+  "dzone-infinix-infinix-hot-50-5g-4-gb-128-gb-sleek-black": {
+    "imageUrl": "https://cdn.phonebunch.com/news-images/2024/09/Infinix-Hot-50-5G-colors-India.webp",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.dk4LB4pXzgsaqdoFurJxyAHaEn?w=263"
+  },
+  "dzone-lava-lava-yuva-5g-4-gb-64-gb-mystic-blue": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/312/312/xif0q/mobile/6/a/o/yuva-2-yuva-2-lava-original-imags8k96ztvfwjf.jpeg?q=70",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.azaUlEBcbnabZQjNnsM3FwHaF1?w=211"
+  },
+  "dzone-lava-lava-blaze-curve-5g-8-gb-128-gb-iron-glass": {
+    "imageUrl": "https://cdn1.smartprix.com/rx-iFFm2z8tM-w1200-h1200/FFm2z8tM.webp",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.mCCsDWkaD1wFs9HBidoYkAHaJe?w=144"
+  },
+  "dzone-cmf-cmf-phone-1-by-nothing-6-gb-128-gb-orange": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41lMtIwI5tL._SL500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.BQqGB9KLXNyKVKs3WUhKiwHaHa?w=180"
+  },
+  "dzone-tecno-tecno-pova-6-pro-5g-8-gb-256-gb-comet-green": {
+    "imageUrl": "https://pricehunt.com/content/images/mobiles/tecno-pova-8-pro-5-g_l.jpeg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.5uemzNApfJmyMecA3EM_HQHaEK?w=288"
+  },
+  "dzone-infinix-infinix-zero-40-5g-12-gb-256-gb-violet-garde": {
+    "imageUrl": "https://images.fonearena.com/blog/wp-content/uploads/2024/09/Infinix-Zero-40-5G-India-launch-offers-1024x681.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.vzlNLUz91eURwIX-orO5HQHaJQ?w=136"
+  },
+  "dzone-tecno-tecno-camon-30-premier-5g-12-gb-512-gb-alps-sn": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/mobile/z/4/i/camon-30-premier-5g-cl9-tecno-original-imah27t29nznvhaf.jpeg?q=90",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.S6OajeC7BgRmaBUK3EDFnQHaDt?w=315"
+  },
+  "dzone-lava-lava-agni-3-5g-8-gb-128-gb-heather-glass": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71vZUOuFWfL._AC_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.MfRJCTr7qgUa_-PU1gLI8gAAAA?w=239"
+  },
+  "dzone-honor-honor-200-5g-8-gb-256-gb-moonlight-white": {
+    "imageUrl": "https://static.tnn.in/thumb/msid-111833577,thumbsize-29182,width-1280,height-720,resizemode-75/111833577.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.aryll-ae9UYQ7Nu__58fhwHaEK?w=294"
+  },
+  "dzone-nokia-nokia-g42-5g-6-gb-128-gb-so-purple": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/mobile/t/7/c/g42-5g-ta-1586-ds-nokia-original-imah3ry3f9tyqndm.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.iaST_vOTaHJE82EtfrQS4gHaEK?w=281"
+  },
+  "dzone-honor-honor-x9b-5g-8-gb-256-gb-sunrise-orange": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71dGNC6hjHL.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.TPHAno1yffW2DPgZZTNEzgHaHa?w=171"
+  },
+  "dzone-honor-honor-200-pro-5g-12-gb-512-gb-ocean-cyan": {
+    "imageUrl": "https://static.tnn.in/thumb/msid-111833577,thumbsize-29182,width-1280,height-720,resizemode-75/111833577.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.aryll-ae9UYQ7Nu__58fhwHaEK?w=309"
+  },
+  "dzone-asus-asus-rog-phone-8-pro-16-gb-512-gb-phantom-black": {
+    "imageUrl": "https://in.store.asus.com/media/catalog/product/r/o/rog_phone_8_pro_1_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.v0JhFw4GGmlvXt4FmK0gHwHaHa?w=140"
+  },
+  "dzone-apple-apple-macbook-air-13-inch-m4-16-gb-256-gb-sky-": {
+    "imageUrl": "https://www.apple.com/newsroom/images/2025/03/apple-introduces-the-new-macbook-air-with-the-m4-chip-and-a-sky-blue-color/article/Apple-MacBook-Air-hero-250305_big.jpg.large_2x.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.CeybEffKtUUJdY7P74qMpAHaIM?w=142"
+  },
+  "dzone-lenovo-lenovo-tab-m11-with-pen-8-gb-128-gb-seafoam-g": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51fWpRMV-dL._SX569_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.q9zRm-6-UAmt6c7HjHk1DwHaHa?w=156"
+  },
+  "dzone-apple-apple-macbook-air-15-inch-m3-16-gb-512-gb-midn": {
+    "imageUrl": "https://www.apple.com/newsroom/images/2024/03/apple-unveils-the-new-13-and-15-inch-macbook-air-with-the-powerful-m3-chip/article/Apple-MacBook-Air-2-up-front-240304_big.jpg.large_2x.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.s4NynxZMSF8F2c1PjXu1ggHaE8?w=219"
+  },
+  "dzone-lenovo-lenovo-tab-plus-8-gb-128-gb-wi-fi-luna-grey": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/tablet/p/a/b/-original-imahqnkzvvpgzrbw.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.kW4trzMeVE5y7rQOxiHMswHaHa?w=166"
+  },
+  "dzone-dell-dell-xps-13-9345-snapdragon-x-elite-16-gb-512-g": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/2/488097864/HN/EE/BZ/35801036/lenovo-xps-9445-ai-13-laptop-1000x1000.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.hIH5PWLnl8XNVvJ5LiSx0gHaEZ?w=296"
+  },
+  "dzone-dell-dell-inspiron-15-3530-intel-core-i5-1334u-16-gb": {
+    "imageUrl": "https://pctech.co.in/image/cache/catalog/Laptops/DELL/inspiron-3530/dell-inspiron-15-3530-laptop-03-1200x900w.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.7_LaKHh9WKw-i5K54jKeRgHaFj?w=237"
+  },
+  "dzone-hp-hp-pavilion-plus-14-oled-intel-core-ultra-5-16-gb": {
+    "imageUrl": "https://cdn.mos.cms.futurecdn.net/rEqxBUCSZFfukn4PURkdpP.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.cJnPHjLbmaZzaWHnybzu0gHaDL?w=345"
+  },
+  "dzone-hmd-hmd-crest-5g-6-gb-128-gb-midnight-blue": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/mobile/q/s/y/crest-max-5g-crest-max-5g-hmd-original-imah7z9mnp5hjkch.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Zt5PCfB9oDtT9t-fdkdpugHaI-?w=142"
+  },
+  "dzone-apple-apple-macbook-pro-14-inch-m4-pro-24-gb-512-gb-": {
+    "imageUrl": "https://www.notebookcheck.net/fileadmin/Notebooks/Apple/MacBook_Pro_14_2024_M4/IMG_7747.JPG",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.C6_7Iv6Ento5iNepcxMgpAHaFj?w=234"
+  },
+  "dzone-infinix-infinix-note-40-pro-5g-8-gb-256-gb-vintage-g": {
+    "imageUrl": "https://images.fonearena.com/blog/wp-content/uploads/2024/03/Infinix-Note-40-Pro-Plus-5G-1024x862.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.CwBb0kqJYpb17ShSsadTPAHaGP?w=210"
+  },
+  "dzone-dell-dell-g15-5530-gaming-laptop-core-i5-13450hx-rtx": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2024/2/383557296/AT/HQ/ME/185009906/dell-g15-5530-gaming-i7-13th-gen-500x500.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Xsk9MI_3vD9MvdWOgQ2E1gHaHa?w=168"
+  },
+  "dzone-lenovo-lenovo-loq-15-gaming-core-i5-13450hx-rtx-4050": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81b06u2V7mL._AC_SL1920_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.frKAUvlmPz0kDw02WF4oegHaHa?w=192"
+  },
+  "dzone-lenovo-lenovo-thinkpad-e14-gen-5-ryzen-5-7530u-16-gb": {
+    "imageUrl": "https://techstoriesindia.com/wp-content/uploads/2024/08/Lenovo-ThinkPad-E14-Gen-5-Intel-21JKS0X900-build-1024x1024.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.7lOIAwoWLGXQwROSujkqEAHaHa?w=169"
+  },
+  "dzone-asus-asus-rog-strix-g16-core-i7-13650hx-rtx-4060-8gb": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/computer/8/m/6/-original-imahbrwgh6jg77xs.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Apa6pmoof53Drvr5wQkIAwHaEj?w=292"
+  },
+  "dzone-hp-hp-victus-15-gaming-laptop-ryzen-5-8645hs-rtx-405": {
+    "imageUrl": "https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/products/pictures/item/free/original/hp/494794481/0/oOLrz8o0aA-YuJ4070Bb-slide1.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.qvY4MOSUA9pWx5ZTqpV4WAHaGp?w=244"
+  },
+  "dzone-asus-asus-vivobook-16-core-i5-1335u-16-gb-512-gb-ind": {
+    "imageUrl": "https://in.store.asus.com/media/catalog/product/x/1/x1605va-mb541ws_90nb10n3-m006b0_1_.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.ILa3YXIbwR38TM_vvMIDuwAAAA?w=180"
+  },
+  "dzone-asus-asus-tuf-gaming-a15-ryzen-7-7435hs-rtx-4050-16-": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/300/300/xif0q/computer/b/k/q/-original-imahmkxngaqmddmf.jpeg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.peQ3-8ALwxJKneosLdJ0lQHaF4?w=209"
+  },
+  "dzone-msi-msi-thin-15-gaming-core-i5-12450h-rtx-3050-16-gb": {
+    "imageUrl": "https://images-na.ssl-images-amazon.com/images/S/mediaservice.woot.com/aa2e92f6-4132-4317-8687-f3f04e3d2843._AC_SR882,441_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.fvZ5K8qPt1IISgKw_5-JrQHaHa?w=182"
+  },
+  "dzone-sony-sony-wf-1000xm5-truly-wireless-noise-cancelling": {
+    "imageUrl": "https://pisces.bbystatic.com/image2/BestBuy_US/images/products/6546/6546812cv20d.jpg;maxHeight=1920;maxWidth=900?format=webp",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.vQDqdYf6dEiSJkYzYupmNQHaHa?w=156"
+  },
+  "dzone-asus-asus-zenbook-14-oled-intel-core-ultra-7-155h-16": {
+    "imageUrl": "https://in.store.asus.com/media/catalog/product/u/x/ux3405ca-pz163ws.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.O6p3D_oTVobH3MTYSYLFzQHaHa?w=155"
+  },
+  "dzone-apple-apple-airpods-4-with-active-noise-cancellation": {
+    "imageUrl": "https://cdsassets.apple.com/live/7WUAS350/images/tech-specs/121204-airpods-4-anc.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.yYgnqKmd2fzb5s8dyflTjAHaHa?w=191"
+  },
+  "dzone-acer-acer-nitro-v-15-gaming-core-i5-13420h-rtx-4050-": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Computers Peripherals/Laptop/Images/318325_7_l4oPvgBV5.png?tr=w-600",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.lZXhd4uD3YpbpAB8y-xCtQHaEl?w=232"
+  },
+  "dzone-sony-sony-wh-ch720n-wireless-noise-cancelling-over-e": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/960/xif0q/headphone/a/r/s/-original-imagz2d8wrjpvwfq.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.LJInXpPEU5bTlH99flD2ewAAAA?w=178"
+  },
+  "dzone-apple-apple-airpods-pro-2nd-gen-usb-c-magsafe-case": {
+    "imageUrl": "https://paidfreedroid.com/wp-content/uploads/2025/09/AirPods-Pro-3-India-Launch-1024x576.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.ppft-CSZ8w-uTrM_1td7IAHaEK?w=333"
+  },
+  "dzone-bose-bose-quietcomfort-ultra-wireless-noise-cancelli": {
+    "imageUrl": "https://m.media-amazon.com/images/I/614JOZlWupL.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Xz4xNzSoWsGTP4unnIRwIAHaHa?w=186"
+  },
+  "dzone-sennheiser-sennheiser-momentum-4-wireless-over-ear-h": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71DthNGNMrL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.y675cStZGds5DZ0vfanldAHaKL?w=132"
+  },
+  "dzone-marshall-marshall-emberton-ii-compact-portable-bluet": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/1/479429204/LU/FW/SR/238760594/marshall-emberton-ii-compact-portable-bluetooth-speaker-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.vwzpwg6DKrhrMhYKKWO75QHaHZ?w=193"
+  },
+  "dzone-jbl-jbl-flip-6-portable-waterproof-bluetooth-speaker": {
+    "imageUrl": "https://www.gizmochina.com/wp-content/uploads/2022/03/JBL-Flip-6.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.XRfbGF0Is2JlCuOWQEV5wgHaEK?w=279"
+  },
+  "dzone-oneplus-oneplus-nord-buds-3-pro-starry-black": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/headphone/x/g/i/nord-buds-3-pro-oneplus-original-imah2ax8ds9kc2md.jpeg?q=60",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Xnbv9I5tBmaCmpGnQCwILQHaFp?w=225"
+  },
+  "dzone-jbl-jbl-tune-770nc-adaptive-noise-cancelling-over-ea": {
+    "imageUrl": "https://m.media-amazon.com/images/I/31mrtIhepPL._SL500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.b5wQiYNV02sc_SHxtFn2ZAHaJ4?w=146"
+  },
+  "dzone-samsung-samsung-galaxy-buds3-pro-silver": {
+    "imageUrl": "https://images.samsung.com/in/galaxy-buds3-pro/feature/galaxy-buds3-pro-highlight-slide01-endframe-mo.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.2aIoUYKUXkkjH6I-x730kQHaJ3?w=132"
+  },
+  "dzone-oneplus-oneplus-buds-pro-3-midnight-opus": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/headphone/c/p/o/buds-pro-3-midnight-opus-oneplus-original-imah3czmxasjhjdm.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.ReYM3evB8b_ZkZbeqHaHigHaHa?w=187"
+  },
+  "dzone-boat-boat-nirvana-ion-anc-tws-earbuds-crystal-black": {
+    "imageUrl": "https://media-ik.croma.com/prod/https://media.tatacroma.com/Croma Assets/Computers Peripherals/Headphones and Earphones/Images/312010_13_eqnzcz.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.58EMRTrc0PzO6e9seeKKVgHaHa?w=180"
+  },
+  "dzone-nothing-nothing-ear-a-wireless-earbuds-yellow": {
+    "imageUrl": "https://cdn.phonebunch.com/news-images/2024/04/Nothing-ear-colors-India.webp",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.zgHzZv7RrCML_PT374zTJwHaEL?w=287"
+  },
+  "dzone-boat-boat-rockerz-550-over-ear-bluetooth-headphones": {
+    "imageUrl": "https://media-ik.croma.com/prod/https://media.tatacroma.com/Croma Assets/Entertainment/Headphones and Earphones/Images/319900_0_x0IdHeI8U.png?updatedAt=1766143209883",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.IQEEOwbERSpXh9gBsLTr7AHaGU?w=258"
+  },
+  "dzone-realme-realme-buds-air-6-pro-titanium-twilight": {
+    "imageUrl": "https://www.mobigyaan.com/wp-content/uploads/2024/06/realme-Buds-Air6-Pro-India.jpeg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.IDZGCvgL1lAqFY9_P1tvRAHaDD?w=340"
+  },
+  "dzone-apple-apple-watch-series-10-gps-46mm-jet-black-alumi": {
+    "imageUrl": "https://images.etnownews.com/thumb/msid-113203136,updatedat-1725916649302,width-1280,height-720,resizemode-75/113203136.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.XycR1UNfiQn_FusfZeiGlQHaEK?w=307"
+  },
+  "dzone-hp-hp-15s-intel-core-i3-1315u-8-gb-512-gb-ssd-natura": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71iY5BQjgJL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.AjJVhFP_Bn-qwAHTvUHtzwHaGA?w=224"
+  },
+  "dzone-acer-acer-aspire-lite-amd-ryzen-5-5625u-16-gb-512-gb": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61yC4DN4asL._AC_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.6aEkxVnlBHbJbXTl1We6JQHaHa?w=219"
+  },
+  "dzone-fire-boltt-fire-boltt-phoenix-ultra-luxury-stainless": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41XfhNx5HBL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Bff3j_WyzitUPATN7eiAhwHaHa?w=234"
+  },
+  "dzone-sony-sony-alpha-zv-e10-ii-mirrorless-vlog-camera-16-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/91axmJUKCUL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.bRm3I9ejw0uSQvYz_VE2KQHaHa?w=152"
+  },
+  "dzone-noise-noise-colorfit-pro-5-max-amoled-smartwatch": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61IYppaanVL._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.viqG0JFJmFExxg6RdGpnAgHaI2?w=141"
+  },
+  "dzone-samsung-samsung-32-inch-smart-monitor-m7-4k-uhd-usb-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71ZXZw1nuRL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.VSb7Gyq_bYIba37H6SPbdQHaHa?w=170"
+  },
+  "dzone-canon-canon-eos-r50-mirrorless-camera-with-rf-s-18-4": {
+    "imageUrl": "https://assets.pawnamerica.com/ProductImages/25221057926/f4b3a6d1-9662-4615-9fef-a1cbe89e7d8a.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.dKUTkvGkkggrPLlqhFa-XgHaHa?w=180"
+  },
+  "dzone-tp-link-tp-link-archer-ax55-ax3000-dual-band-gigabit": {
+    "imageUrl": "https://img.lazcdn.com/g/p/be166ca6aeca76a04c88a2172ee8f468.jpg_720x720q80.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.KXM8UjRF1teq-kmRdfABAAHaHa?w=180"
+  },
+  "dzone-epson-epson-ecotank-l3250-all-in-one-wi-fi-ink-tank-": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/12/571411691/IV/FP/UM/28051217/epson-l3250-printer-500x500.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.o-5Uwzbl0XbkqoqiFE9FHwHaHa?w=171"
+  },
+  "dzone-lg-lg-ultragear-27-inch-qhd-180hz-ips-gaming-monitor": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71W2xN1p3iL._AC_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.8_4bpFkhh13TDZ4iu_XMEwHaHa?w=184"
+  },
+  "dzone-samsung-samsung-galaxy-watch7-44mm-bluetooth-green": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/720/cms-rpd-img/e14ef81e5aca428697240d8053797124_190a0901695_Watch7RPD_Mobile_1024x768_1.jpg.jpeg?q=60",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.QM5VKso44UJpABZt_5DKXQHaFj?w=227"
+  },
+  "dzone-nike-nike-pegasus-41-men-s-road-running-shoes-volt-b": {
+    "imageUrl": "https://static.nike.com/a/images/t_PDP_1728_v1/f_auto,q_auto:eco/7bb8f96d-0a2c-4b02-84ca-cf1bad3f183a/AIR+ZOOM+PEGASUS+41+OLY.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.eH-SzBuJLd4RFzF7zcjP2gHaHa?w=190"
+  },
+  "dzone-nike-nike-air-force-1-07-men-s-classic-sneakers-trip": {
+    "imageUrl": "https://static.nike.com/a/images/t_PDP_1728_v1/f_auto,q_auto:eco/67151472-8bd0-46cd-9f87-c6bda52a89ad/air-force-1-07-shoes-VWCc04.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.pDxnm37KLiPDZ4lGdXDscwHaJQ?w=190"
+  },
+  "dzone-sandisk-sandisk-extreme-portable-ssd-1tb-1050-mb-s-u": {
+    "imageUrl": "https://target.scene7.com/is/image/Target/GUEST_46913e94-5da2-4515-9d13-2688f401dfff",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.QjW-zfMt50EG2b74AQtQtwHaJH?w=166"
+  },
+  "dzone-adidas-adidas-ultraboost-light-running-shoes-core-bl": {
+    "imageUrl": "https://images-static.nykaa.com/media/catalog/product/9/0/907f792IE1760_2.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.vkFgIOjNwfY1gRSmbZr-GwHaHa?w=188"
+  },
+  "dzone-puma-puma-palermo-leather-unisex-sneakers-alpine-sno": {
+    "imageUrl": "https://images.puma.com/image/upload/f_auto,q_auto,b_rgb:fafafa,w_600,h_600/global/402692/01/sv04/fnd/IND/fmt/png/Palermo-Leather-Sneakers",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.WAXUBgKTlw3Z2MT87peKggHaHa?w=180"
+  },
+  "dzone-adidas-adidas-samba-og-originals-sneakers-cloud-whit": {
+    "imageUrl": "https://assets.adidas.com/images/w_600,f_auto,q_auto/2c356338d0574fb88774afab00e9c870_9366/Samba_OG_Shoes_White_IG1024.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.X89j8nKt2v02DE6G0T1cHAHaEY?w=286"
+  },
+  "dzone-puma-puma-velocity-nitro-3-men-s-running-shoes": {
+    "imageUrl": "https://images.puma.com/image/upload/f_auto,q_auto,b_rgb:fafafa,w_600,h_600/global/379574/02/fnd/IND/fmt/png/Velocity-NITRO™-3-Men's-Running-Shoes",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.ew3YMo2TUotSkmec3Jb2JQHaHa?w=204"
+  },
+  "dzone-woodland-woodland-men-s-camel-nubuck-leather-outdoor": {
+    "imageUrl": "https://assets.woodland.social/product/images/FGC0GF063761A/CAMEL/FGC0GF063761A_010_5.webp",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.ERvF5JxIrI40DJ5kAMxYGAHaHa?w=184"
+  },
+  "dzone-campus-campus-north-plus-running-shoes-for-men-black": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71UZLYpHA9L.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.pvsbwyu47DwTdPh0o22uYQHaHa?w=200"
+  },
+  "dzone-skechers-skechers-go-walk-max-slip-in-walking-shoes-": {
+    "imageUrl": "https://images-cdn.ubuy.co.in/6352ede5ef849c012c558c23-skechers-men-s-gowalk-max-slip-on.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.ni4Hr5oRl8RdW7070jTaVAHaJ4?w=132"
+  },
+  "dzone-bata-bata-ambassador-men-s-formal-black-leather-oxfo": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/17689190/2022/3/31/1e98fd41-4a2d-43aa-8fff-c7cb37415b881648711747090BataMenBlackSolidFormalOxfords1.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.E1y8VPn7iHXdQbdENQq0ZgHaJ4?w=132"
+  },
+  "dzone-red-tape-red-tape-men-s-athleisure-cushioned-sneaker": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1160/xif0q/shoe/d/8/c/7-rso4439-7-0-red-tape-white-blue-original-imahh584rerugufg.jpeg?q=20",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.H3GzLkBDoI5o5qWDEGjcBQHaE6?w=253"
+  },
+  "dzone-allen-solly-allen-solly-men-s-slim-fit-solid-cotton-": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/20585306/2022/11/2/4df17514-f46c-4866-bb3b-b9c06b07d9e21667381943978MenYellowSlimFitSolidFullSleevesCasualShirts1.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.29sRZR5uWRQcIgPTORlvGwAAAA?w=190"
+  },
+  "dzone-crocs-crocs-classic-clog-unisex-sandals-black": {
+    "imageUrl": "https://www.crocs.in/media/catalog/product/1/0/10001_3yf_alt110.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP._BVGovWG74xJw7P_3wo-6QHaGJ?w=234"
+  },
+  "dzone-levi-s-levi-s-501-original-fit-straight-men-s-jeans-": {
+    "imageUrl": "https://levi.in/cdn/shop/files/182981377_01_Front_e6457225-c467-4f7c-bc70-92ea79d6661d.jpg?v=1740488425",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.8zlqjZIY3eIPJHZ3LShcfQHaJ2?w=190"
+  },
+  "dzone-gopro-gopro-hero13-black-action-camera-5-3k60-hdr": {
+    "imageUrl": "https://m.media-amazon.com/images/I/615eTO83jLL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.HpVxCuPQ1Oqwo5bWQdf5TwHaHa?w=202"
+  },
+  "dzone-logitech-logitech-mx-master-3s-wireless-performance-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61ni3t1ryQL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP._YSZDDUPkvUlttmiy-uojgHaHa?w=192"
+  },
+  "dzone-levi-s-levi-s-women-s-721-high-rise-skinny-fit-jeans": {
+    "imageUrl": "https://levi.in/cdn/shop/files/244750232_01_Styleshot.jpg?v=1736147725",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.PXGOf51Pzu7oU2oYpiVDMwHaJ2?w=190"
+  },
+  "dzone-new-balance-new-balance-574-core-classic-sneakers-gr": {
+    "imageUrl": "https://images-cdn.ubuy.co.in/67962475abc79c6a143cce93-new-balance-men-39-s-574-core-sneaker.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.AAQCdZwvLC6OVgjdTjJ4WAHaFM?w=262"
+  },
+  "dzone-manyavar-manyavar-men-s-royal-ivory-jacquard-silk-ku": {
+    "imageUrl": "https://manyavar.scene7.com/is/image/manyavar/I03_IMGL5644+copy+copy_11-10-2021-06-31?wid=1244",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.0mZKpQEoCkxyTHHm2FeAewHaHn?w=190"
+  },
+  "dzone-zara-zara-women-s-tailored-high-waist-straight-trous": {
+    "imageUrl": "https://i.pinimg.com/736x/d8/e9/da/d8e9da9cc7f2a2d41405b74c051353ac.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.mI6E0NDw2HL-2V9yg8wcuAAAAA?w=190"
+  },
+  "dzone-fabindia-fabindia-men-s-handwoven-pure-cotton-long-k": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_75,w_1080/v1/assets/images/19123244/2022/10/12/8e221644-7705-419b-b596-27286674e4981665576659786-Fabindia-Men-Burgundy-Solid-Kurta-9381665576659107-1.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.lpTe9GQuP8jV9FD6M4mGcgHaJZ?w=190"
+  },
+  "dzone-h-m-h-m-relaxed-fit-heavyweight-cotton-hoodie-charco": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/20680062/2022/11/9/22469435-8694-4c05-a017-508aeedd0e311667994473352RelaxedFitHoodie1.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.OzWsBPEXKEAoO69T1KvyygHaJ4?w=190"
+  },
+  "dzone-u-s-polo-assn-u-s-polo-assn-men-s-tailored-fit-check": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/8373071/2019/6/10/9b9da7d4-2c6b-47f1-9a85-b36e87ab8aa21560164632365-US-Polo-Assn-Men-Blue--Grey-Tailored-Fit-Checked-Casual-Shir-1.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.4eU7aXNEYFgU7OhtIc416AHaJ4?w=190"
+  },
+  "dzone-van-heusen-van-heusen-men-s-ultra-light-navy-formal-": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/19288542/2022/7/28/fb09c062-7ef4-48b1-9adb-f3623cf5109e1659014746156VanHeusenNavyBlazer1.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.91QC5FID-pp3SfWsGiS-3QHaJ4?w=190"
+  },
+  "dzone-peter-england-peter-england-men-s-formal-slim-fit-sk": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/23398410/2023/5/25/66643c51-5af4-47c8-899e-77977fe174251685004582178PeterEnglandEliteMenBlueSlimFitOpaqueFormalShirt1.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.Opk4dHVWxd_OFsN_4lfKCgHaIq?w=190"
+  },
+  "dzone-biba-biba-women-s-embroidered-cotton-anarkali-kurta-": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/2024/OCTOBER/15/TwEDbkPq_aa9d6e1d6f5a4d5d8bbe7cee255fce75.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.8lD_9qMbp0cc3Vca0vIgUwHaJ4?w=190"
+  },
+  "dzone-titan-titan-edge-ultra-slim-sapphire-glass-analog-wa": {
+    "imageUrl": "https://cdn.shopify.com/s/files/1/0278/9723/3501/files/Titan_Edge_Ultraslim.jpg?v=1753193586",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.2_iHBTtXNzZEQx4PU70l1gHaHa?w=164"
+  },
+  "dzone-w-for-woman-w-women-s-mustard-festive-foil-print-str": {
+    "imageUrl": "https://www.jiomart.com/images/product/500x630/rvkqbuj6j5/rangmayee-women-mustard-red-foil-printed-straight-kurta-product-images-rvkqbuj6j5-0-202304290013.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.8O-YPAFctV13ba1lHTtIMgHaJQ?w=190"
+  },
+  "dzone-nalli-nalli-pure-kanchipuram-silk-saree-with-zari-bo": {
+    "imageUrl": "https://www.nalli.com/cdn/shop/files/MV3703628_M.jpg?v=1796815254",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.71d6UCSWM4H66CsofqlW6QHaLF?w=190"
+  },
+  "dzone-kanchipuram-weaves-banarasi-katan-silk-festive-saree": {
+    "imageUrl": "https://weaverstory.com/cdn/shop/products/SRN11313-2_2048x.jpg?v=1673957246",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.v-AXkwldoRcoBNrX3P6ZvwHaI4?w=190"
+  },
+  "dzone-fossil-fossil-neutra-chronograph-brown-leather-men-s": {
+    "imageUrl": "https://img.fossil.in/uploads/fsin/dealimages/1735/2/detailimages/fs6163_1.webp",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.zLumpZUmHeBppnExd_OrSQAAAA?w=184"
+  },
+  "dzone-casio-casio-vintage-a168wa-1wdf-stainless-steel-digi": {
+    "imageUrl": "https://assets.myntassets.com/h_1440,q_75,w_1080/v1/assets/images/7370454/2021/5/12/22e94b38-c766-4f61-ae99-ed07ef7518ed1620798948972CASIOUnisexVintageBlackDialVintageWatchA168WA-1WDF-D1311.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Wcwd7soFCS-VKjS33vLDMAHaJk?w=140"
+  },
+  "dzone-lavie-lavie-women-s-horse-textured-structured-tote-h": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_75,w_1080/v1/assets/images/2026/FEBRUARY/4/l1TeYs9Y_2d833003fdde473abb427cdbe020fc8d.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.mb413ZTCqGLSNMLVG_MAHwHaJ4?w=190"
+  },
+  "dzone-american-tourister-american-tourister-kamiliant-harr": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61CSwUmVkzL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.F04Ziuh8vZbTWrjJ6PJgOQAAAA?w=132"
+  },
+  "dzone-wildcraft-wildcraft-wiki-44l-waterproof-laptop-backp": {
+    "imageUrl": "https://5.imimg.com/data5/IOS/Default/2023/3/OZ/AE/MW/5609604/product-jpeg-1000x1000.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.ym3AQRRwKKZcjftTdK-QAgHaHa?w=190"
+  },
+  "dzone-samsung-samsung-55-inch-qled-4k-smart-tv-q60d-qa55q6": {
+    "imageUrl": "https://image-us.samsung.com/SamsungUS/home/television-home-theater/tvs/qled-4k-tvs/10152024/Q60DB_QLED_LEFT.jpg?$product-details-jpg$",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.f6hi5phRm-MXo3JgbuaVBAHaHa?w=216"
+  },
+  "dzone-lg-lg-43-inch-4k-ultra-hd-smart-led-tv-43ur7500psc": {
+    "imageUrl": "https://img-prd-pim.poorvika.com/product/LG-nano-4k-ultra-hd-smart-led-tv-2026-nu875-43nu875bpla-43-inch-Front-View.webp",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.NimWzTpyZp68Gpq8JD9uPQHaE6?w=279"
+  },
+  "dzone-samsung-samsung-43-inch-crystal-4k-vivid-pro-smart-l": {
+    "imageUrl": "https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/products/pictures/item/free/original/YZ6P4DSJuR-samsung-43due70b-led-tvs-494410260-i-1-1200wx1200h.jpeg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.ia1VQNeJEKX3LVdyMU36MwHaHa?w=183"
+  },
+  "dzone-sony-sony-bravia-3-65-inch-4k-ultra-hd-smart-google-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/915+sXcUY+L._AC_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.fRfdNCOX0DopT5UP7-jKxAHaHa?w=181"
+  },
+  "dzone-xiaomi-xiaomi-x-series-50-inch-4k-dolby-vision-smart": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/312/312/xif0q/television/4/u/u/-original-imagu436gbdafdgg.jpeg?q=70",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.SDDWv2fL3TWrUhIifwJdRQHaHa?w=167"
+  },
+  "dzone-lg-lg-c4-55-inch-4k-ultra-hd-oled-evo-smart-webos-tv": {
+    "imageUrl": "https://pisces.bbystatic.com/image2/BestBuy_US/images/products/93faa370-f76b-478b-9e4f-493f1d2fd1ec.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP._hj4wVKueFDHGdQDKnft3QHaEm?w=266"
+  },
+  "dzone-jockey-jockey-men-s-super-combed-cotton-solid-crew-n": {
+    "imageUrl": "https://assets.myntassets.com/assets/images/19684220/2024/2/1/b81a29af-c948-4052-8e88-ce785af69adb1706787138034-Jockey-Men-Pack-of-2-Grey-Solid-Super-Combed-Cotton-Trunk-24-1.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.XCEpFCEoO__FhgxLM4pPKAHaJC?w=153"
+  },
+  "dzone-titan-titan-raga-viva-rose-gold-mother-of-pearl-wome": {
+    "imageUrl": "https://www.titan.co.in/on/demandware.static/-/Sites-titan-master-catalog/default/dw6451ecbf/images/Titan/Catalog/2606WM04_1.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.AY5sa_4FOga9vpJ2Cd2SGAHaHa?w=180"
+  },
+  "dzone-louis-philippe-louis-philippe-permapress-white-pure-": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/23481854/2023/5/30/5d2d5526-3254-4212-9adf-99c066b3216d1685464000295LouisPhilippeMenWhiteOpaqueFormalShirt1.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.0w7NBFbNT6w3m0k_jQ_NTQHaJ4?w=190"
+  },
+  "dzone-ray-ban-ray-ban-aviator-classic-polarized-sunglasses": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/612/612/ku79vgw0/sunglass/9/i/y/0rb30259196s258-m-ray-ban-original-imag7dv35r4agjtr.jpeg?q=70",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.5f3_IP8CKRL4M3gBWGkoQQHaE8?w=204"
+  },
+  "dzone-casio-casio-g-shock-ga-2100-1a1dr-casioak-carbon-cor": {
+    "imageUrl": "https://lugtolug.co.za/wp-content/uploads/2022/04/GA-2100-1A1DR_1.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.zRMwIXvNIsVCc3BiQp_1jgHaLO?w=135"
+  },
+  "dzone-lloyd-lloyd-1-5-ton-3-star-5-in-1-convertible-invert": {
+    "imageUrl": "https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/products/pictures/item/free/original/k4Y95r7bwt-lloydsac-581110995-i-1-1200wx1200h.jpeg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.rJYA-YKjWEcDs0N2CE1wogHaHa?w=184"
+  },
+  "dzone-tcl-tcl-55-inch-4k-qled-pro-google-tv-55c655": {
+    "imageUrl": "https://d3fppka8t5rpz7.cloudfront.net/filters:format(webp)/dev/images/tcl-55p755-pro-55-inches-qled-4k-3840-x-2160-pixels-tv.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.bKij56uDMTi5O6CqtS2ECAHaHa?w=180"
+  },
+  "dzone-blue-star-blue-star-1-5-ton-5-star-5-in-1-convertibl": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/air-conditioner-new/r/d/6/no-ic518qnurs-1-5-2023-split-inverter-blue-star-original-imah8t8s5zghhu7x.jpeg?q=90",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Ta6bkzloR4cGnsOUZPwJGwHaHa?w=146"
+  },
+  "dzone-samsung-samsung-236-l-3-star-digital-inverter-frost-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/611FURK2trL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.V4mHwAXnra-hpLFZbgvI5gHaHa?w=172"
+  },
+  "dzone-hisense-hisense-55-inch-u6k-4k-mini-led-smart-tv": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71UMKuvn8BL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.z_xaMcJ6cq2Y1VcvQrCgxgHaHa?w=181"
+  },
+  "dzone-lg-lg-322-l-3-star-smart-inverter-frost-free-double-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71DNZdg6-cL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.PM8nNKaPmd7Zm9HrOhRA2gHaHa?w=184"
+  },
+  "dzone-daikin-daikin-1-5-ton-3-star-inverter-split-ac-mtkl5": {
+    "imageUrl": "https://media-ik.croma.com/prod/https://media.tatacroma.com/Croma Assets/Large Appliances/Air Conditioner/Images/321177_10_iPQp6LQj2.png?updatedAt=1773214740925",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.7OAUGAd6jxcr5UAn-hawcgHaHa?w=172"
+  },
+  "dzone-haier-haier-325-l-3-star-14-in-1-convertible-bottom-": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/refrigerator-new/q/d/3/-original-imahdvgsbb9y5yn9.jpeg?q=60",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.e8ToBdfGyrxd-AzK4yKWiwHaHu?w=159"
+  },
+  "dzone-lg-lg-655-l-frost-free-smart-inverter-side-by-side-r": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61bg7ue2QwL._SY606_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.Dbb8_T_CAHFatmkMHhoDEgAAAA?w=132"
+  },
+  "dzone-vu-vu-gloled-55-inch-4k-smart-google-tv-55gloled": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/television/4/p/h/-original-imahgucnbsm9w2yq.jpeg?q=60",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.5QnjXjJpwIEEI2HcFWyurQHaHa?w=157"
+  },
+  "dzone-carrier-carrier-1-5-ton-5-star-ai-flexicool-6-in-1-i": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2024/3/402154158/HA/UR/LQ/216743353/carrier-1-5-ton-5-star-ai-flexicool-inverter-split-ac-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.o9ULOnHDtpGZoRdU7pRIdwHaHa?w=184"
+  },
+  "dzone-godrej-godrej-180-l-4-star-direct-cool-single-door-r": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/480/640/xif0q/refrigerator-new/w/h/2/-original-imahhaz3t9gymv8p.jpeg?q=80",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.gncwgPBbIIE53b5zFCITjwHaHa?w=197"
+  },
+  "dzone-whirlpool-whirlpool-240-l-frost-free-triple-door-ref": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/300/300/jcp4b680/refrigerator-new/a/5/7/fp-263d-protton-roy-na-whirlpool-original-imaffrme37xazsku.jpeg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.yIHupl3h4VATy2rga0zoPgHaHa?w=190"
+  },
+  "dzone-lg-lg-7-kg-5-star-direct-drive-front-load-washing-ma": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71nHXBwdDoL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.7RV4bmhumn39b8rpo7RGCQHaHa?w=203"
+  },
+  "dzone-voltas-voltas-1-5-ton-5-star-4-in-1-adjustable-inver": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71iPxe9IpkL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.oGoul2gPWGzebo5E5uZDcgHaHR?w=187"
+  },
+  "dzone-samsung-samsung-8-kg-5-star-ecobubble-top-load-washi": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61fwY2wvxKL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.ipGllAOYl7QQG8G6MDrgAgHaMh?w=132"
+  },
+  "dzone-ifb-ifb-30-l-rotisserie-convection-microwave-oven-30": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61n-dJ0vUAL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Vt38ErfvZecF8wWCVJ_HUwHaHa?w=180"
+  },
+  "dzone-ao-smith-ao-smith-hse-sds-015-15-litre-5-star-storag": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/480/640/l1mh7rk0/water-geyser/f/4/i/hse-sds-015-2000-ao-smith-15-original-imagd5bhwzhyzrzn.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.gAprx1kKAioMiI3e4LEXJwHaIk?w=167"
+  },
+  "dzone-symphony-symphony-diet-12t-12-litre-personal-tower-a": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51n6qJpi9ML._SX569_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.LRJk11mZoeumX7I0PGXysgHaHa?w=164"
+  },
+  "dzone-bosch-bosch-13-place-settings-free-standing-dishwash": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/dishwasher-new/5/w/i/-original-imaheyase8umf4at.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.gUMUvqVtY8jZScMUbrpPiQHaJ9?w=138"
+  },
+  "dzone-crompton-crompton-arno-neo-15-l-5-star-storage-water": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61dTkV-LmxL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.gAocCmoTaWW5OHnfdyO0cAHaHa?w=180"
+  },
+  "dzone-india-gate-india-gate-basmati-rice-classic-5-kg-bag": {
+    "imageUrl": "https://cdn.grofers.com/cdn-cgi/image/f=auto,fit=scale-down,q=85,metadata=none,w=480,h=480/da/cms-assets/cms/product/rc-upload-1777953701494-6508.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.lI-yoYwwPm7HvQk-AkL4CQHaHa?w=214"
+  },
+  "dzone-daawat-daawat-traditional-basmati-rice-5-kg": {
+    "imageUrl": "https://bf1af2.akinoncloudcdn.com/products/2024/12/28/71742/08be7ac3-0af6-48cc-a007-9aeebfad9bc4_size3840_cropCenter.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.KP4PuSEgdH5_khmguhqJyQHaHa?w=180"
+  },
+  "dzone-fortune-fortune-chakki-fresh-whole-wheat-atta-10-kg": {
+    "imageUrl": "http://rukmini1.flixcart.com/image/300/300/kqidx8w0/flour/h/s/p/chakki-fresh-atta-whole-wheat-flour-fortune-original-imag4gb3ggvam3fg.jpeg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.4d8yvBKnlevn4UEO09aE0wHaHa?w=185"
+  },
+  "dzone-aashirvaad-aashirvaad-select-100-mp-sharbati-whole-w": {
+    "imageUrl": "https://m.media-amazon.com/images/I/91hgwOgvhjL._SX679_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.mazU3W43UwddX3hBHd_1DAAAAA?w=203"
+  },
+  "dzone-hitachi-hitachi-1-5-ton-5-star-xpandable-inverter-sp": {
+    "imageUrl": "https://images-na.ssl-images-amazon.com/images/P/B0GP736CV2.01._SCLZZZZZZZ_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.riGil9zBA9OGzFOq53M2OwHaHa?w=180"
+  },
+  "dzone-bosch-bosch-8-kg-5-star-fully-automatic-front-load-w": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71zWA-pRzgL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.pP2isjX6souf0jLmMNy3qQHaJB?w=164"
+  },
+  "dzone-lg-lg-28-l-convection-microwave-oven-mc2886brum-char": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/8/335762754/FL/KE/WO/58912267/lg-28-l-mc2846br-convection-microwave-oven-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.kbfP3YzFBEzGBaNRBxWHMgHaHa?w=163"
+  },
+  "dzone-amul-amul-pure-cow-ghee-1-litre-tin": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/8/335399803/PN/RE/HC/23628693/packaged-soya-mawa-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.kxibxEeeRTaJeI3qq2mKgQHaK9?w=132"
+  },
+  "dzone-fortune-fortune-kachi-ghani-pure-mustard-oil-1-l-bot": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/4/502276635/RN/NV/DV/65183187/2-liter-fortune-kachi-ghani-pure-mustard-oil-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.nFOfERW98TlkX-aam2I0IAHaHx?w=201"
+  },
+  "dzone-madhur-madhur-pure-hygienic-sulphur-free-sugar-5-kg": {
+    "imageUrl": "https://cdn.grofers.com/cdn-cgi/image/f=auto,fit=scale-down,q=85,metadata=none,w=480,h=480/app/images/products/full_screen/pro_11006.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.RZsNPWk8kJgfTeAsvSXJdQHaHa?w=189"
+  },
+  "dzone-figaro-figaro-extra-virgin-olive-oil-1-l-tin": {
+    "imageUrl": "https://figarooliveoil.com/wp-content/uploads/2022/07/Figaro-EV-1-Ltr-New-Label-Copy.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.nv6gMWfyH7HJKFCteMvrGAHaHa?w=198"
+  },
+  "dzone-tata-sampann-tata-sampann-unpolished-toor-dal-arhar-": {
+    "imageUrl": "https://cdn.zeptonow.com/production/ik-seo/tr:w-470,ar-1200-1200,pr-true,f-auto,q-40,dpr-2/cms/product_variant/9eadcc00-6d7a-4a07-84ef-e6e2626cb0e6/Tata-Sampann-Unpolished-Toor-Dal-Arhar-Dal.jpeg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.jYAb-s_VHXs96_BnjAGrhAHaHa?w=204"
+  },
+  "dzone-everest-everest-kashmiri-lal-chilli-powder-100-g": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/4/506212312/US/ZZ/BF/36274497/everest-kashmiri-lal-chilli-powder-500x500.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.kBvSG5-UOG0NM0ZYvEnLVQHaHa?w=192"
+  },
+  "dzone-tata-sampann-tata-sampann-100-pure-chana-dal-besan-1": {
+    "imageUrl": "https://m.media-amazon.com/images/I/7103jX7C01L.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.JMO5Hub8GQmkswM_ZsQ1owHaHa?w=184"
+  },
+  "dzone-tata-tea-tata-tea-gold-assam-ctc-with-15-long-leaves": {
+    "imageUrl": "https://india-bazar.ru/upload/iblock/97e/ceqfy4b2l8aj0336qmw1ov9u7jg1o52o/gold_blend_of_assam_ctc_15_long_leaves_tata_chaj_gold_smes_assama_sts_i_15_dlinnykh_listev_tata_250_g.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP._-Gdi4kNajuRAcsntCPSXAHaHa?w=184"
+  },
+  "dzone-bru-bru-instant-coffee-chicory-blend-200-g-pouch": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71HUyH79VWL.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.cTBXgbPfw5gjHIHjOQbtKgHaL-?w=132"
+  },
+  "dzone-amul-amul-pasteurised-salted-butter-500-g-pack": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/7/530209574/AV/ZY/ZI/65568717/amul-500-g-pasteurized-salted-butter-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.pGItSc55_nsCUwCdiYaUyAHaHa?w=180"
+  },
+  "dzone-saffola-saffola-gold-blended-edible-vegetable-oil-5-": {
+    "imageUrl": "https://tiimg.tistatic.com/fp/1/007/562/saffola-gold-blended-edible-vegetable-oil-1-liter-pack-with-rich-in-omega-3-fatty-acids-and-1-year-shelf-life-328.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.0AyCjJU9xH_0mGMIQn9mCAHaHa?w=192"
+  },
+  "dzone-tata-sampann-tata-sampann-unpolished-moong-dal-1-kg": {
+    "imageUrl": "https://cdn.zeptonow.com/production/ik-seo/tr:w-470,ar-1000-1000,pr-true,f-auto,q-40,dpr-2/cms/product_variant/fc9d9ec7-0243-45ff-92fd-36f40ee0f360/Tata-Sampann-Organic-Unpolished-Moong-Dal.jpeg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.qfTIlxJRthM-G2HXpgEwfAHaHa?w=180"
+  },
+  "dzone-mdh-mdh-kitchen-king-masala-100-g-box": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/9/549290154/ZV/QX/QJ/107365545/100gm-mdh-kitchen-king-masala-1000x1000.png",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.A1qrLvIbfTlELjourSo5RgHaHa?w=196"
+  },
+  "dzone-kellogg-s-kellogg-s-rolled-oats-high-protein-fiber-1": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/480/640/xif0q/cereal-flake/q/n/d/-original-imagg5aaza3trhym.jpeg?q=90",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.qFk9x1q5gVhf2v3XF9RRsQHaMc?w=132"
+  },
+  "dzone-haldiram-s-haldiram-s-aloo-bhujia-crispy-namkeen-1-k": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71S5iznhZmL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.BJgVdZN9GvsjtZPd1TWXSAHaHa?w=167"
+  },
+  "dzone-britannia-britannia-good-day-cashew-cookies-600-g-va": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/xl/270729_21-britannia-good-day-cashew-cookies.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.6gp94gNcuMiVHikEe0pmCAHaHa?w=184"
+  },
+  "dzone-kissan-kissan-fresh-tomato-ketchup-1-1-kg-easy-pour-": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/3/294660080/FI/LM/EH/125902694/kissan-fresh-tomato-ketchup-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.NlhSvejZ8t5ORM-C1mdvZAHaHa?w=193"
+  },
+  "dzone-pintola-pintola-all-natural-peanut-butter-crunchy-1-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71DpTE9eyYL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.bEoK4-bFx3K4C94NrBBiygHaHa?w=188"
+  },
+  "dzone-vim-vim-dishwash-gel-lemon-2-litre-saver-pouch": {
+    "imageUrl": "https://m.media-amazon.com/images/I/610DprJKeRL.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.-Ph4Ozh6aXR7y7TAxLHdkQHaJ4?w=142"
+  },
+  "dzone-harpic-harpic-powerplus-10x-max-clean-toilet-cleaner": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/416/416/l1grgcw0/toilet-cleaner/y/q/j/original-500-power-plus-10x-max-clean-250-ml-pack-of-2-2-harpic-original-imagdyzphqqhwjfz.jpeg?q=70",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.GyEPuiZe5qBbmM2ebLB_igHaK0?w=132"
+  },
+  "dzone-colgate-colgate-strong-teeth-anticavity-toothpaste-5": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61iw+eLwGbL._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.TRUEkqrGwZV85N_nPAOtYAHaHa?w=184"
+  },
+  "dzone-surf-excel-surf-excel-matic-front-load-liquid-deterg": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71AfKPJFjoL._SX679_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.4cVAvZLl-0Gi9T7BOvb4lwHaHa?w=190"
+  },
+  "dzone-prestige-prestige-svachh-tri-ply-stainless-steel-pre": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61DuY3xuQyL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.cn9jLKw2B5z3-nDYdm07IQHaHa?w=159"
+  },
+  "dzone-ariel-ariel-matic-top-load-detergent-powder-4-kg-2-k": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71OWfsYAyXL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.P-EOgFq7CNJtBFMZPOF4-gHaHa?w=184"
+  },
+  "dzone-maggi-maggi-2-minute-masala-instant-noodles-12-pack-": {
+    "imageUrl": "https://assets.hyperpure.com/data/images/products/cdbb5abf71acf8ac95d399d630364e73.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.c8Ol7HPC4elh5J-BTe_DBAHaHa?w=210"
+  },
+  "dzone-brooke-bond-brooke-bond-red-label-natural-care-tea-1": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61W+P4yNzWL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.5JWPXEfl_uZGDL2eJO55PAHaHa?w=189"
+  },
+  "dzone-quaker-quaker-oats-wholegrain-breakfast-cereal-2-kg-": {
+    "imageUrl": "http://rukmini1.flixcart.com/image/300/300/xif0q/cereal-flake/a/q/j/1-2-oats-wholegrain-nutritious-breakfast-cereals-1200grams-4003-original-imahgj2tzx4bnkdh.jpeg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.tCOEQlnUwAxT9Vgq5bmuuAHaHa?w=193"
+  },
+  "dzone-cadbury-cadbury-dairy-milk-silk-bubbly-chocolate-bar": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71Iml30xIBL._SL1300_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.HMlGevB-RS2HMXC0DnylbwHaHa?w=180"
+  },
+  "dzone-hawkins-hawkins-contura-black-hard-anodised-pressure": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61xsscK90-L.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.i_BVf1dft2gV0qAN9Fo7ngHaHa?w=234"
+  },
+  "dzone-pigeon-pigeon-by-stovekraft-amaze-plus-1-5l-electric": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61f7aBVTE5L._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.xt7rBLMJoXpxJhfZKN7jcwHaHa?w=161"
+  },
+  "dzone-cello-cello-opalware-dazzle-series-35-piece-dinner-s": {
+    "imageUrl": "https://m.media-amazon.com/images/I/7191Wsr70zL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.lraVDUlQAmlnlkOg9sa8zAHaHa?w=184"
+  },
+  "dzone-philips-philips-hl7756-01-750w-turbo-torque-mixer-gr": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/4/501472125/TS/HD/MH/213330299/philips-philips-hl7756-01-3-jar-750w-turbo-motor-mixer-grinder-1000x1000.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.RVcebPEV_71Z7DZD7TlyqAHaHa?w=176"
+  },
+  "dzone-sujata-sujata-dynamix-dx-900w-mixer-grinder-with-3-s": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2024/3/401891986/HE/TS/FL/23442122/sujata-dynamix-mixer-grinder-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.FYgojVZtctCtp8ftYr1lcgAAAA?w=183"
+  },
+  "dzone-philips-philips-na120-00-rapidair-technology-air-fry": {
+    "imageUrl": "https://rukmini1.flixcart.com/image/1500/1500/xif0q/air-fryer/f/0/d/-original-imahztwusjs5qunh.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.v93d9qVEbpW1cBCgzfGeggHaHa?w=182"
+  },
+  "dzone-bajaj-bajaj-dx-7-1000w-dry-iron-with-non-stick-solep": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/480/480/k4zx9jk0/iron/q/c/z/bajaj-j-dx-7-1000-watt-dry-iron-original-imafhzaqdpkgzqqs.jpeg?q=80",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.rOc5TPxmnnfWM_wRuQJbjAHaHa?w=185"
+  },
+  "dzone-preethi-preethi-blue-leaf-diamond-750w-mixer-grinder": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2022/12/DS/DN/DP/24078278/preethi-blue-leaf-diamond-mg-214-mixer-grinder-750-watt-blue-white--1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.zqM0ihlMTHMj-0FxMwRGfwHaHa?w=184"
+  },
+  "dzone-aquaguard-aquaguard-delight-nxt-ro-uv-uf-taste-adjus": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51J9yKE61vL._SL1100_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.I-VT6RlDEjB5Iu9VrUfdbQHaHa?w=234"
+  },
+  "dzone-prestige-prestige-pic-20-0-1600w-induction-cooktop-p": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61dExxOXC9L._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.gq6b3nMJ-vOYJbZPVKSWEwHaHa?w=215"
+  },
+  "dzone-kent-kent-grand-zww-ro-uv-uf-tds-control-water-purif": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51FSD2qts-L._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.4FTnk3ucmCARQe9BRPed2AHaHa?w=192"
+  },
+  "dzone-philips-philips-gc1905-21-1440w-steam-iron-with-spra": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61ocVK+VNlL._AC_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.E81kQuQpPNiTqDre4YKNuQHaHa?w=184"
+  },
+  "dzone-eureka-forbes-eureka-forbes-quick-clean-dx-1200w-dry": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/ktx9si80/vacuum-cleaner/c/p/h/quick-clean-dx-quick-clean-dx-eureka-forbes-original-imag75wesqawx73z.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.BiBl_xI6TvFGF6OWqOrHNwHaKW?w=148"
+  },
+  "dzone-dyson-dyson-v8-absolute-cordless-stick-vacuum-cleane": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/ktx9si80/vacuum-cleaner/o/m/a/v8-absolute-dyson-original-imag75we4rapzdnx.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Qb6AInmjlaK99ummWtJ2RgHaN0?w=132"
+  },
+  "dzone-bombay-dyeing-bombay-dyeing-100-cotton-king-size-bed": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71xTr7rIshL._SL1440_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.pJ3wHSjQYYkwNTJlpcPZCQHaJ4?w=142"
+  },
+  "dzone-minimalist-minimalist-10-niacinamide-face-serum-with": {
+    "imageUrl": "https://images-static.nykaa.com/media/catalog/product/tr:h-800,w-800,cm-pad_resize/3/9/394e9c5MINIM00000001_a.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Rz2eJKZFBmrWfLGBvwlsJQHaHa?w=184"
+  },
+  "dzone-atomberg-atomberg-renesa-1200mm-bldc-ceiling-fan-wit": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51kPEUNq+QL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.PL7HWeGqYmZ1HNUnf3aXAwHaHa?w=160"
+  },
+  "dzone-minimalist-minimalist-2-salicylic-acid-face-wash-for": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/14669014/2022/2/27/1657444b-476e-4e4c-9f08-293a737ba5221645978672168Minimalist2SalicylicAcidFaceWashWithLHA100ml1.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.eNam51UJpe4aQs3UnduOAAHaHe?w=189"
+  },
+  "dzone-cetaphil-cetaphil-moisturising-lotion-for-dry-to-nor": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51veXCSCAJL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.HOHENUBpidkbvY5pMRmAawHaHa?w=184"
+  },
+  "dzone-plum-plum-15-vitamin-c-face-serum-with-mandarin-30-m": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_690,h_700/a_ignore,w_690,h_700,c_pad,q_auto,f_auto/0f49addb88984884a3168f87796e07ef.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.ujvDz5y1KmqwGmoQyFstVAHaHa?w=181"
+  },
+  "dzone-havells-havells-ambrose-es-1200mm-decorative-ceiling": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51d5yu6J-zL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.i_zaaG-0m43TdUINQBEm5wHaHa?w=156"
+  },
+  "dzone-borosil-borosil-vision-classic-borosilicate-glass-mi": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/xxl/40158736-4_1-borosil-100-borosilicate-glass-mixing-bowls-1300ml-1700-ml.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.lUUpHYIynjrJM0kCpCvt9gHaHa?w=155"
+  },
+  "dzone-la-roche-posay-la-roche-posay-anthelios-uvmune-400-i": {
+    "imageUrl": "https://img.vivantiscdn.net/photos/-/k/_orig/LR/la-roche-posay-sada-pletove-pece-anthelios-uvmune-400-invisible-fluid-spf-50-2-ks_15048050093725.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.B6sRFqz4S68PY0_xqJ4esgHaHa?w=163"
+  },
+  "dzone-the-ordinary-the-ordinary-glycolic-acid-7-exfoliatin": {
+    "imageUrl": "https://i.otto.de/i/otto/b4e490de-1020-57c1-bda4-2cf998355016/the-ordinary-toner-glycolic-acid-7-exfoliating-toner-3er-pack-3-x-240-ml-multipack.jpg?$formatz$",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.e2IlFoNcBiielwq-LJ4oHgHaHa?w=184"
+  },
+  "dzone-wipro-wipro-garnet-9w-smart-wi-fi-led-bulb-16m-rgb-t": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/8/533674907/LI/LI/GB/143876410/9w-wipro-garnet-smart-wi-fi-led-bulb-1000x1000.jpeg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.OLmzh6mcFKBC-Q027j9SOwHaIM?w=170"
+  },
+  "dzone-butterfly-butterfly-smart-3-burner-toughened-glass-l": {
+    "imageUrl": "https://m.media-amazon.com/images/I/417aePTTRDL.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Uehskg_RSbYwBKIWHEQ1BwHaEl?w=227"
+  },
+  "dzone-bajaj-bajaj-gx-1-500w-mixer-grinder-with-3-jars-whit": {
+    "imageUrl": "https://solfru.com/wp-content/uploads/2025/01/mxer17-1.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.otjmfHIieK8TqJWiqL5xIwHaHa?w=180"
+  },
+  "dzone-neutrogena-neutrogena-hydro-boost-hyaluronic-acid-wa": {
+    "imageUrl": "https://m.media-amazon.com/images/I/515ZZraqA+L._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.fJTRjzVcLycoAaVLVo8htgHaHa?w=198"
+  },
+  "dzone-maybelline-maybelline-lash-sensational-sky-high-wate": {
+    "imageUrl": "https://images-static.nykaa.com/media/catalog/product/tr:h-800,w-800,cm-pad_resize/5/a/5abc2e16902395853893_1n.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.diEn5pSlnPJIv9RjlXeZQAAAAA?w=132"
+  },
+  "dzone-m-a-c-m-a-c-macximal-silky-matte-lipstick-ruby-woo-3": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/2025/AUGUST/6/IwIEb4NH_31e1fa67979540cb87240d9aec198503.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.qJCZ6q-BVlHMzzr3TJJv4AHaHa?w=194"
+  },
+  "dzone-forest-essentials-forest-essentials-soundarya-radian": {
+    "imageUrl": "https://cdn.tirabeauty.com/v2/billowing-snowflake-434234/tira-p/wrkr/products/pictures/item/free/original/ho3biTQYfU-1105675_1.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.Wzxpcy92UdktT0oTf9cdkQHaHa?w=184"
+  },
+  "dzone-philips-philips-bt3231-15-smart-beard-trimmer-60-min": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81L3BIIbF-L._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.8hVkIggGNEuQ-oTsesHXWgHaHa?w=159"
+  },
+  "dzone-vaseline-vaseline-intensive-care-deep-moisture-body-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51O0hY9H4+L._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.ziRmNnTbJxaFRy-9nLlNxAHaHa?w=180"
+  },
+  "dzone-l-or-al-paris-l-or-al-paris-hyaluron-moisture-72h-fi": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51pruNF+rXL._SX425_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.qbpVQT98nawEfMftJaLGyAHaHa?w=184"
+  },
+  "dzone-gillette-gillette-fusion5-men-s-razor-with-5-anti-fr": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71ZtoV5uuiL._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Vo4GBBQ7y56Pcc-IsJw83wHaEq?w=290"
+  },
+  "dzone-dove-dove-intense-repair-shampoo-for-damaged-hair-1-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41AG1Yii4eL._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.p55iHGlgl4p3ZFkYe2DSmgHaHa?w=161"
+  },
+  "dzone-sugar-cosmetics-sugar-cosmetics-smudge-me-not-liquid": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51krGeJnzqL._SL1100_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.5IBlVxcH4EqcE16_vtTxxgHaHa?w=184"
+  },
+  "dzone-lakm-lakm-absolute-blur-perfect-makeup-primer-30-g": {
+    "imageUrl": "https://www.jiomart.com/images/product/600x600/491299308/lakme-absolute-blur-perfect-makeup-primer-30-g-product-images-o491299308-p590116752-0-202203171013.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Sq5gtFORgyOAmRo2-D2HuQHaHa?w=192"
+  },
+  "dzone-wakefit-wakefit-dual-comfort-hard-soft-foam-mattress": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/480/640/xif0q/bed-mattress/v/9/7/normal-top-single-6-32-72-dual-comfort-mattress-hard-soft-high-original-imahktgkr9tpfdun.jpeg?q=90",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.sUVbB1K_uwUelxCUPofcgQHaHa?w=190"
+  },
+  "dzone-cellbell-cellbell-desire-c104-mesh-mid-back-ergonomi": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2024/10/461068721/CP/ID/CO/112050460/cellbell-desire-c104-mesh-grey-mid-back-ergonomic-metal-base-height-adjustable-office-chair-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.78t7gxc4C-fLKOTOOpoluQHaHa?w=184"
+  },
+  "dzone-sleepyhead-sleepyhead-original-3-layered-bodyiq-orth": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/480/640/xif0q/bed-mattress/v/r/a/normal-top-queen-10-60-75-original-bodyiq-orthopedic-memory-high-original-imah9a2g7g378fhw.jpeg?q=80",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.4ajxN0mrsLzwYYy2YLdT-gHaDC?w=301"
+  },
+  "dzone-green-soul-green-soul-beast-racing-edition-ergonomic": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81C0z6z22wL._AC_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.s5hTVddSylMCDx-lSOSprgHaEl?w=265"
+  },
+  "dzone-duroflex-duroflex-livein-duropedic-5-zone-orthopedic": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/400/400/kfoapow0/mattress/y/f/m/livein-duropedic-single-liveindup780036000600grey-foam-duroflex-original-imafw2acb5gqfkwr.jpeg?q=70",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.pL6lCGN6IE_iLcZiEyizFwHaHa?w=184"
+  },
+  "dzone-ikea-ikea-malm-4-drawer-chest-of-drawers-white-80x10": {
+    "imageUrl": "https://www.ikea.com/in/en/images/products/malm-chest-of-4-drawers-white__0484879_pe621344_s5.jpg?f=xxs",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.lAywCNiGgpDuN9i735judwAAAA?w=180"
+  },
+  "dzone-ikea-ikea-po-ng-bentwood-armchair-with-cushion-birch": {
+    "imageUrl": "https://www.ikea.com/ext/ingkadam/m/228f698fc870451b/original/PH210113.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP._h0leULMhPEbCVK7aulB8AHaHa?w=184"
+  },
+  "dzone-nilkamal-nilkamal-freedom-mini-medium-plastic-storag": {
+    "imageUrl": "https://www.nilkamalfurniture.com/cdn/shop/files/FMMDHZGR_CCG_2000x.jpg?v=1744198651",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.obEocXWO2wMoSVzb1jfrsAHaHa?w=180"
+  },
+  "dzone-ikea-ikea-micke-study-work-desk-with-drawer-storage-": {
+    "imageUrl": "https://www.ikea.com/ca/en/images/products/micke-desk-black-brown__0921903_pe787995_s5.jpg?f=sg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.xTgj1l4XJtyG-8LsfcupKgHaHa?w=216"
+  },
+  "dzone-godrej-interio-godrej-interio-slimline-2-door-steel-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61jVIAp4tzL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.ey5-dKcLkQjMUwPcjRA2WQHaHa?w=216"
+  },
+  "dzone-pepperfry-casacraft-sheesham-solid-wood-4-seater-din": {
+    "imageUrl": "https://ii1.pepperfry.com/media/catalog/product/n/u/1600x1760/nuevo-solid-wood-4-seater-dining-set-in-honey-oak-finish---woodsworth-by-pepperfry-nuevo-solid-wood--kujubb.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.VTND1Gv3W_cMAemZyc4DdgHaIJ?w=184"
+  },
+  "dzone-philips-philips-hue-white-color-ambiance-smart-floor": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71hMDt8UOeL._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.qh4iIqR4PtAbPPDOcJZPGAHaHa?w=187"
+  },
+  "dzone-wakefit-wakefit-napper-3-seater-fabric-sofa-omega-bl": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2021/5/SK/QF/SM/57491891/wakefit-napper-l-shape-sofa-set-3-seater-left-aligned-chaise--1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Mk4t9dY4T87KDrlxkGzH9QHaHa?w=180"
+  },
+  "dzone-maybelline-maybelline-fit-me-matte-poreless-liquid-f": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41VSCYukAsL._SX569_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.xxyBrei-gZ1RtfPHY0_S0AHaHa?w=190"
+  },
+  "dzone-philips-philips-oneblade-hybrid-trimmer-shaver-qp142": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/832/832/k8ro3gw0/personal-care-app-combo/r/e/9/qp2525-10-oneblade-hybrid-trimmer-and-shaver-with-3-trimming-original-imafqptgtj4xhhjh.jpeg?q=70",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.ZRfFXLMALI9Z2KgKrxPTJgHaHa?w=195"
+  },
+  "dzone-nivea-nivea-soft-light-moisturising-cream-with-vitam": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/moisturizer-cream/o/5/i/-original-imahnbgq4hyvtpt3.jpeg?q=60",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.eyzUSHhqJfB4eQuAgurSLgHaHa?w=199"
+  },
+  "dzone-bella-vita-bella-vita-luxury-ceo-man-eau-de-parfum-1": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61MhP2iXgpL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.45kxrQGpBULjhlCbeIAGNgHaHa?w=180"
+  },
+  "dzone-solimo-amazon-brand-solimo-musca-engineered-wood-que": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81dZCYofVcL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.XDv0nh0TD5D6Z-lLUCUgSwHaHa?w=216"
+  },
+  "dzone-ss-ss-master-5000-grade-2-english-willow-cricket-bat": {
+    "imageUrl": "https://www.sportswing.in/cdn/shop/files/SSMaster5000EnglishWillowCricketBat-SH_2.jpg?v=1751373718",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.w2pcNWF0Kvdh_OwXTODU5QHaHa?w=197"
+  },
+  "dzone-cockatoo-cockatoo-ctm-05-3-hp-peak-motorized-folding": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/10/355548920/QL/JE/CB/1589786/motorised-treadmill-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.nPSlsNWghDOSzJ6kiixAVgHaHa?w=184"
+  },
+  "dzone-yonex-yonex-mavis-350-nylon-badminton-shuttlecock-ye": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/4/502850649/TG/LV/QX/242510344/yonex-mavis-350-badminton-shuttlecock-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.6K_MpxEI8T-6U7CgB4DwpgHaHa?w=186"
+  },
+  "dzone-sg-sg-rsd-spark-kashmir-willow-cricket-bat-full-size": {
+    "imageUrl": "https://m.media-amazon.com/images/I/610E86srYbL._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.pHeBIzIe9nv0jPRRVmNPkQHaO-?w=132"
+  },
+  "dzone-nivia-nivia-shining-star-fifa-basic-certified-size-5": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/1/484068516/II/NV/LL/240067436/nivia-shining-star-football-1000x1000.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.H6EjljsjOBsEraxWt_EaWQHaHY?w=191"
+  },
+  "dzone-decathlon-decathlon-btwin-riverside-120-hybrid-bicyc": {
+    "imageUrl": "https://contents.mediadecathlon.com/p2191810/k$7a0f0bb0f0a2cfa13886b19146b4b90f/picture.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.RI1s0VJmA2rk9GbAxb7lmAHaHa?w=180"
+  },
+  "dzone-decathlon-decathlon-domyos-20-kg-adjustable-cast-iro": {
+    "imageUrl": "https://media.karousell.com/media/photos/products/2026/4/17/decathlon_domyos_20kg_adjustab_1776427701_c1e79725_progressive.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.1hmKF6TrlPyOfZ73PNmEbwHaJ4?w=146"
+  },
+  "dzone-firefox-firefox-bad-attitude-8-27-5t-mountain-bike-2": {
+    "imageUrl": "https://mc.bajajfinserv.in/media/catalog/product/4/7/476760_base.jpeg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.ZnCf_Ju_uyNDA6JlDmcB1wHaHa?w=159"
+  },
+  "dzone-cosco-cosco-super-volley-leather-volleyball-size-4-m": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2024/12/477266491/NY/YQ/GB/237351543/cosco-super-volleyball-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.qG3z5_LAGHfmSH-Sa7De1QHaHa?w=180"
+  },
+  "dzone-decathlon-decathlon-quechua-mh100-30l-hiking-trekkin": {
+    "imageUrl": "https://images-cdn.ubuy.co.in/63442c7f57930976a65ccbb9-decathlon-mh100-hiking-backpack.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP._hzT9UKo_jp5DHsuLR51zgHaHa?w=153"
+  },
+  "dzone-boldfit-boldfit-nbr-10mm-extra-thick-anti-slip-yoga-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61ZRGYt3RXL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.DH45aIdlMZDep0n0MiN0YwAAAA?w=152"
+  },
+  "dzone-story-home-story-home-blackout-room-darkening-eyelet": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61sbRNfpS2L._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.xbZzgqdjAXErgvFjai4akAHaIq?w=165"
+  },
+  "dzone-hero-cycles-hero-lectro-c5i-27-5t-electric-cycle-7-s": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/416/416/kshtxu80/electric-cycle/w/l/j/lectro-c5i-blue-and-red-18-hero-lectro-single-speed-original-imag6fpzgmuntjzx.jpeg?q=70",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.q2VpBWpCYsvwIWe7JtBl2gAAAA?w=269"
+  },
+  "dzone-amazfit-amazfit-active-2-smart-sports-watch-amoled-o": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/480/640/xif0q/smartwatch/z/p/g/-original-imahkvz2qqrszubf.jpeg?q=80",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.R4mIL3pcqj4VVN5NTSM2SgHaHa?w=172"
+  },
+  "dzone-speedo-speedo-biofuse-2-0-anti-fog-uv-swimming-goggl": {
+    "imageUrl": "https://sportsgalaxy.in/wp-content/uploads/nc/catalog/Swimming/Speedo/speedo-biofuse-2-0-goggles-p40589-531095_image.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.oEiqsO2U8_9CsGb7Nu3eggHaIO?w=177"
+  },
+  "dzone-garmin-garmin-forerunner-265-gps-amoled-running-smar": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71NC77GMLVL._AC_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.84sOmULik_fQyTvKhsyDOQHaFP?w=243"
+  },
+  "dzone-luvlap-luvlap-sunshine-reversible-handle-baby-stroll": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81dKRsykzdL._AC_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.bnRJ5oDfvSX3EwhcF2TfqAHaKc?w=139"
+  },
+  "dzone-philips-avent-philips-avent-electric-steam-sterilise": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/j6xxgnk0/sterilizer-warmer/j/h/r/3-in-1-electric-steam-sterilizer-scf284-02-8840-284-02270-original-imaexathfep6hexx.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.4lWlUZfOoJTv2hHVQK1g3QHaHa?w=200"
+  },
+  "dzone-chicco-chicco-naturalfeeling-angled-anti-colic-feedi": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41lmo5C1bQL._SX300_SY300_QL70_ML2_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.daL0no6U1dg2Fxy2GUP9GgHaHa?w=181"
+  },
+  "dzone-mamypoko-mamypoko-pants-extra-absorb-baby-diapers-me": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81fmuV65tcL._AC_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.7_xt9SXwM41lwzWENSbqDwHaKB?w=152"
+  },
+  "dzone-himalaya-himalaya-gentle-baby-wipes-with-aloe-vera-i": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/20002825_7-himalaya-baby-wipes-gentle-baby.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.eyBx2Uq2P9qrBnyaAaFnAwHaHa?w=180"
+  },
+  "dzone-lego-lego-technic-ferrari-daytona-sp3-koenigsegg-jes": {
+    "imageUrl": "https://images-cdn.ubuy.co.in/634d0751587929422819374d-lego-technic-ferrari-daytona-sp3-42143.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.Oa7ZD2colOqutgnlJlw08gHaHa?w=234"
+  },
+  "dzone-hot-wheels-hot-wheels-20-car-die-cast-collector-gift": {
+    "imageUrl": "https://images-cdn.ubuy.co.in/684510de7ba252f24608d5e9-hot-wheels-20-car-gift-pack-h7045.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.vnLjIiDBLtJsv3KVfQbiQQHaJC?w=132"
+  },
+  "dzone-huggies-huggies-complete-comfort-wonder-pants-diaper": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71Pvugb0BnL._SL1435_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.sLDjwQZyxjyxRf3jPUDlGAHaGp?w=185"
+  },
+  "dzone-yonex-yonex-muscle-power-29-lite-graphite-badminton-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61l3Ro5KQ0L._SX679_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.p49OWx7rrvw03IJOkTHgLwHaCS?w=320"
+  },
+  "dzone-mee-mee-mee-mee-premium-breathable-baby-carrier-with": {
+    "imageUrl": "https://m.media-amazon.com/images/I/715qbxiV8SL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.5jbUF-xs9pSfO9qdWpJRxgHaHa?w=171"
+  },
+  "dzone-sebamed-sebamed-baby-gentle-wash-ph-5-5-400-ml-pump-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/613D1wfT-AL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.UKRZLUyxM5mYCm3TctBbTQHaHa?w=180"
+  },
+  "dzone-lego-lego-star-wars-millennium-falcon-25th-anniversa": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81jbkbN83BL.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.F6-Fm_xqUnqMwmEyN9ooqAHaHa?w=174"
+  },
+  "dzone-nerf-nerf-elite-2-0-commander-rd-6-motorized-drum-fo": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51U6WXFtHLL._SL500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.8vA8nh2vLtvaPuGAyxbyQQHaHa?w=174"
+  },
+  "dzone-barbie-barbie-dreamhouse-adventures-doll-travel-play": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71JdlF7JKIL._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.YMfrTezJg-8EuhvoGi2L1gHaIQ?w=143"
+  },
+  "dzone-fisher-price-fisher-price-deluxe-kick-play-piano-bab": {
+    "imageUrl": "https://img.drz.lazcdn.com/static/np/p/deb33427e15683cb9e2d9951876451ad.jpg_720x720q80.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.p2uIXJkV6YmSk5ZHCq3B3wHaHa?w=182"
+  },
+  "dzone-omron-omron-hem-7156t-bluetooth-automatic-digital-bl": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51v9PlhGNPL._SL1100_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.PQFFdcDk7g2xpOKFXfZGawHaHa?w=190"
+  },
+  "dzone-omron-omron-ne-c101-essential-compressor-nebulizer-f": {
+    "imageUrl": "https://img.drz.lazcdn.com/static/bd/p/ad14fa08c033ca80991decfb45ddaa71.jpg_720x720q80.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.SLN03xO70448-IZRI5fgJQHaHa?w=177"
+  },
+  "dzone-funskool-funskool-monopoly-classic-india-edition-boa": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/1408/1408/board-game/a/z/c/funskool-monopoly-india-edition-original-imadzrw6wqhysexr.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.cWIgjUpwxRAWhvgQUyg7fgHaFB?w=302"
+  },
+  "dzone-dabur-dabur-pure-honey-100-nmr-tested-1-kg-squeezy-j": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51vdS-hzuEL._AC_SL3840_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.mU6qZi5BisB8PIRqIzODygAAAA?w=132"
+  },
+  "dzone-protinex-protinex-original-rich-chocolate-high-prote": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71sJ0YLU99L._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.QS6tqE1nCKLOG0-HRMngAAHaKD?w=149"
+  },
+  "dzone-dr-trust-dr-trust-usa-finger-tip-pulse-oximeter-spo2": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2021/4/NR/XC/OD/28050637/dr-trust-usa-signature-finger-tip-pulse-oximeter-blue-207-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.chTUvLchp-6_RtGPavuJmQHaHa?w=184"
+  },
+  "dzone-healthkart-healthkart-hk-vitals-fish-oil-omega-3-100": {
+    "imageUrl": "https://images-static.nykaa.com/media/catalog/product/8/8/885658eHNUT14578-01_1.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.UuOSj23wbg7wQFKbj2al4gHaHa?w=189"
+  },
+  "dzone-ensure-ensure-complete-balanced-adult-nutrition-powd": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_120,h_120/a_ignore,w_120,h_120,c_fit,q_auto,f_auto/4585c4ae1eb24938bfeb4519875331d3.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.zo8wY4ojL9WTZYJCVHTagAHaHa?w=189"
+  },
+  "dzone-muscleblaze-muscleblaze-creatine-monohydrate-creamp-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61LOeAZDKhL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.QxLE9JWMbX4Nzkq0o6xyjAHaHa?w=206"
+  },
+  "dzone-himalaya-himalaya-ashwagandha-general-wellness-table": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61Vue8TaWDL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.vimY8XIlfyCTb1gUBQYZpgHaGn?w=197"
+  },
+  "dzone-zandu-zandu-pancharishta-digestive-ayurvedic-tonic-6": {
+    "imageUrl": "https://m.media-amazon.com/images/I/612JHSAHRxL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.uO-HmVOvBE1v6_R0br5jdgHaHa?w=192"
+  },
+  "dzone-volini-volini-pain-relief-spray-for-back-joint-muscl": {
+    "imageUrl": "https://1mg-gumlet.s3.amazonaws.com/sku_star_content_images/2024-04/1713945065_1.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.WRdcoiK4TWOn_hxkRKbuhAHaHa?w=184"
+  },
+  "dzone-penguin-rich-dad-poor-dad-by-robert-t-kiyosaki-25th-": {
+    "imageUrl": "https://cdn.penguin.co.in/wp-content/uploads/2023/12/9781612681139-1-scaled.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.56iQvX5QK9m-2BHlRBAq7gHaLH?w=132"
+  },
+  "dzone-harpercollins-ikigai-the-japanese-secret-to-a-long-a": {
+    "imageUrl": "https://teja9.kuikr.com/i6/20241010/ikigai-the-Japanese-secret-to-long-and-happy-life-VB201705171774173-ak_LWBP339529673-1728525697_lg.jpeg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.L8-4YYRUlVeQDol45s8BwgAAAA?w=136"
+  },
+  "dzone-pilot-pilot-v7-hi-tecpoint-liquid-ink-rollerball-pen": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/2/487638181/VR/DM/IO/22716553/pilot-hi-tecpoint-v7-0-7-mm-fine-point-liquid-ink-roller-ball-pen-pack-of-10-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.xW1xUfzTtTcwUC42HNTtSgHaHa?w=163"
+  },
+  "dzone-classmate-classmate-pulse-6-subject-spiral-notebook-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71hvNQi9GML.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.k0myTHl1R2VRtX7E_Uu9AAHaHa?w=164"
+  },
+  "dzone-bloomsbury-harry-potter-complete-7-book-box-set-by-j": {
+    "imageUrl": "https://media.karousell.com/media/photos/products/2017/12/13/harry_potter_7book_set__bloomsbury_publishing_slipcase_edition_1513144654_4a98fcff0",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.-j79_n6pH1XrKTf9C9H85AHaHa?w=181"
+  },
+  "dzone-faber-castell-faber-castell-polychromos-48-shade-cla": {
+    "imageUrl": "https://cdn11.bigcommerce.com/s-xeaufxst79/images/stencil/1280x1280/products/12125/17507/faber castell classic coloured pencils pkt 48__09460.1762381941.jpg?c=1",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.jxvZdXyjf0W-gdqXnvr55wHaHa?w=189"
+  },
+  "dzone-parker-parker-jotter-standard-stainless-steel-ballpo": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71mkqYjk7QL._AC_SL3840_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.8Y7u-8pO0WGTatcdJlkjugHaHa?w=180"
+  },
+  "dzone-centrum-centrum-adults-50-daily-multivitamin-multimi": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/26603108/2023/12/22/85532ddb-8d6c-42d8-8442-90984edb30701703234776826Multivitamins1.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.bT96LqRPKDvE6vXQlLrUcAHaHa?w=180"
+  },
+  "dzone-penguin-sapiens-a-brief-history-of-humankind-by-yuva": {
+    "imageUrl": "https://cdn.penguin.co.in/wp-content/uploads/2023/06/9780099590088-2.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.MMi6SJ9ANgB0iSlkpnXFtQHaLX?w=132"
+  },
+  "dzone-penguin-the-psychology-of-money-by-morgan-housel-off": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71XEsXS5RlL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.8G9bhfE5BvvhhENDM9V1mAHaHa?w=203"
+  },
+  "dzone-dettol-dettol-first-aid-medical-kit-box-antiseptic-b": {
+    "imageUrl": "https://img.drz.lazcdn.com/static/np/p/4270852c1b7962d734a2e719c5422758.jpg_720x720q80.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.XP7w5nrU5ZvrMeNCdaUnkQAAAA?w=132"
+  },
+  "dzone-accu-chek-accu-chek-active-blood-glucose-monitor-kit": {
+    "imageUrl": "https://tiimg.tistatic.com/fp/1/008/062/accu-chek-active-blood-glucose-meter-kit-083.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.b3YF0_AreN00gJjOZGPnhAHaHa?w=180"
+  },
+  "dzone-arihant-ncert-indian-polity-by-m-laxmikanth-7th-revi": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/480/480/kcqk4nk0/regionalbooks/p/8/4/indian-polity-6th-edition-m-laxmikanth-and-indian-polity-and-original-imaftrzgyezvaqjk.jpeg?q=80",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.XMLcNWqt53qJOWDLz5PHIAAAAA?w=190"
+  },
+  "dzone-3m-3m-complete-car-care-wash-wax-kit-shampoo-wax-tyr": {
+    "imageUrl": "https://m.media-amazon.com/images/I/710RGMCwcRL._SL1431_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.LSUZ656TO65AT4tMo2fZuwHaHa?w=195"
+  },
+  "dzone-axor-axor-apex-venomous-ece-22-06-dot-certified-ridi": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41LDPnqNiKL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Quqarb6xFCFjdUCFcX7pYwHaHa?w=197"
+  },
+  "dzone-qubo-qubo-car-dashcam-pro-2-7k-3k-with-sony-starvis-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51ZugP8QNkL._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.nZkT62FZJTlSLogqaoh1wAHaHa?w=184"
+  },
+  "dzone-royal-enfield-royal-enfield-streetwind-v3-riding-jac": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/480/640/xif0q/rider-protective-jacket/2/8/o/l-streetwind-v3-royal-enfield-original-imah7yt6whv22xmj.jpeg?q=90",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.VAOtD4R-LPDvnu5Bl8bRtAHaHa?w=161"
+  },
+  "dzone-studds-studds-drifter-d1-decor-full-face-isi-dot-hel": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/8/335006766/QL/TC/PM/91283777/studds-drifter-d1-decor-matt-red-n5-helmet-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.4FvvEeVCeL8rNlXI69N-RgHaHa?w=159"
+  },
+  "dzone-apple-apple-iphone-16-pro-128-gb-white-titanium": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/309729_0_mnt0xu.png",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.akeoBcBSNrArEpfhbfpzSwHaEL?w=304"
+  },
+  "dzone-70mai-70mai-a510-dual-channel-dash-cam-sony-starvis-": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81F9HlOjO7L.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.SpAxRVytelVT_cXgE5VkxwHaHa?w=195"
+  },
+  "dzone-casio-casio-mj-12d-150-steps-check-correct-desktop-c": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71LnUxce1+L.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.PQx2BvqB1wjjriLt4Sk-owHaHa?w=194"
+  },
+  "dzone-castrol-castrol-power1-ultimate-10w-40-full-syntheti": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/12/567775933/VZ/BE/CN/9482320/castrol-power1-ultimate-10w-40-4t-full-synthetic-engine-oil-1000x1000.png",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.SpCc3MOCczpbHBWZCIt4SAHaHa?w=184"
+  },
+  "dzone-portronics-portronics-vayu-portable-tyre-inflator-15": {
+    "imageUrl": "https://images.hindustantimes.com/auto/img/2026/12/05/960x540/Portronics_vayucop_ultra_1796450363640_rOQp_1796450372727_770w_d2ba71c6-7bf2-4ec8-850a-172b3f6b6717_IxyB.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.39FvZQ1tWunrm1AqOI2WQwHaHh?w=155"
+  },
+  "dzone-michelin-michelin-12266-high-power-digital-12v-car-t": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71RBAj59YcL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.jValpaDxHQQwTK_jvMQrEQHaHa?w=188"
+  },
+  "dzone-apple-apple-iphone-16-128-gb-black": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/309703_0_zzl4mk.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.mJy_mhv25PlYQB20j5cENgHaEK?w=300"
+  },
+  "dzone-apple-apple-iphone-16-pro-256-gb-black-titanium": {
+    "imageUrl": "https://cdsassets.apple.com/live/7WUAS350/images/tech-specs/121031-iphone-16-pro.png",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.Gcho6CdiGqoRg3F6ECUU3wHaJP?w=132"
+  },
+  "dzone-apple-apple-iphone-15-128-gb-blue": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71657TiFeHL._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.RT4nbqtxpqU-ndK2Mt_3HgHaFe?w=224"
+  },
+  "dzone-samsung-samsung-galaxy-a55-5g-12-gb-256-gb-awesome-l": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71ZrPkGgcLL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.0wIwm4g6vIaf8JEQ-PzDYgHaHa?w=183"
+  },
+  "dzone-samsung-samsung-galaxy-s25-5g-8-gb-128-gb-silver-sha": {
+    "imageUrl": "https://rukmini1.flixcart.com/image/1500/1500/xif0q/mobile/c/r/v/-original-imahrkmr8vxqxufp.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.J-Gt_mLS51MzHGI1aWPPxgHaD_?w=254"
+  },
+  "dzone-samsung-samsung-galaxy-m35-5g-8-gb-128-gb-daybreak-b": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/p6pim/in/sm-m356bdbdins/gallery/in-galaxy-m-sm-m356bdbdins-front-dark-blue-542709451?$650_519_PNG$",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.o2oKHoViCLrqK--Sec7KPQHaF6?w=260"
+  },
+  "dzone-samsung-samsung-galaxy-a35-5g-12-gb-256-gb-awesome-i": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/assets/in/smartphones/galaxy-a35/buy/720x720_A35_5G-3.jpg?imbypass=true",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.RV6JnPB33CnyJdc5HjsGogHaHa?w=213"
+  },
+  "dzone-samsung-samsung-galaxy-m35-5g-12-gb-256-gb-thunder-g": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/p6pim/in/sm-m356bdbdins/gallery/in-galaxy-m-sm-m356bdbdins-front-dark-blue-542709451?$650_519_PNG$",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.o2oKHoViCLrqK--Sec7KPQHaF6?w=260"
+  },
+  "dzone-oneplus-oneplus-13r-5g-8-gb-128-gb-astral-trail": {
+    "imageUrl": "https://oasis.opstatics.com/content/dam/oasis/page/2024/global/phones/13r/specs/13R-Trail.png",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.mtsof-sX5s983fpji2q8qAHaHa?w=188"
+  },
+  "dzone-oneplus-oneplus-nord-4-5g-8-gb-128-gb-obsidian-midni": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61g1pqSjAhL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.3Frk9OkMVcGIKAvhoKl3OgHaHa?w=156"
+  },
+  "dzone-oneplus-oneplus-nord-4-5g-12-gb-256-gb-oasis-green": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61g1pqSjAhL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.3Frk9OkMVcGIKAvhoKl3OgHaHa?w=178"
+  },
+  "dzone-apple-apple-iphone-15-256-gb-pink": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71657TiFeHL._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.tnFdD3ezHFmw7dspcmjTHAHaHa?w=200"
+  },
+  "dzone-motul-motul-7100-4t-10w-50-100-synthetic-ester-bike-": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/vehicle-lubricant/t/y/g/-original-imahp8gda5uzsczn.jpeg?q=60",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Swszm4CH_9hs4ls__BbRmgHaHa?w=185"
+  },
+  "dzone-vega-vega-cliff-open-face-full-face-isi-certified-he": {
+    "imageUrl": "https://m.media-amazon.com/images/I/613loUzm9WL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.L6etNwoWcm8KI7CNGF4vTAHaHa?w=188"
+  },
+  "dzone-apple-apple-iphone-16-256-gb-white": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/309703_0_zzl4mk.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.mJy_mhv25PlYQB20j5cENgHaEK?w=300"
+  },
+  "dzone-samsung-samsung-galaxy-s24-5g-12-gb-256-gb-cobalt-vi": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/assets/in/smartphones/galaxy-s24/buy/S24-Color-Marble_Grey_PC_0527_final.jpg?imbypass=true",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.6X_BxmcPm36pOzQvyZ6vbQHaHa?w=176"
+  },
+  "dzone-samsung-samsung-galaxy-s24-5g-8-gb-128-gb-amber-yell": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/assets/in/smartphones/galaxy-s24/buy/S24-Color-Marble_Grey_PC_0527_final.jpg?imbypass=true",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.6X_BxmcPm36pOzQvyZ6vbQHaHa?w=176"
+  },
+  "dzone-poco-poco-x7-pro-5g-12-gb-256-gb-nebula-green": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/640/640/xif0q/mobile/a/m/q/-original-imahe395rp8tbhut.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Ea8HFhROnfb5sKWUVv2SUQHaEK?w=310"
+  },
+  "dzone-realme-realme-14-pro-5g-12-gb-256-gb-bikaner-purple": {
+    "imageUrl": "https://mobiletelco.in/wp-content/uploads/2025/01/Realme-14-Pro-5G-image-1.webp",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.bPhOV8skG7S1IkyaIIBvjwHaEh?w=241"
+  },
+  "dzone-redmi-redmi-note-14-5g-12-gb-256-gb-ivy-green": {
+    "imageUrl": "http://rukmini1.flixcart.com/image/300/300/xif0q/mobile/o/j/j/-original-imah7gbgybkx2hz3.jpeg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.6de28UW5IIqpCzGFFqW33gHaGt?w=201"
+  },
+  "dzone-redmi-redmi-note-14-5g-8-gb-128-gb-mystique-white": {
+    "imageUrl": "http://rukmini1.flixcart.com/image/300/300/xif0q/mobile/o/j/j/-original-imah7gbgybkx2hz3.jpeg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.6de28UW5IIqpCzGFFqW33gHaGt?w=201"
+  },
+  "dzone-redmi-redmi-note-14-pro-5g-12-gb-256-gb-phantom-purp": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/312/312/xif0q/mobile/a/z/e/note-14-pro-5g-24115ra8ei-redmi-original-imahbppkj6csfduv.jpeg?q=70",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.dia2yB59RlvREcCNH2Tb4gHaFQ?w=212"
+  },
+  "dzone-poco-poco-x7-pro-5g-8-gb-128-gb-obsidian-black": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/640/640/xif0q/mobile/a/m/q/-original-imahe395rp8tbhut.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Ea8HFhROnfb5sKWUVv2SUQHaEK?w=310"
+  },
+  "dzone-poco-poco-f6-5g-8-gb-128-gb-black": {
+    "imageUrl": "https://cdn1.smartprix.com/rx-i0M6Ma5Hv-w1200-h1200/0M6Ma5Hv.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Sf00e7xSNteBTzui4RonbgHaLc?w=132"
+  },
+  "dzone-oneplus-oneplus-nord-ce4-5g-12-gb-256-gb-dark-chrome": {
+    "imageUrl": "https://specsinsight.com/wp-content/uploads/devices/oneplus-nord-ce4-lite-india/oneplus-nord-ce4-lite-india-ultra-orange.webp",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.MJuNwUvn22-QeRxBAsLItwHaHa?w=184"
+  },
+  "dzone-iqoo-iqoo-13-5g-8-gb-128-gb-nardo-grey": {
+    "imageUrl": "https://www.gadgets365.in/media/28eb499f6fec1bd6.webp",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.9ejlxTDnVOccq0nZYVciZQHaJQ?w=135"
+  },
+  "dzone-vivo-vivo-v40-5g-12-gb-256-gb-titanium-grey": {
+    "imageUrl": "https://media-ik.croma.com/prod/https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/308791_0_uriiol.png",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.1gAVg1D5Dbba6nvhU8ZWeAHaHa?w=169"
+  },
+  "dzone-poco-poco-f6-5g-12-gb-256-gb-titanium": {
+    "imageUrl": "http://www.phonebunch.com/news-images/2024/05/POCO-F6-launch-India.webp",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.KKuEa7X0s6fNYTB53QWYkQHaD3?w=315"
+  },
+  "dzone-oppo-oppo-reno-13-5g-12-gb-256-gb-luminous-blue": {
+    "imageUrl": "https://cdn.findprix.com/images/products/oppo-reno-13-5g_5.webp",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.45Bpa-xlFD21otDY4lO93QHaJF?w=142"
+  },
+  "dzone-google-google-pixel-9-8-gb-128-gb-porcelain": {
+    "imageUrl": "https://media.telanganatoday.com/wp-content/uploads/2024/08/Google-launches-new-Pixel-9-devices-with-advanced-AI-in-India.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.-ZiINhGehFEC6Lf8U2RHqAHaEV?w=239"
+  },
+  "dzone-nothing-nothing-phone-3a-5g-12-gb-256-gb-blue": {
+    "imageUrl": "https://m.media-amazon.com/images/I/812emNTxp-L._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.LP7Q1SQTcT3eLa0evpYHKAHaEl?w=271"
+  },
+  "dzone-lava-lava-agni-3-5g-12-gb-256-gb-heather-glass": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71vZUOuFWfL._AC_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.MfRJCTr7qgUa_-PU1gLI8gAAAA?w=228"
+  },
+  "dzone-honor-honor-200-5g-8-gb-128-gb-black": {
+    "imageUrl": "https://images.fonearena.com/blog/wp-content/uploads/2024/07/HONOR-200-India-sale-offers-1024x542.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.LcKpCI-Z8CBLmdu0H4uJNQHaD6?w=321"
+  },
+  "dzone-infinix-infinix-gt-20-pro-5g-12-gb-256-gb-mecha-silv": {
+    "imageUrl": "https://images.fonearena.com/blog/wp-content/uploads/2024/04/Infinix-GT-20-Pro.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.t3aN_Z-3355XaDiTWlZY9AHaFm?w=242"
+  },
+  "dzone-motorola-motorola-g85-5g-12-gb-256-gb-urban-grey": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61y2gkO89wL._AC_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.SY323GCIrrSaMg-ks4qDIQHaEK?w=288"
+  },
+  "dzone-honor-honor-200-5g-12-gb-256-gb-moonlight-white": {
+    "imageUrl": "https://static.tnn.in/thumb/msid-111833577,thumbsize-29182,width-1280,height-720,resizemode-75/111833577.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.aryll-ae9UYQ7Nu__58fhwHaEK?w=294"
+  },
+  "dzone-realme-realme-gt-6t-5g-12-gb-256-gb-miracle-purple": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71QQ68jKvUL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.UNUQzwfj9KvG8ZkJgSikKwHaHa?w=175"
+  },
+  "dzone-iqoo-iqoo-z9s-pro-5g-12-gb-256-gb-luxe-marble": {
+    "imageUrl": "https://c.ndtvimg.com/2024-08/eagtvef_large_625x300_21_August_24.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.rUfy2CiVvVyhSK65vwjmkwHaEK?w=301"
+  },
+  "dzone-vivo-vivo-t3-pro-5g-12-gb-256-gb-sandstone-orange": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/mobile/w/f/o/-original-imah924rz8zzkr3y.jpeg?q=90",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.7Qxzprivw3fWZqsnewDSNgHaJJ?w=132"
+  },
+  "dzone-motorola-motorola-edge-50-fusion-5g-12-gb-256-gb-for": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71gvZHYYUIL._AC_SL1080_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.TUPS431kdmlQK_xPn2kTZQHaJb?w=155"
+  },
+  "gh_ret_alisha_alisha_solid_women_s_cycling_sho": {
+    "imageUrl": "https://img5a.flixcart.com/image/short/u/4/a/altht-3p-21-alisha-38-original-imaeh2d5vm5zbtgg.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_fabhomedecor_fabhomedecor_fabric_double_sofa_": {
+    "imageUrl": "https://img6a.flixcart.com/image/sofa-bed/j/f/y/fhd112-double-foam-fabhomedecor-leatherette-black-leatherette-1100x1100-imaeh3gemjjcg9ta.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_aw_aw_bellies": {
+    "imageUrl": "https://img5a.flixcart.com/image/shoe/7/z/z/red-as-454-aw-11-original-imaeebfwsdf6jdf6.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_sicons_sicons_all_purpose_arnica_dog_sh": {
+    "imageUrl": "https://img5a.flixcart.com/image/pet-shampoo/r/j/5/sh-df-14-sicons-500-1100x1100-imaeh3hfvav85tva.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_eternal_gand_eternal_gandhi_super_series_crys": {
+    "imageUrl": "https://img5a.flixcart.com/image/paper-weight/u/e/3/eternal-gandhi-gandhi-paper-weight-mark-v-1100x1100-imaeb8adyf3xmqhf.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_dilli_bazaaa_dilli_bazaaar_bellies_corporate_": {
+    "imageUrl": "https://img6a.flixcart.com/image/shoe/b/p/n/pink-200db202-dilli-bazaaar-10-original-imaeh2zz4x6hnuwf.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_ladela_ladela_bellies": {
+    "imageUrl": "https://img5a.flixcart.com/image/shoe/s/g/m/black-r998-22-ladela-38-original-imaega8phqh6tf4e.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_carrel_carrel_printed_women_s": {
+    "imageUrl": "https://img6a.flixcart.com/image/swimsuit/5/v/9/carrel-sw-3091-black-white01-carrel-4xl-original-imaehyzm2sywfavb.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_freelance_freelance_vacuum_bottles_350_ml_": {
+    "imageUrl": "https://img5a.flixcart.com/image/bottle/j/m/m/av004bgr-freelance-350-vacuum-bottles-1000x1000-imaegykdk6ytzrzz.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_style_foot_style_foot_bellies": {
+    "imageUrl": "https://img5a.flixcart.com/image/shoe/p/f/h/black-sfwf0377-style-foot-44-original-imaeh4cxasyrdtjr.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_sicons_sicons_conditioning_conditoner_d": {
+    "imageUrl": "https://img6a.flixcart.com/image/pet-shampoo/v/x/m/sh-df-02-sicons-200-1100x1100-imaeh3kjba4htqfg.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_dongli_dongli_printed_boy_s_round_neck_": {
+    "imageUrl": "https://img5a.flixcart.com/image/t-shirt/w/x/t/dlhbb445-beige-black-gyellow-purple-dongli-10-11-years-original-imaehb54gxhchxcd.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_swagga_swagga_women_clogs": {
+    "imageUrl": "https://img6a.flixcart.com/image/sandal/h/7/v/brown-white17-swagga0040-swagga-47-original-imaeh6zhxgymnwjx.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_kennel_kennel_rubber_dumbell_with_bell_": {
+    "imageUrl": "https://img5a.flixcart.com/image/pet-toy/n/a/r/a35-kennel-original-imaea5c3qxyqzrgz.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_bengal_bloom_bengal_blooms_rose_artificial_pl": {
+    "imageUrl": "https://img5a.flixcart.com/image/artificial-plant/g/s/n/bbajc218-bengal-blooms-original-imaeg8ety3zfcnvw.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_indcrown_indcrown_net_embroidered_semi_st": {
+    "imageUrl": "https://img5a.flixcart.com/image/fabric/h/k/a/r-c-lehe-bt-indcrown-1000x1000-imaejbczsqzjrbfd.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_shopmania_shopmania_music_band_a5_notebook": {
+    "imageUrl": "https://img5a.flixcart.com/image/diary-notebook/g/y/y/shopmania-nb00664-1100x1100-imaej4wguh2c6dfb.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_tiara_diarie_tiara_diaries_2016_2017_designer": {
+    "imageUrl": "https://img6a.flixcart.com/image/diary-notebook/6/j/u/tiara-diaries-244-original-imaej4qrfnczpn8k.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_kajci_kajci_embroidered_women_s_waistc": {
+    "imageUrl": "https://img5a.flixcart.com/image/waistcoat/v/z/6/lkod112-kajci-free-original-imaefwvnru9yxeee.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_packman_packman_8_x_10_inches_security_b": {
+    "imageUrl": "https://img6a.flixcart.com/image/packaging-security-bag/6/y/q/8-x-10-inches-security-bags-without-pod-jacket-courier-bag-1100x1100-imaegbjpxtthuyzc.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_pick_pocket_pick_pocket_embroidered_women_s_": {
+    "imageUrl": "https://img6a.flixcart.com/image/waistcoat/d/z/y/tl-012-pick-pocket-xxl-original-imaefurn2xrqf4ef.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_angelfish_angelfish_silk_potali_potli": {
+    "imageUrl": "https://img6a.flixcart.com/image/pouch-potli/u/x/v/aelkabj01224-a-angelfish-potli-silk-potali-original-imaeeprygdj223es.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_oye_oye_boy_s_dungaree": {
+    "imageUrl": "https://img6a.flixcart.com/image/dungaree-romper/9/z/d/bpr0015-oye-1-2-years-original-imaeeyu6ashttgyv.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_nuride_nuride_canvas_shoes": {
+    "imageUrl": "https://img6a.flixcart.com/image/shoe/g/6/e/red-1216-nuride-41-original-imaedsa82yrz5hxu.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_om_shivakrit_om_shivakriti_square_wall_clock_": {
+    "imageUrl": "https://img6a.flixcart.com/image/showpiece-figurine/r/y/y/osk60-om-shivakriti-original-imaehpu5jajh93bu.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_himmlisch_himmlisch_st381_magnetic_sun_sha": {
+    "imageUrl": "https://img5a.flixcart.com/image/sun-shade/5/2/y/pp48-car-magnetic-himmlisch-1100x1100-imaegujvyzrc8eh6.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_rapter_rapter_bnc_179_bnc_wire_connecto": {
+    "imageUrl": "https://img6a.flixcart.com/image/wire-joint-connector/n/r/f/bnc-057-rapter-100-1100x1100-imaehffvdkwk4jzh.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_vishudh_vishudh_printed_women_s_straight": {
+    "imageUrl": "https://img5a.flixcart.com/image/kurta/d/s/y/vnku004384-navy-blue-vishudh-xxl-original-imaehdjsznaevbpj.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_vishudh_vishudh_printed_women_s_anarkali": {
+    "imageUrl": "https://img5a.flixcart.com/image/kurta/f/c/4/vnku004389-beige-pink-vishudh-xl-original-imaehdjtwsnkgzvy.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_buildtrack_buildtrack_pir_wireless_motion_s": {
+    "imageUrl": "https://img6a.flixcart.com/image/sensor-security-system/f/f/y/pir-wireless-motion-sensor-four-switch-control-buildtrack-original-imaehdg6h6zajg7w.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_skayvon_skayvon_summersible_single_phase": {
+    "imageUrl": "https://img5a.flixcart.com/image/sensor-security-system/p/f/9/summersible-single-phase-pump-controller-skayvon-original-imaehdu4e8e2nhmh.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_masara_masara_solid_women_s_straight_ku": {
+    "imageUrl": "https://img6a.flixcart.com/image/kurta/6/f/e/m001pcotsearain-masara-m-original-imaeheqbtkykajsx.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_rapter_rapter_bnc_047_bnc_wire_connecto": {
+    "imageUrl": "https://img5a.flixcart.com/image/wire-joint-connector/h/s/e/bnc-048-rapter-64-1100x1100-imaehffvf7nm3hrc.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_skayvon_skayvon_submersibble_three_phase": {
+    "imageUrl": "https://img5a.flixcart.com/image/sensor-security-system/g/s/h/submersibble-three-phase-pump-controller-skayvon-original-imaehfunbm4wfmgf.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_behringer_behringer_xenyx_502_analog_sound": {
+    "imageUrl": "https://img6a.flixcart.com/image/sound-mixer/j/c/q/xenyx-502-behringer-1100x1100-imaehep2vzqppdnx.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_roadster_roadster_men_s_zipper_solid_card": {
+    "imageUrl": "https://img5a.flixcart.com/image/cardigan/e/q/2/1-1-872907-roadster-m-original-imaeczn7rzdcghrz.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_hrs_hrs_ultimate_boy_chest_pads": {
+    "imageUrl": "https://img6a.flixcart.com/image/pad/e/m/z/cg101-hrs-chest-pads-ultimate-youth-1100x1100-imaecgxtzrqpgftf.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_hrs_hrs_club_boy_thigh_pads": {
+    "imageUrl": "https://img5a.flixcart.com/image/pad/f/f/s/tp103-hrs-thigh-pads-club-youth-1100x1100-imaeg772crkxymwf.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_elegance_elegance_polyester_multicolor_ab": {
+    "imageUrl": "https://img6a.flixcart.com/image/curtain/q/8/z/duster25-213-elegance-eyelet-abstract-polyester-door-curtain-set-original-imaeg6dseyrsuchg.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_hrs_hrs_ultimate_boy_elbow_pads": {
+    "imageUrl": "https://img5a.flixcart.com/image/pad/a/x/v/eg101-hrs-elbow-pads-ultimate-boy-1100x1100-imaehqhgsbwhu4hm.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_sathiyas_sathiyas_cotton_bath_towel": {
+    "imageUrl": "https://img6a.flixcart.com/image/bath-towel/z/u/h/asvtwl322-sathiyas-sathiyas-cotton-bath-towel-original-imaegyryachkkfac.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_hrs_hrs_ultimate_men_chest_pads": {
+    "imageUrl": "https://img6a.flixcart.com/image/pad/e/m/z/cg101-hrs-chest-pads-ultimate-youth-1100x1100-imaecgxtzrqpgftf.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_santosh_roya_santosh_royal_fashion_cotton_pri": {
+    "imageUrl": "https://img6a.flixcart.com/image/bedsheet/d/r/8/goldbedi-81-santosh-royal-fashion-flat-gold-design-royal-cotton-1100x1100-imaejqxsmby6afqw.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_casedeal_casedeal_microsoft_nokia_lumia_x": {
+    "imageUrl": "https://img6a.flixcart.com/image/mobile-panel/z/x/5/panel-a2-casedeal-1100x1100-imaejhfz5wmsfbcf.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_jaipur_print_jaipur_print_cotton_floral_king_": {
+    "imageUrl": "https://img6a.flixcart.com/image/bedsheet/w/q/u/jaipur117-jaipur-print-flat-jaipur117-original-imaejfv5fzysgpfy.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_shilpi_shilpi_nhscn003_coin_bank": {
+    "imageUrl": "https://img5a.flixcart.com/image/coin-bank/q/u/u/shilpi-nhscn003-1100x1100-imaej7ra6ymsk8zq.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_babeezworld_babeezworld_dungaree_baby_boy_s_": {
+    "imageUrl": "https://img6a.flixcart.com/image/apparels-combo/w/m/e/bbz1105a-babeezworld-original-imaeght9kggmy64v.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_redbag_redbag_eight_armed_goddess_shera": {
+    "imageUrl": "https://img6a.flixcart.com/image/showpiece-figurine/t/8/w/6437-redbag-1100x1100-imaegzgh9xaqhwgt.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_proence_proence_weight_gainers_mass_gain": {
+    "imageUrl": "https://img6a.flixcart.com/image/protein-supplement/y/v/g/10036-unflavor-proence-60-1100x1100-imaeav4hmyxxm59m.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_ezyprnt_ezyprnt_rh_golf_ball_size_4_26_c": {
+    "imageUrl": "https://img5a.flixcart.com/image/ball/4/u/e/glf00000rh-4-26-100-1-ezyprnt-golf-ball-rh-1100x1100-imaegetfuztwxvcm.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_ezyprnt_ezyprnt_bc_golf_ball_size_4_diam": {
+    "imageUrl": "https://img6a.flixcart.com/image/ball/k/j/y/glf00000bc-4-26-100-1-ezyprnt-golf-ball-bc-1100x1100-imaegfkqfrzjh3m8.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_ezyprnt_ezyprnt_ol_golf_ball_size_4_26_c": {
+    "imageUrl": "https://img5a.flixcart.com/image/ball/d/m/s/glf00000ol-4-26-100-1-ezyprnt-golf-ball-ol-1100x1100-imaegetftjqpwrem.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_ezyprnt_ezyprnt_cv_golf_ball_size_4_diam": {
+    "imageUrl": "https://img6a.flixcart.com/image/ball/y/v/c/glf00000cv-4-26-100-1-ezyprnt-golf-ball-cv-1100x1100-imaegfkp9mddhhy2.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_first_choice_first_choice_cotton_embroidered_": {
+    "imageUrl": "https://img6a.flixcart.com/image/diwan-set/v/w/f/fcnsan-42-first-choice-1100x1100-imaejgvwptj77zmg.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_nechams_nechams_resin_magnetic_magnetic_": {
+    "imageUrl": "https://img5a.flixcart.com/image/whiteboard-duster/b/h/e/nechams-whiteboards-mg-wbgb-152-combo2-1100x1100-imaecgyw9yqrqg8v.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_jaspo_jaspo_thunder_intact_superior_se": {
+    "imageUrl": "https://img6a.flixcart.com/image/kit/b/k/b/jas239-jaspo-thunder-intact-superior-senior-skates-combo-skates-original-imaecfk4us3h5dug.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_acm_acm_pouch_for_swipe_elite_plus": {
+    "imageUrl": "https://img5a.flixcart.com/image/cases-covers/pouch/j/x/y/acm-php5bk1681-1100x1100-imaejhtg9wnqgajq.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_a_r_enterpri_a_r_enterprises_musical_wlking_c": {
+    "imageUrl": "https://img6a.flixcart.com/image/musical-toy/y/z/z/a-r-enterprises-musical-wlking-cow-1100x1100-imaejyympuzvhzzh.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_house_this_house_this_queen_cotton_duvet_co": {
+    "imageUrl": "https://img5a.flixcart.com/image/duvet-cover/u/f/6/p21821-dco-smart-stripe-black-grey-house-this-1100x1100-imaej94fa69b4eku.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_acm_acm_pouch_for_intex_aqua_lions_3": {
+    "imageUrl": "https://img5a.flixcart.com/image/cases-covers/pouch/m/g/a/acm-php5pu1618-1100x1100-imaejhthmf3xztrm.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_jaspo_jaspo_saphire_dual_shoe_skates_c": {
+    "imageUrl": "https://img5a.flixcart.com/image/kit/q/n/w/jaspo-1-jaspo-saphire-dual-shoe-skates-comb-size-11-uk-for-age-original-imaedwyfbzbu2jdz.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_bento_bento_musical_teddy_bear": {
+    "imageUrl": "https://img5a.flixcart.com/image/musical-toy/g/s/s/bento-musical-teddy-bear-original-imaejgz8qbxwdnz3.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_cellbazaar_cellbazaar_blackberry_8520_white": {
+    "imageUrl": "https://img5a.flixcart.com/image/mobile-display/n/g/j/yit-562-cellbazaar-1100x1100-imaeg9afcwcyzrgw.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_dressberry_dressberry_gold_synthetic_clutch": {
+    "imageUrl": "https://img6a.flixcart.com/image/clutch/g/n/b/1128503-dressberry-clutch-premium-original-imaehdjfzwbdufez.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_mast_harbour_mast_harbour_black_synthetic_clu": {
+    "imageUrl": "https://img6a.flixcart.com/image/clutch/u/m/m/1118095-mast-harbour-clutch-premium-original-imaehdjfnkvbmghk.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_sisel_sisel_printed_poly_cotton_women_": {
+    "imageUrl": "https://img6a.flixcart.com/image/scarf/h/9/c/s-62-sisel-free-size-original-imaehfhcmexcwvvm.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_indistar_indistar_self_design_viscose_wom": {
+    "imageUrl": "https://img5a.flixcart.com/image/scarf/x/g/z/8027080322-iw-st-indistar-free-1000x1000-imaehdd2j7g5xhmf.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_dressberry_dressberry_black_synthetic_clutc": {
+    "imageUrl": "https://img5a.flixcart.com/image/clutch/r/w/q/1128492-dressberry-clutch-premium-original-imaehdjfpfpkqqx7.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_mast_harbour_mast_harbour_gold_synthetic_clut": {
+    "imageUrl": "https://img6a.flixcart.com/image/clutch/7/a/n/1118096-mast-harbour-clutch-premium-original-imaehdjfkdgh2zev.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_dressberry_dressberry_orange_synthetic_clut": {
+    "imageUrl": "https://img6a.flixcart.com/image/clutch/u/g/s/1128511-dressberry-clutch-premium-original-imaehdjfyuyzzyhk.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_dressberry_dressberry_green_synthetic_clutc": {
+    "imageUrl": "https://img5a.flixcart.com/image/clutch/h/k/r/1128513-dressberry-clutch-premium-original-imaehdjf3zspscgf.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_escan_escan_lace_up": {
+    "imageUrl": "https://img5a.flixcart.com/image/shoe/h/a/n/white-yoes770384-3-escan-9-1000x1000-imaefec5shq2g5qf.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_skipper_skipper_blends_aqua_striped_eyel": {
+    "imageUrl": "https://img5a.flixcart.com/image/curtain/q/7/b/mhm15-153-skipper-eyelet-stripe-original-imaeja5xszsvqghu.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_turbo_turbo_mse_test_lite_batting_glov": {
+    "imageUrl": "https://img5a.flixcart.com/image/sport-glove/d/5/9/bg101ttl143-wo-f-right-300-turbo-8-6-batting-gloves-mse-test-original-imaehx6rw3yn5jcb.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_turbo_turbo_league_batting_gloves_men_": {
+    "imageUrl": "https://img6a.flixcart.com/image/sport-glove/n/v/z/bg105tl147-wb-f-right-300-turbo-8-6-batting-gloves-league-men-original-imaehx6rrhvgvakp.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_stamin_stamin_mass_gainers": {
+    "imageUrl": "https://img6a.flixcart.com/image/protein-supplement/y/y/z/10057-strawberry-stamin-2-1100x1100-imaeav4hburkhar6.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_pure_source_pure_source_psi_as_hanggnrlx_rel": {
+    "imageUrl": "https://img6a.flixcart.com/image/air-freshener/6/k/5/psihagngnctl-citronella-diffuser-pure-source-10-psihagngnctl-original-imadyg7cjsuyfj4u.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_kings_kings_multicolor_tassels": {
+    "imageUrl": "https://img5a.flixcart.com/image/curtain-accessory/t/c/f/tas-46-kings-original-imaecg2mavbednwj.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_eshoppee_eshoppee_laughing_buddha_for_suc": {
+    "imageUrl": "https://img6a.flixcart.com/image/showpiece-figurine/m/b/5/es1417-eshoppee-original-imae7zhyzspbg9q5.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_living_world_living_world_by_home_stop_solid_": {
+    "imageUrl": "https://img5a.flixcart.com/image/display-unit/r/p/b/fs584614s-005sg-oak-birch-batula-living-world-multicolor-1100x1100-imaeac33ypcqwerr.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_karigaari_karigaari_set_of_5_adivasi_doing": {
+    "imageUrl": "https://img6a.flixcart.com/image/showpiece-figurine/j/3/e/kkh56-karigaari-india-1100x1100-imae7rybxtc7crsk.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_totta_totta_pouch_for_sony_xperia_m5_d": {
+    "imageUrl": "https://img6a.flixcart.com/image/cases-covers/pouch/h/h/u/totta-hand-pouch-hpbl0001799-original-imae9hec4fkfh3dq.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_jdx_jdx_plain_bed_sleeping_pillow": {
+    "imageUrl": "https://img5a.flixcart.com/image/pillow/n/x/w/3drfiljdx-7-41x66-jdx-jdx-premium-3d-reliance-fibre-very-soft-1100x1100-imae4a5j63q4n8eg.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_dailyobjects_dailyobjects_back_cover_for_ipad": {
+    "imageUrl": "https://img5a.flixcart.com/image/cases-covers/back-cover/j/p/a/dailyobjects-kobe-bryant-case-for-ipad-mini-retina-display-original-imadw4ycyg7huyrz.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_riva_carpets_riva_carpets_cotton_free_bath_ma": {
+    "imageUrl": "https://img5a.flixcart.com/image/mat/h/y/r/ri-04-x-riva-carpets-classic-shag-bathmat-ri-04-free-1100x1100-imaeajrv928vzfxh.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_wise_guys_wise_guys_pouch_for_lenovo_s880": {
+    "imageUrl": "https://img6a.flixcart.com/image/cases-covers/pouch/6/g/s/wise-guys-p260-original-imady8gdngezfnkq.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_myesquire_myesquire_square_pot_aroma_elect": {
+    "imageUrl": "https://img6a.flixcart.com/image/air-freshener/x/u/k/ebsy3x10rlgla-lemongrass-burner-myesquire-30-square-pot-aroma-original-imaed8chfa6eyjqz.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_myesquire_myesquire_black_and_white_aroma_": {
+    "imageUrl": "https://img6a.flixcart.com/image/air-freshener/s/r/a/bdblkwt2rlg-lemongrass-diffuser-myesquire-70-black-and-white-original-imae9853hktuw6wv.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_zenescope_en_zenescope_entertainment_wonderla": {
+    "imageUrl": "https://img6a.flixcart.com/image/board-game/h/v/k/zenescope-entertainment-zen542-1100x1100-imaefqg4zrqdpevb.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_twilight_cre_twilight_creations_humans_3_zomb": {
+    "imageUrl": "https://img6a.flixcart.com/image/board-game/6/h/a/twilight-creations-2202tlc-1100x1100-imaefqg4xzcagpss.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_newworld_newworld_rtne_pack_of_one_583_te": {
+    "imageUrl": "https://img6a.flixcart.com/image/screen-guard/tempered-glass/y/w/e/newworld-rtne-pack-of-one-585-1100x1100-imaeffxrhnn4huzy.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_newworld_newworld_rtne_pack_of_one_446_te": {
+    "imageUrl": "https://img5a.flixcart.com/image/screen-guard/tempered-glass/7/4/t/newworld-rtne-pack-of-one-516-1100x1100-imaechsgbnhzkqmb.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_hariom_enter_hariom_enterprises_polypropylene": {
+    "imageUrl": "https://img6a.flixcart.com/image/file-folder/h/y/d/hariom-enterprises-stick-folders-thick-stick-folder-a4-1100x1100-imaegtruxxvj2cpz.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_lamy_lamy_screen_metalic_with_stylus_": {
+    "imageUrl": "https://img5a.flixcart.com/image/pen/r/7/n/lamy-a66-red-original-imaejv78w86mgnfx.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_ret_medimix_medimix_transparent_with_glyceri": {
+    "imageUrl": "https://img5a.flixcart.com/image/soap/3/n/k/medimix-125-transparent-with-glycerine-and-lakshadi-original-imaejwjmbhpjgype.jpeg",
+    "fallbackImageUrl": ""
+  },
+  "gh_fmcg_mastercook_water_bottle_orange": {
+    "imageUrl": "https://lookaside.fbsbx.com/lookaside/crawler/media/?media_id=7951510018256199",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.251nPa3iUaZc0c4r1NQSnQHaHa?w=179"
+  },
+  "gh_fmcg_nivea_creme_soft_soap_for_hands_body": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71b5SRkcr5L.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.bjidVHuPoPRYzmKyTUjYzQHaHa?w=216"
+  },
+  "gh_fmcg_sri_sri_ayurve_garlic_oil_vegetarian_capsule_50": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40014736_2-sri-sri-ayurveda-garlic-oil-vegetarian-capsule-500-mg.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.-9KA22wGoxY73FscxhBcuQHaHa?w=172"
+  },
+  "gh_fmcg_nature_protect_germ_removal_multipurpose_wipes": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/groot/images/412021-96aa5efc-11494719_b_big-basket-adapts_-wipes_350x350-02.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.zzGYa08EqlhYA_bLgZe7aQHaHa?w=146"
+  },
+  "gh_fmcg_scotch_brite_scrub_pad_anti_bacterial_regular": {
+    "imageUrl": "https://m.media-amazon.com/images/I/91dNLWhMaUS.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.g078HiWatgzTgQTk8b-LawHaHa?w=180"
+  },
+  "gh_fmcg_clorox_mold_mildew_remover_with_bleach": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61bPVj3WTjL._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.l_3f1isAJoQu-G52ECjCyAAAAA?w=192"
+  },
+  "gh_fmcg_sapphire_butter_cookies_gold_collection": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2022/7/FV/SC/ZH/28816151/bc-800-1000x1000.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP._mOOMUIHwHBAzf61aVf76gHaHa?w=176"
+  },
+  "gh_fmcg_oxy_face_wash_oil_control_active": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_480,h_480/a_ignore,w_480,h_480,c_fit,q_auto,f_auto/cropped/o9lsfwimxi95vxlmffji.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.J1PSZb7QK3LR9hMnRcAouAHaGi?w=211"
+  },
+  "gh_fmcg_satinance_multani_mati": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51M+4TEv4VL._SY300_SX300_QL70_ML2_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.tg8Lk1VXHYVaZj-7bkP_FwAAAA?w=169"
+  },
+  "gh_fmcg_herbal_strateg_just_spray_mosquito_repellent_ro": {
+    "imageUrl": "https://g.sdlcdn.com/imgs/a/x/h/Strategi-Just-Spray-Herbal-Mosquito-SDL134825137-1-e3f23.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.iECWSyBcqTarvWx4mUXYxQHaIr?w=187"
+  },
+  "gh_fmcg_aroma_treasure_smooth_skin_oil_for_dry_skin": {
+    "imageUrl": "https://aromatreasures.com/cdn/shop/files/SmoothSkinOilForDrySkin-_50ml_6_345x345@2x.jpg?v=1713957390",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.I0AixW4mEpysYlee5I9g-gHaHa?w=184"
+  },
+  "gh_fmcg_true_elements_flax_seeds_roasted": {
+    "imageUrl": "https://healoman.com/image/cache/data/new-package-images/roasted-flax-seeds-500gm-500x554.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.njIWckWmwNiGVTL_tdXzZgHaIN?w=182"
+  },
+  "gh_fmcg_bronson_profes_ceramic_barrel_brush_colour_may_": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40172299-6_1-bronson-professional-makeup-brush-set-with-storage-box-colour-may-vary.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.NUE5YmYTT3fD7MeSD7M6wgHaHa?w=190"
+  },
+  "gh_fmcg_nakoda_dove_plastic_soap_case_assorted_": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/l/40180976_5-nakoda-dove-plastic-soap-case-assorted-colour.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.oAzAnoBuEDinTdpdyveZxwHaHa?w=207"
+  },
+  "gh_fmcg_cambridge_tea__cleanse_green_tea_whole_leaf_loo": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81tTmYVmjwL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.b-AMhaAP4COnPZNTFWrkdQHaHa?w=184"
+  },
+  "gh_fmcg_naturobell_chia_seeds": {
+    "imageUrl": "http://rukmini1.flixcart.com/image/300/300/xif0q/edible-seed/s/j/f/950-raw-chia-seeds-for-weight-loss-with-omega-3-calcium-and-zinc-original-imahbhtmbyfxpahb.jpeg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.-L_-qmE8ewriAYKKeIfg5AHaHa?w=182"
+  },
+  "gh_fmcg_irich_veggie_cutter": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/m/40119145_1-irich-nicer-dicer.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.sWc8RHBjSkR-kHNq0ci1EgHaHa?w=180"
+  },
+  "gh_fmcg_cello_insulated_hot_fresh_casserole_fo": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81CwBKX8lmL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.fLS_yI9s4pfHwBB7HRZH3gHaHa?w=182"
+  },
+  "gh_fmcg_fit_flex_granola_happy_berries": {
+    "imageUrl": "https://m.media-amazon.com/images/I/612qAE8aKOL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.qgeD7T9x43PdEwP8XugOgwHaHa?w=192"
+  },
+  "gh_fmcg_murginns_organic_tofu_soy_paneer": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61K8CQsna+L._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.-RalceJ_lW_mkTf9g4FJGwHaHa?w=180"
+  },
+  "gh_fmcg_stbotanica_biotin_collagen_volumizing_hair_": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_690,h_700/a_ignore,w_690,h_700,c_pad,q_auto,f_auto/i2fb050uxwgrs7w8zdvl.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.WRLpIR33H1ylUzwDwtiurQHaHa?w=198"
+  },
+  "gh_fmcg_safe_harvest_flaxseed_pesticide_free": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_690,h_700/a_ignore,w_690,h_700,c_pad,q_auto,f_auto/9a93e043134b404bbc7940928921423a.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.g93QBRtMHChjjSn03zJuNgHaHa?w=164"
+  },
+  "gh_fmcg_organic_harves_lip_butter_rose": {
+    "imageUrl": "https://mesugatra.com/cdn/shop/files/8906080033483_1_12d33159-09a8-4fb7-a1ae-079023f2dec5.jpg?v=1686668814",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.2zqHwvZeNA6qmpCgWJ6VrQHaHa?w=180"
+  },
+  "gh_fmcg_real_fruit_power_masala_sugarcane": {
+    "imageUrl": "https://cdn01.pharmeasy.in/dam/products_otc/Z00757/real-fruit-power-masala-sugar-cane-juice-1l-2-1654177723.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.t6k9ncP0rZgfGfKa-ceiRgHaVW?w=121"
+  },
+  "gh_fmcg_steelo_pet_solitaire_container_set_silv": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/l/40113997_1-steelo-pet-belly-container-set-silver.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.8Az-GFzdcBhO2TJShtNVKwHaHa?w=184"
+  },
+  "gh_fmcg_bb_royal_dhania_dal": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/l/40053901_3-bb-royal-dhania-dal.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.gNsIa0MwM9b0Ak-4lk9VjwHaHa?w=180"
+  },
+  "gh_fmcg_switz_paratha_puff": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/2/VL/BX/DU/6783983/switz-puff-paratha-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.uWk8pS5kHMc3FpOiFhSznAHaHa?w=184"
+  },
+  "gh_fmcg_engage_bodylicious_deodorant_spray_mate": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/2001211-3_1-engage-bodylicious-deodorant-spray-mate-for-men.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.CTtJNxtvu5oIQ8EU8ZPl-AHaHa?w=180"
+  },
+  "gh_fmcg_engage_sport_deo_spray_fresh_for_men": {
+    "imageUrl": "https://www.jiomart.com/images/product/600x600/491112883/engage-sport-fresh-deo-spray-for-women-150-ml-product-images-o491112883-p590105930-0-202203142034.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Elot0THWjvKqQk2ltug36AHaHa?w=171"
+  },
+  "gh_fmcg_fabelle_choco_deck_mini_delights": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40241588_5-fabelle-choco-deck-assorted-mini-delights-home-pack.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.oIDl60TMcEif5UA4XvCjpgHaHa?w=180"
+  },
+  "gh_fmcg_nutrashil_wheat_grass_powder_raw": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41phg9ZNCIS._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.5ykSjcdRiKBg3DPglVdkbQAAAA?w=169"
+  },
+  "gh_fmcg_trm_brass_angle_deep_plain_no_2": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/l/40201030_1-trm-brass-angle-deep-stand-plain-no2.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.iVSTm-zrjrbfsrRth6IZcAHaHa?w=225"
+  },
+  "gh_fmcg_catch_pudina_chutney_masala": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/10/354482041/TB/WQ/WO/154259920/100g-catch-pudina-chutney-masala-powder-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.4VFBjaHCKLd5zAE2sd9VpAHaHa?w=156"
+  },
+  "gh_fmcg_liril_lemon_tea_tree_oil_soap": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61F7DYUE8cL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.fqkbWL8MCKkpeBU7I7Br5AHaHa?w=180"
+  },
+  "gh_fmcg_colour_me_eau_de_toilette_homme_green": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61GgneSbq-L._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.U2uNnM8Uuh5DIg4qTzLa2wHaHa?w=197"
+  },
+  "gh_fmcg_graminway_salted_pumpkin": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_480,h_480/a_ignore,w_480,h_480,c_fit,q_auto,f_auto/cropped/uc5p7yh2yyolm1kpbjzi.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.PpzGU1RVs7i17KxJDCsXVwHaHa?w=180"
+  },
+  "gh_fmcg_twister_flavoured_cream_wafer_roll_straw": {
+    "imageUrl": "http://rukmini1.flixcart.com/image/300/300/kpa39u80/wafer-waffle/a/l/f/640-wafer-roll-strawberry-flavoured-cream-pack-of-2-pcs-wafer-original-imag3k6zkwfp58n8.jpeg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.FxZV3njGyKwo31D5XIDvBwHaKI?w=132"
+  },
+  "gh_fmcg_classic_essent_storage_lunch_steel_container_wi": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81VCFUxLOLL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.dGUglfkfTJr7mybo-jFPuAHaJ4?w=153"
+  },
+  "gh_fmcg_bionova_hand_sanitizer_70_alcohol_base": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2021/6/NF/UQ/WV/2393308/bionova-ultimade-hand-sanitizer-500x500.jpeg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.gKwvOnXc7mWbqNy7Ffm1DwAAAA?w=187"
+  },
+  "gh_fmcg_figaro_plain_green_olives": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2024/5/419126584/CL/TZ/VY/192204807/figaro-queen-plain-green-olives-1000x1000.jpeg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.ZaxgfdUBIBWfQXjY3bSucwHaJ4?w=150"
+  },
+  "gh_fmcg_organic_tattva_quinoa_organic": {
+    "imageUrl": "https://organictattva.com/cdn/shop/files/8906055441510_01_45855b71-d67e-40e0-b38b-927e708ce860.png?v=1716546328",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.IsKTrrypWvjMdtBIE4q4LAHaHa?w=234"
+  },
+  "gh_fmcg_pantai_sauce_sweet_sour": {
+    "imageUrl": "https://www.jiomart.com/images/product/600x600/490009993/pantai-sweet-sour-sauce-200-ml-product-images-o490009993-p590110617-3-202203152121.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.3-2VWIxq8hMy_p67V1qhfwHaHa?w=217"
+  },
+  "gh_fmcg_spice_story_super_hot_and_sweet_mango_chutne": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51xBJiWJ-KL._SY300_SX300_QL70_ML2_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.MW1Hc2lV4HZQKM3arvGU2gAAAA?w=205"
+  },
+  "gh_fmcg_pekers_peach_syrup": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2022/4/LZ/XW/LD/46151499/pekers-peach-syrup-500x500.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.LccPc6FP4g_YGW-C9MVnjgAAAA?w=190"
+  },
+  "gh_fmcg_mother_s_recip_pani_puri_mix_paste": {
+    "imageUrl": "https://www.jiomart.com/images/product/600x600/491696466/mother-s-recipe-panipuri-mix-paste-200-g-product-images-o491696466-p590363633-0-202203150159.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP._ccE4bCHNrYEgetFsl2GdAHaHa?w=197"
+  },
+  "gh_fmcg_red_hunt_acne_oil_control_face_wash": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51XPXPuuHnL._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Lhu2VyQNI8nVNEIE70Rq4QHaHa?w=208"
+  },
+  "gh_fmcg_old_spice_amber_deodorant_body_spray": {
+    "imageUrl": "http://rukmini1.flixcart.com/image/300/300/ktketu80/deodorant/p/c/0/996-amber-body-spray-140ml-each-pack-of-4-4-deodorant-spray-old-original-imag6vzxhzzs9vb3.jpeg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.hFoICymQnJ2vhUfAkFxwGAHaHa?w=195"
+  },
+  "gh_fmcg_daucy_extra_fine_green_peas": {
+    "imageUrl": "https://www.chenabimpex.com/wp-content/uploads/2019/12/7_Daucy_Cutout.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.jfZI4mladxjP57KaBQJ5DAHaHa?w=192"
+  },
+  "gh_fmcg_tjori_soothing_cucumber_facial_scrub_w": {
+    "imageUrl": "https://m.media-amazon.com/images/I/31qby9uiLuL._AC_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.9fnP0qH8k7XT6211tBG6mAAAAA?w=132"
+  },
+  "gh_fmcg_shareat_foochka": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2021/8/EW/OC/NG/36081162/foochka-1kg-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.j9DRyRVREzyWxZEmZ-RdmAHaJ7?w=141"
+  },
+  "gh_fmcg_koka_instant_noodles_chicken_satay_fl": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/l/100208060_2-koka-instant-noodles-chicken-satay-flavor.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.dSJz4UAIxrN7Q2h3jq9FqgHaHa?w=234"
+  },
+  "gh_fmcg_fabelle_choco_deck_french_dessert_inspir": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/m/1224635_1-fabelle-chocolates-choco-deck-french-dessert-inspired-layered-bar.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.8C8WooCLDVMmTSYSXLCyngHaHa?w=184"
+  },
+  "gh_fmcg_nakoda_cereal_flip_lid_container_storag": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51s6OXqUPZL._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.YAQPdeAYGg-GuqyG9g_58gHaHa?w=155"
+  },
+  "gh_fmcg_cadbury_chocobakes_choc_filled_cookies": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40185712-2_4-cadbury-chocobakes-choc-filled-cookiesbiscuits-family-pack.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.z3D5gHTykqpdW3YbphjorAHaHa?w=184"
+  },
+  "gh_fmcg_aroma_treasure_argan_liquid_gold_hair_spa": {
+    "imageUrl": "https://aromatreasures.com/cdn/shop/files/ARGANLiquidGold-HairSpa_1_ac828aa7-0f08-48af-adbc-136e8afc2e06_1024x1024@2x.jpg?v=1709880196",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.N97brd31qGSdIqcoPXRoqgHaHa?w=169"
+  },
+  "gh_fmcg_quick_dry_baby_bed_protector_sublimation_p": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81qnA3QDDVL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.7-vXCETRPAVMQJa5WpmWOgHaHi?w=205"
+  },
+  "gh_fmcg_prozo_plus_corporate_planner_diary_with_pre": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/m/40205717_1-prozo-plus-new-year-diary-2021-with-premium-pu-thermal-cover-size-b5.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.oJSM8d2qkbXEb5sl5jLJygAAAA?w=186"
+  },
+  "gh_fmcg_bisk_farm_sugar_free_petit_beurre_the_tast": {
+    "imageUrl": "https://www.jiomart.com/images/product/150x150/491153096/bisk-farm-sugar-free-petit-beurre-250-g-product-images-o491153096-p590313077-0-202304281530.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.0Cd1VOQ0zHoh032CPVSfAQHaHa?w=159"
+  },
+  "gh_fmcg_azafran_aqua_halo_rejuvenating_condition": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_380,h_380/a_ignore,w_380,h_380,c_fit,q_auto,f_auto/39db4113561244eea4a26eb9016f5baf.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.FOHEMq9IA8HNyWySfmunlwHaHa?w=199"
+  },
+  "gh_fmcg_tjori_ayurvedic_anti_tan_face_pack": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51MbPQcIDgL._SX569_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Be_HIBk98y75PMnndPT8ywHaK7?w=132"
+  },
+  "gh_fmcg_drools_dog_supplement_absolute_calcium_": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61q3-PhXSKS._SL1100_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.cQS0nUqg9vg_Gh2QveNH7gHaHa?w=184"
+  },
+  "gh_fmcg_glenand_padded_harness_3_4_inch_grey_col": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71H3VLT5FzL._AC_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.ph6p9yo8U6y0BjXoXsTaEQHaHa?w=175"
+  },
+  "gh_fmcg_colgate_battery_power_kids_toothbrush_ba": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61Y9eqiDD+L._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.dE7uFO6_Ml8M9sJCc3tc5QHaHa?w=184"
+  },
+  "gh_fmcg_earthon_organic_carom_seeds_ajwain_om_ka": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/l/40203984_1-earthon-organic-carom-seedsajwain.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.KRkojX5VC-UYPaf8MyWiXgHaHa?w=184"
+  },
+  "gh_fmcg_colgate_kids_motu_patlu_toothpaste_2_5_y": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_480,h_480/a_ignore,w_480,h_480,c_fit,q_auto,f_auto/20873595e53941788dcd1d6e37112601.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.NtgpA2fAOf3JvpXq6a4e3AHaHa?w=177"
+  },
+  "gh_fmcg_pears_pure_gentle_face_wash": {
+    "imageUrl": "https://newassets.apollo247.com/pub/media/catalog/product/p/e/pea0035_2_1.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.bO35blfYt1DrvDX-pD6xAAHaHa?w=216"
+  },
+  "gh_fmcg_inatur_sesame_seed_oil": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_480,h_480/a_ignore,w_480,h_480,c_fit,q_auto,f_auto/e50cfbcae88c4b64a7a098ead73a351c.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.4mMabdLNWVufmBFa8M5K8gHaHa?w=156"
+  },
+  "gh_fmcg_octavius_green_tea_tulsi_loose_leaf": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61gl34OZ4AL._SL1100_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.bDc3utffgrjTT7LCmqCL0gHaHa?w=157"
+  },
+  "gh_fmcg_mantra_til_dil_seeds": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81yeW6IPk8L._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.f-KBQrXZG2aGPEm0ZR-rqQHaHa?w=165"
+  },
+  "gh_fmcg_natures_essenc_acne_pimple_kit_for_acne_pimple_": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_480,h_480/a_ignore,w_480,h_480,c_fit,q_auto,f_auto/d700c2eac24240e58fdb31b5fd9ae1f2.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.V7IntLm9XvDXgqFboMAmTAHaHH?w=190"
+  },
+  "gh_fmcg_colgate_toothbrush_superhero_assorted_ba": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40000605-3_5-colgate-toothbrush-superhero-assorted-batmanspiderman.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.fDWdUkD2qq73MdwQlZHobQHaHa?w=212"
+  },
+  "gh_fmcg_fresho_signatu_amla_chatpata_dry_fruit": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_480,h_480/a_ignore,w_480,h_480,c_fit,q_auto,f_auto/fc7291ca4f5b47e8b2d1da9dadeafee9.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.cUxyZoL1IeAO2R2ybDnnDgHaHa?w=185"
+  },
+  "gh_fmcg_bamboooz_disposable_bamboo_wood_skewer_pi": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40164959_2-bamboooz-disposable-bamboo-wood-skewerpicker-sticks-for-barbeque-12-inch.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.0Lz68BrmopO8y81FjOj3PAHaHa?w=175"
+  },
+  "gh_fmcg_sanjay_chips_topica": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40086166-2_2-sanjay-chips-topioca.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.AnYl34IuV2pDt0zsRbPl7AHaHa?w=178"
+  },
+  "gh_fmcg_dettol_moms_bathing_soap_jasmine": {
+    "imageUrl": "https://m.media-amazon.com/images/I/616PV2L1zIL._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.2GR0u7MFTZkBcp5ZSgGtewHaHa?w=180"
+  },
+  "gh_fmcg_gillette_after_shave_splash_arctic_ice": {
+    "imageUrl": "https://www.jiomart.com/images/product/600x600/490008608/gillette-arctic-ice-bold-after-shave-splash-100-ml-product-images-o490008608-p490008608-4-202211021758.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.e5O1cqcXtPfmzf7hyXvrYQHaJR?w=157"
+  },
+  "gh_fmcg_pro_nature_organic_dal_masoor": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71+lz9yHxQL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.yOzTJQUrwkTbALj7tQ6i5wHaHa?w=188"
+  },
+  "gh_fmcg_batchelors_cup_a_soup_croutons_cream_of_asp": {
+    "imageUrl": "http://www.olykart.com/cdn/shop/files/1_7db0d5b1-6848-4fc9-8f5e-98b81bf0b209.jpg?v=1774092685",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.GFkFl4G2WEdEe9ecAsDZfgHaHa?w=177"
+  },
+  "gh_fmcg_haagen_dazs_strawberry_ice_cream": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/l/40002601_1-haagen-dazs-strawberry-ice-cream.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.A7I7sauW6r6hKZE0rjlhSAHaHa?w=173"
+  },
+  "gh_fmcg_bb_combo_exo_dishwash_bar_round_700_gm_bo": {
+    "imageUrl": "https://m.media-amazon.com/images/I/615w3VOHf3L._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.T70ZVNhcQVXtOQb5nziCbwHaHa?w=164"
+  },
+  "gh_fmcg_bb_home_jupiter_water_juice_glass_tumble": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71q9v0ta0rL._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Joct1rz8SMwZFo_TO6L1jwHaIc?w=169"
+  },
+  "gh_fmcg_godrej_no_1_bathing_soap_sandal_turmeric": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61XzvGx10VL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.caw6dNWFFVEIKeAqK_HV6gHaHa?w=180"
+  },
+  "gh_fmcg_fresho_signatu_cheese_feta_greek_block": {
+    "imageUrl": "https://eurofreshfoods.be/wp-content/uploads/2023/08/original-greek-feta.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.OrEUmCyGWUGBtKKv9v2x8QHaHa?w=187"
+  },
+  "gh_fmcg_drools_dog_supplement_absolute_skin_coa": {
+    "imageUrl": "https://www.pets-lifestyle.com/cdn/shop/files/8_2eee94d0-bf53-4c99-8697-65f1af22f7e6.png?v=1775752077",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.W0XRzUrDu9qpIJI5A5gFfQHaHa?w=209"
+  },
+  "gh_fmcg_dylon_colour_catcher_sheets": {
+    "imageUrl": "https://www.tribeyarns.com/cdn/shop/files/Screenshot2026-04-13at09.23.11_5000x.png?v=1776068765",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.UvWMt8dIcnx5VCmniulC4wHaHb?w=186"
+  },
+  "gh_fmcg_kvg_atta_chalan_stainless_steel_size": {
+    "imageUrl": "https://cdn.grofers.com/da/cms-assets/cms/product/f89aa5bd-eb8a-454a-bbd3-344553475db1.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.uKVh6qJpFWP7cdBcY3p0zwHaHa?w=234"
+  },
+  "gh_fmcg_shalimar_avida_3_in_1_semi_economy_pouch_": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/l/40197912_2-shalimar-avida-3-in-1-semi-economy-pouch-fg01248.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Vb9_EWeCTlsJUsj-EUcS1wHaHa?w=182"
+  },
+  "gh_fmcg_supa_corn_sweet_corn_kernels_chipotle": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/m/40207894_1-supa-corn-sweet-corn-kernels.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.gDSW5soqJbXGQB3BQRfdBgHaHa?w=184"
+  },
+  "gh_fmcg_muniyal_ayurve_ashwagandha_tablets": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61DggZ+0CtL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.hsVwJzPCs03QITLng5JDMAAAAA?w=132"
+  },
+  "gh_fmcg_gowardhan_topp_up_milk_elaichi": {
+    "imageUrl": "http://cdn.grofers.com/app/images/products/sliding_image/32568a.jpg?ts=1591708389",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.d2B3jofsoo2fl2hy_Gt-yQHaHa?w=180"
+  },
+  "gh_fmcg_ramson_stainless_steel_storage_lunch_co": {
+    "imageUrl": "https://m.media-amazon.com/images/I/514de9k6MrL.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.kP2zaERZ6S5nwSGeD-Fc0AHaHS?w=175"
+  },
+  "gh_fmcg_townbus_namkeen_madras_mixture": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40123664_3-townbus-namkeen-madras-mixture.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.MuyRoB0aooG49EXFwcD-vAHaLH?w=132"
+  },
+  "gh_fmcg_hawkins_futura_hard_anodised_ezee_pour_saucepan": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61WgWbPIGML.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.jYpeBX9nVpmtPDbZJYlFEgHaEK?w=317"
+  },
+  "gh_fmcg_samvruddhi_samrakshana_vaastu_deepa_thailam": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81lqNToA7DL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP._swBZuKitSqG2eATu7G4bAHaHa?w=192"
+  },
+  "gh_fmcg_godrej_protekt_mr_magic_powder_to_liquid_germ_p": {
+    "imageUrl": "https://m.media-amazon.com/images/I/716NtNgRJbL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.SwDrmeiAhkd4YmOEsT7WKwHaJ4?w=146"
+  },
+  "gh_fmcg_huggies_wonder_diaper_pants_xtra_large_1": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71I5Ezzu2oL._SL1435_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.nm0DjAGAJnfDcBlqxCh8XAHaGp?w=207"
+  },
+  "gh_fmcg_brut_oceans_deodorant_for_men_long_la": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/300/300/kk2wl8w0/deodorant/u/9/u/600-ocean-deodorant-spray-pack-of-3-combo-200ml-each-600ml-3-original-imafzhz7gfjj7cps.jpeg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.RSINljGwibvoKvgI4mQmpwAAAA?w=152"
+  },
+  "gh_fmcg_happilo_peanut_butter_creamy_super": {
+    "imageUrl": "http://rukmini1.flixcart.com/image/300/300/kgcl7680/jam-spread/g/u/t/350-super-creamy-peanut-butter-jar-nut-butter-happilo-original-imafwhm9atfzrhh2.jpeg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.fz0VHkHAyI1xjCvngOLk0gAAAA?w=132"
+  },
+  "gh_fmcg_fuschia_citrus_blast_orange_lemon_soap_f": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71n+HP2g5aL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Tde_790UHotgQbW5dew_JQHaIq?w=175"
+  },
+  "gh_fmcg_paper_boat_aamras_mango_fruit_juice": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61mKIt8BtYL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.qbQ-r1FoZmrbgrzwXsR2EAHaHa?w=184"
+  },
+  "gh_fmcg_fendo_2_fold_umbrella_auto_open_manual": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40169584-5_2-fendo-2-fold-umbrella-auto-open-manual-close-black-27-inches.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.QR7K35Gm0xrvKmDFoaR3xwHaHa?w=234"
+  },
+  "gh_fmcg_bb_home_penta_plastic_pet_water_bottle_g": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40176650-3_6-bb-home-penta-plastic-pet-water-bottle-light-blue-wide-mouth.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.LJqhmPAem3W4x-etYWWBMAHaHa?w=184"
+  },
+  "gh_fmcg_nourish_you_quinoa_organic_black": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/groot/images/19122023-83f4c514-8-6.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.AJBDjah3dth9rTbJZn4ACAHaHa?w=178"
+  },
+  "gh_fmcg_slurrp_farm_baby_cereal_ragi_almond_banana_6": {
+    "imageUrl": "https://img.drz.lazcdn.com/static/lk/p/7b6988344dd2997cff1af4580d89e975.jpg_720x720q80.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.DH95OCYSTxPmNWoJc5VEoQHaHa?w=234"
+  },
+  "gh_fmcg_ambica_incense_sticks_sandal": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2022/3/RK/SH/RS/37342779/06-1000x1000.JPG",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.d-DH3yPAYIaJlDqagexCJgHaJQ?w=142"
+  },
+  "gh_fmcg_organic_tattva_fenugreek": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81W5sjwj1sL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.wSaEnF0bW62mCsYuRaKIAwHaHa?w=180"
+  },
+  "gh_fmcg_4700bc_caramel_popcorn_himalayan_salt": {
+    "imageUrl": "https://cdn.grofers.com/app/images/products/sliding_image/424021a.jpg?ts=1704169088",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.MfRywxMfVRHX6TNEt8TL4QHaHa?w=184"
+  },
+  "gh_fmcg_soulflower_cold_pressed_bhringraj_cooling_o": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51nGsCviONL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.bHX_igsP76NPJ7nk_gIwNwHaHa?w=184"
+  },
+  "gh_fmcg_maxi_persian_adult_dry_cat_food_1_year_ocean_": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71-bw4D0OkL.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.t2U1m5YR7ejc9FGEfWc4fwHaHa?w=216"
+  },
+  "gh_fmcg_fresho_sapota_organically_grown": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/l/40022646_7-fresho-sapota-organically-grown.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.kqQWmcmhQrII1BriW25-MQHaHa?w=184"
+  },
+  "gh_fmcg_nutribee_millet_rusk_sweet": {
+    "imageUrl": "https://m.media-amazon.com/images/I/91As+M6jxdS._AC_SL1920_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.72ZLQKHf0UnmQeX7n0EFNgHaHa?w=160"
+  },
+  "gh_fmcg_bb_home_steel_bowl_vati_katori_no_4_chut": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40186019_9-bb-home-stainless-steel-bowlvatikatori-no-4-chutney.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.vn36fHHmML4ZyHB2o8YFagHaHa?w=159"
+  },
+  "gh_fmcg_elovera_spf_15_sunscreen_lotion": {
+    "imageUrl": "https://images.apollo247.in/pub/media/catalog/product/e/l/elovera_spf_15_sunscreen_lotion_60ml.jpg?tr=w-264,q-80,f-webp,dpr-3,c-at_max",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.eEIbHhm2jCq6G_FMljtJmwHaHa?w=189"
+  },
+  "gh_fmcg_dimples_hair_remover_spray_foam_lemon": {
+    "imageUrl": "https://changiairport.scene7.com/is/image/changiairport/mp00920855-1-dimples-1785462320518?$2x$",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.w6_9q4pSqyQp9qKzXXWV3wHaHa?w=184"
+  },
+  "gh_fmcg_organic_harves_frankincense_oil": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_380,h_380/a_ignore,w_380,h_380,c_fit,q_auto,f_auto/cropped/igmxzcj53m0ywqnn1p97.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.RYdrHcQD_puiCr4j_gTWkwHaHa?w=190"
+  },
+  "gh_fmcg_garnier_fructis_serum_long_strong": {
+    "imageUrl": "https://media6.ppl-media.com/tr:h-750,w-750,c-at_max,dpr-2,q-40/static/img/product/78813/garnier-fructis-long-and-strong-strengthening-serum-100-ml_2_display_1467885897_b9c7381c.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.I-L8taetxFT_N3ZQbkcTvAHaHa?w=166"
+  },
+  "gh_fmcg_jovees_henna_ginseng_anti_hair_loss_sha": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_690,h_700/a_ignore,w_690,h_700,c_pad,q_auto,f_auto/iuljo1zu8rqul7v6uevx.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.HahdIc4ipjJHLON_OdP3UgHaHg?w=182"
+  },
+  "gh_fmcg_sunfeast_veda_marie_light_biscuits": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/300/300/l1tmf0w0/cookie-biscuit/n/w/9/250-veda-marie-light-1-sunfeast-original-imagdbybwetgre8v.jpeg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.TCrwBxA322PJj4aiTvK7RQHaHa?w=178"
+  },
+  "gh_fmcg_omega_sandwich_toaster_non_stick_gas": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/40166708_7-omega-sandwich-toaster-non-stick-gas.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.S3jMi9BchMEE2QVsIiU9xgHaHa?w=166"
+  },
+  "gh_fmcg_wagh_bakri_spiced_tea_blend_of_7_refreshing": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/l/20003981-2_4-wagh-bakri-spiced-tea-blend-of-7-refreshing-spices.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.f1vJQO8W6LKOst00z5NVjQHaHa?w=156"
   }
 }

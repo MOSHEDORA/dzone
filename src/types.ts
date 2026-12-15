@@ -726,10 +726,100 @@ export interface SellerStore {
   storeName: string;
   tagline: string;
   categoryFocus: SellerCategoryFocus;
+  registeredCategories?: ProductCategory[];
   city: string;
   gstVerified: boolean;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+}
+
+const LOCAL_SELLER_CATS_PREFIX = 'dzone_seller_reg_cats_v1_';
+
+export function readLocalSellerCategories(sellerId: string): ProductCategory[] {
+  if (!sellerId || typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(`${LOCAL_SELLER_CATS_PREFIX}${sellerId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((c): c is ProductCategory =>
+      (VALID_CATEGORIES as readonly string[]).includes(String(c))
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function writeLocalSellerCategories(
+  sellerId: string,
+  categories: ProductCategory[]
+): void {
+  if (!sellerId || typeof window === 'undefined') return;
+  try {
+    const clean = Array.from(
+      new Set(
+        categories.filter((c): c is ProductCategory =>
+          (VALID_CATEGORIES as readonly string[]).includes(c)
+        )
+      )
+    );
+    window.localStorage.setItem(`${LOCAL_SELLER_CATS_PREFIX}${sellerId}`, JSON.stringify(clean));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function focusToDefaultCategories(focus: SellerCategoryFocus): ProductCategory[] {
+  if ((VALID_CATEGORIES as readonly string[]).includes(focus)) {
+    return [focus as ProductCategory];
+  }
+  if (
+    focus === 'Ethnic Couture' ||
+    focus === 'Western & Contemporary' ||
+    focus === 'Menswear Tailoring' ||
+    focus === 'Streetwear & Denim' ||
+    focus === 'All Apparel'
+  ) {
+    return ['Apparel & Fashion'];
+  }
+  return [];
+}
+
+export function getSellerRegisteredCategories(
+  store: SellerStore | null | undefined,
+  sellerProducts: Array<{ category?: string }> = []
+): ProductCategory[] {
+  const ordered: ProductCategory[] = [];
+  const add = (cat: string | undefined | null) => {
+    if (!cat) return;
+    const norm = (VALID_CATEGORIES as readonly string[]).includes(cat)
+      ? (cat as ProductCategory)
+      : normalizeCategory(cat);
+    if (!ordered.includes(norm)) ordered.push(norm);
+  };
+
+  if (store?.registeredCategories && Array.isArray(store.registeredCategories)) {
+    for (const c of store.registeredCategories) {
+      if ((VALID_CATEGORIES as readonly string[]).includes(c)) add(c);
+    }
+  }
+  if (store?.sellerId) {
+    for (const c of readLocalSellerCategories(store.sellerId)) {
+      add(c);
+    }
+  }
+  if (store?.categoryFocus) {
+    for (const c of focusToDefaultCategories(store.categoryFocus)) {
+      add(c);
+    }
+  }
+  for (const p of sellerProducts) {
+    if (p?.category) add(p.category);
+  }
+  if (ordered.length === 0 && store) {
+    ordered.push('Apparel & Fashion');
+  }
+  return ordered;
 }
 
 export interface SellerPayoutAccount {
@@ -1634,8 +1724,10 @@ export interface VendorKycRecord {
   businessName: string;
   legalName: string;
   proofType: KycProofType;
+  proofNumber?: string;
   proofNumberMasked: string;
   secondaryProofType?: KycProofType | '';
+  secondaryProofNumber?: string;
   secondaryProofNumberMasked?: string;
   documentId: string;
   documentFileName: string;

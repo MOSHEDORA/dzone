@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Droplets,
   Dumbbell,
-  ExternalLink,
   Globe,
   Heart,
   HeartPulse,
@@ -30,7 +29,7 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { fetchSellerScores } from '../lib/commerceOpsClient';
 import { formatINR, getDiscountPercent } from '../lib/format';
 import {
@@ -39,9 +38,11 @@ import {
   type PythonSmartSearchResponse,
 } from '../lib/pyModelClient';
 import {
+  autoDiscoverCatalogProducts,
   fetchOnlineBrandCatalog,
   isOnlineCatalogOnlyProduct,
   mergeLiveSellerAndOnlineCatalog,
+  resolveCatalogImages,
   triggerPythonOnlineCatalogRefresh,
   type OnlineCatalogResponse,
 } from '../lib/onlineCatalogClient';
@@ -61,6 +62,11 @@ import {
   type UserProfile,
   type WishlistItem,
 } from '../types';
+import {
+  buildProductSuggestionPools,
+  MAJOR_INDIAN_CITIES,
+} from '../lib/suggestionCatalog';
+import { AutocompleteInput, type SuggestionOption } from './AutocompleteInput';
 import { GlossySurface } from './GlossySurface';
 import { SmartImage } from './SmartImage';
 
@@ -266,6 +272,11 @@ export function BuyerStorefront({
   const [onlineCatalog, setOnlineCatalog] = useState<OnlineCatalogResponse | null>(null);
   const [refreshingOnlineCatalog, setRefreshingOnlineCatalog] = useState(false);
   const [onlineCatalogError, setOnlineCatalogError] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(36);
+  const [autoDiscovering, setAutoDiscovering] = useState(false);
+  const [discoverStatus, setDiscoverStatus] = useState<string | null>(null);
+  const autoDiscoveredQueriesRef = useRef<Set<string>>(new Set());
+  const requestedImageIdsRef = useRef<Set<string>>(new Set());
   const [sortBy, setSortBy] = useState<SortKey>('featured');
   const [addingId, setAddingId] = useState<string | null>(null);
   const [cardImageIndex, setCardImageIndex] = useState<Record<string, number>>({});
@@ -341,6 +352,42 @@ export function BuyerStorefront({
     };
   }, []);
 
+  const handleAutoDiscoverModels = useCallback(
+    async (queryOverride?: string, categoryOverride?: 'All' | ProductCategory) => {
+      if (autoDiscovering) return;
+      const q = (queryOverride ?? searchQuery).trim();
+      const cat = categoryOverride ?? activeCategory;
+      if (!q && cat === 'All') return;
+      setAutoDiscovering(true);
+      setDiscoverStatus(
+        q
+          ? `Discovering & adding more "${q}" models to catalog...`
+          : `Discovering & adding more ${cat} models to catalog...`
+      );
+      try {
+        const res = await autoDiscoverCatalogProducts({
+          query: q || undefined,
+          category: cat !== 'All' ? cat : undefined,
+        });
+        if (res.catalog) {
+          setOnlineCatalog(res.catalog);
+        }
+        if (res.addedCount > 0) {
+          setDiscoverStatus(
+            `Added ${res.addedCount} new real models to the D-Zone catalog (${res.totalProducts || onlineCatalog?.totalProducts || 0} total).`
+          );
+        } else {
+          setDiscoverStatus('Catalog already contains the latest matching models.');
+        }
+      } catch {
+        setDiscoverStatus(null);
+      } finally {
+        setAutoDiscovering(false);
+      }
+    },
+    [autoDiscovering, searchQuery, activeCategory, onlineCatalog?.totalProducts]
+  );
+
   const handleRefreshOnlineCatalog = async () => {
     if (refreshingOnlineCatalog) return;
     setRefreshingOnlineCatalog(true);
@@ -350,7 +397,7 @@ export function BuyerStorefront({
       setOnlineCatalog(fresh);
     } catch (err) {
       setOnlineCatalogError(
-        err instanceof Error ? err.message : 'Failed to refresh online brand catalog.'
+        err instanceof Error ? err.message : 'Failed to refresh online catalog.'
       );
     } finally {
       setRefreshingOnlineCatalog(false);
@@ -407,6 +454,23 @@ export function BuyerStorefront({
     () => mergeLiveSellerAndOnlineCatalog(products, onlineCatalog?.products || []),
     [products, onlineCatalog]
   );
+
+  const productSuggestions = useMemo(
+    () => buildProductSuggestionPools(products, onlineCatalog?.products || [], activeCategory),
+    [products, onlineCatalog?.products, activeCategory]
+  );
+
+  const locationSuggestions = useMemo<SuggestionOption[]>(() => {
+    const items: SuggestionOption[] = [];
+    if (userProfile?.city) items.push({ value: userProfile.city, meta: 'Your City' });
+    if (userProfile?.postalCode) items.push({ value: userProfile.postalCode, meta: 'Your PIN' });
+    for (const c of MAJOR_INDIAN_CITIES) {
+      if (c.toLowerCase() !== (userProfile?.city || '').toLowerCase()) {
+        items.push({ value: c, group: 'City' });
+      }
+    }
+    return items;
+  }, [userProfile?.city, userProfile?.postalCode]);
 
   // Real-time counts & representative thumbnail per D-Zone department
   const { categoryStats, categoryThumbnails } = useMemo(() => {
@@ -521,6 +585,80 @@ export function BuyerStorefront({
       filteredProducts.filter((p) => !isOnlineCatalogOnlyProduct(p) && p.stock > 0).length,
     [filteredProducts]
   );
+
+  // Reset pagination whenever filters or category change
+  useEffect(() => {
+    setVisibleCount(36);
+  }, [activeCategory, searchQuery, stockFilter, sortBy]);
+
+  const visibleProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount]
+  );
+
+  // Lazily fetch & cache real product photos for currently visible items missing an imageUrl
+  useEffect(() => {
+    const missingIds = visibleProducts
+      .filter(
+        (p) =>
+          isOnlineCatalogOnlyProduct(p) &&
+          !p.imageUrl &&
+          !requestedImageIdsRef.current.has(p.productId)
+      )
+      .slice(0, 28)
+      .map((p) => p.productId);
+    if (missingIds.length === 0) return;
+    for (const id of missingIds) requestedImageIdsRef.current.add(id);
+
+    let active = true;
+    void resolveCatalogImages(missingIds)
+      .then((resolved) => {
+        if (!active || Object.keys(resolved).length === 0) return;
+        setOnlineCatalog((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            products: prev.products.map((item) => {
+              const hit = resolved[item.id];
+              if (!hit) return item;
+              return {
+                ...item,
+                imageUrl: hit.imageUrl || item.imageUrl,
+                fallbackImageUrl: hit.fallbackImageUrl || item.fallbackImageUrl,
+              };
+            }),
+          };
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [visibleProducts]);
+
+  // Automatically trigger backend model discovery when a user searches a model/brand with fewer than 6 catalog hits
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 3 || !onlineCatalog || autoDiscovering) return;
+    if (filteredProducts.length >= 6) return;
+    const key = `${activeCategory}:${q.toLowerCase()}`;
+    if (autoDiscoveredQueriesRef.current.has(key)) return;
+
+    const timer = window.setTimeout(() => {
+      autoDiscoveredQueriesRef.current.add(key);
+      void handleAutoDiscoverModels(q, activeCategory);
+    }, 900);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    searchQuery,
+    activeCategory,
+    filteredProducts.length,
+    onlineCatalog,
+    autoDiscovering,
+    handleAutoDiscoverModels,
+  ]);
 
   // Strictly scope spotlight to real live seller listings (never show an out-of-stock placeholder in Hero)
   const liveCategoryProducts = useMemo(
@@ -677,45 +815,57 @@ export function BuyerStorefront({
             onSubmit={(e) => void handleRunPythonProductSearch(e, true)}
             className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5"
           >
-            <div className="relative flex-1">
-              <Search className="w-5 h-5 text-[#9E1B32] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  if (!e.target.value.trim()) setPythonProductResult(null);
-                }}
-                placeholder="Search ALL products across Flipkart, Amazon, Myntra, Meesho & local sellers (e.g. iPhone 16, Nike, Banarasi saree, Atta, AC...)"
-                aria-label="Search all products across every category"
-                className="w-full min-h-[48px] pl-12 pr-10 py-2.5 text-sm bg-white border border-[#D8D0C4] rounded-xl focus:border-[#9E1B32] focus:ring-2 focus:ring-[#9E1B32]/15 focus:outline-none transition-all"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setPythonProductResult(null);
-                  }}
-                  aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8A8178] hover:text-[#171514] p-1 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            <AutocompleteInput
+              wrapperClassName="flex-1"
+              value={searchQuery}
+              onChange={(val) => {
+                setSearchQuery(val);
+                if (!val.trim()) setPythonProductResult(null);
+              }}
+              onSelectOption={(opt) => {
+                if (opt.group === 'Category') {
+                  setSearchQuery('');
+                  setPythonProductResult(null);
+                  onCategoryChange(opt.value as ProductCategory);
+                } else {
+                  setSearchQuery(opt.value);
+                }
+                scrollToCatalog();
+              }}
+              suggestions={productSuggestions.universalSearch}
+              maxVisible={12}
+              leftIcon={<Search className="w-5 h-5 text-[#9E1B32]" />}
+              rightSlot={
+                searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setPythonProductResult(null);
+                    }}
+                    aria-label="Clear search"
+                    className="text-[#8A8178] hover:text-[#171514] p-1 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                ) : undefined
+              }
+              placeholder="Search ALL products across every category, brand, sub-category or color (e.g. iPhone 16, Samsung S25, Nike, Saree, Atta, AC...)"
+              ariaLabel="Search all products across every category"
+              className="w-full min-h-[48px] pl-12 pr-10 py-2.5 text-sm bg-white border border-[#D8D0C4] rounded-xl focus:border-[#9E1B32] focus:ring-2 focus:ring-[#9E1B32]/15 focus:outline-none transition-all"
+            />
 
-            <div className="relative md:w-44">
-              <MapPin className="w-4 h-4 text-[#9E1B32] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchLocation}
-                onChange={(e) => setSearchLocation(e.target.value)}
-                placeholder="City or PIN"
-                aria-label="City or PIN for nearby sellers"
-                className="w-full min-h-[48px] pl-10 pr-3 py-2.5 text-sm bg-white border border-[#D8D0C4] rounded-xl focus:border-[#171514] focus:outline-none"
-              />
-            </div>
+            <AutocompleteInput
+              wrapperClassName="md:w-44"
+              value={searchLocation}
+              onChange={(val) => setSearchLocation(val)}
+              suggestions={locationSuggestions}
+              maxVisible={8}
+              leftIcon={<MapPin className="w-4 h-4 text-[#9E1B32]" />}
+              placeholder="City or PIN"
+              ariaLabel="City or PIN for nearby sellers"
+              className="w-full min-h-[48px] pl-10 pr-3 py-2.5 text-sm bg-white border border-[#D8D0C4] rounded-xl focus:border-[#171514] focus:outline-none"
+            />
 
             <button
               type="submit"
@@ -732,18 +882,19 @@ export function BuyerStorefront({
           </form>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-[#6A625A] font-medium mr-1">Quick Search All:</span>
+            <span className="text-[#6A625A] font-medium mr-1">Popular Searches:</span>
             {[
-              'Flipkart',
-              'Amazon',
-              'Myntra',
-              'Meesho',
-              'Nykaa',
               'iPhone',
               'Samsung',
+              'OnePlus',
+              'Redmi',
+              'Vivo',
+              'Motorola',
+              'Nothing',
+              'Laptop',
+              'Sony',
               'Nike',
               'Saree',
-              'Laptop',
               'AC',
               'Atta',
             ].map((term) => (
@@ -867,31 +1018,40 @@ export function BuyerStorefront({
             onSubmit={(e) => void handleRunPythonProductSearch(e, false)}
             className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5"
           >
-            <div className="relative col-span-2 sm:flex-initial sm:w-64 lg:w-72">
-              <Search className="w-4 h-4 text-[#8A8178] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  if (!e.target.value.trim()) setPythonProductResult(null);
-                }}
-                placeholder="Search ALL categories, brands, Flipkart, Myntra, Meesho..."
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none transition-colors"
-              />
-            </div>
+            <AutocompleteInput
+              wrapperClassName="col-span-2 sm:flex-initial sm:w-64 lg:w-72"
+              value={searchQuery}
+              onChange={(val) => {
+                setSearchQuery(val);
+                if (!val.trim()) setPythonProductResult(null);
+              }}
+              onSelectOption={(opt) => {
+                if (opt.group === 'Category') {
+                  setSearchQuery('');
+                  setPythonProductResult(null);
+                  onCategoryChange(opt.value as ProductCategory);
+                } else {
+                  setSearchQuery(opt.value);
+                }
+              }}
+              suggestions={productSuggestions.universalSearch}
+              maxVisible={10}
+              leftIcon={<Search className="w-4 h-4 text-[#8A8178]" />}
+              placeholder="Search categories, sub-categories, brands, colors..."
+              className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none transition-colors"
+            />
 
-            <div className="relative col-span-1 sm:w-36">
-              <MapPin className="w-3.5 h-3.5 text-[#9E1B32] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchLocation}
-                onChange={(e) => setSearchLocation(e.target.value)}
-                placeholder="City or PIN"
-                aria-label="City or PIN for nearby products"
-                className="w-full min-h-[44px] pl-8 pr-2.5 py-2 text-xs sm:text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
-              />
-            </div>
+            <AutocompleteInput
+              wrapperClassName="col-span-1 sm:w-36"
+              value={searchLocation}
+              onChange={(val) => setSearchLocation(val)}
+              suggestions={locationSuggestions}
+              maxVisible={8}
+              leftIcon={<MapPin className="w-3.5 h-3.5 text-[#9E1B32]" />}
+              placeholder="City or PIN"
+              ariaLabel="City or PIN for nearby products"
+              className="w-full min-h-[44px] pl-8 pr-2.5 py-2 text-xs sm:text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+            />
 
             <button
               type="submit"
@@ -943,7 +1103,7 @@ export function BuyerStorefront({
           </form>
         </div>
 
-        {/* Python Daily Online Brand & News Sync Strip */}
+        {/* D-Zone Full Product Catalog Sync Strip */}
         <div className="mb-6 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/90 via-white to-rose-50/80 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -951,19 +1111,21 @@ export function BuyerStorefront({
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#171514] flex flex-wrap items-center gap-2">
-                <span>Real Online Brand Catalog · Auto-Synced Daily via Python</span>
+                <span>D-Zone Full Product Catalog · Auto-Updated Daily</span>
                 {onlineCatalog && onlineCatalog.newLaunchesCount > 0 && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 text-[#9E1B32] text-[11px] font-semibold">
                     <Sparkles className="w-3 h-3" />
-                    {onlineCatalog.newLaunchesCount} New Online Launches
+                    {onlineCatalog.newLaunchesCount} New Launches
                   </span>
                 )}
               </p>
               <p className="text-[11px] text-[#5C564E] mt-0.5">
-                {onlineCatalog ? (
+                {discoverStatus ? (
+                  <span className="text-indigo-700 font-medium">{discoverStatus}</span>
+                ) : onlineCatalog ? (
                   <>
-                    {onlineCatalog.totalProducts} real products with official Indian MRPs from brand
-                    websites &amp; launch news · Last synced{' '}
+                    {onlineCatalog.totalProducts} real models with official Indian MRPs · Last
+                    updated{' '}
                     {new Date(onlineCatalog.lastRefreshedAt).toLocaleString('en-IN', {
                       dateStyle: 'medium',
                       timeStyle: 'short',
@@ -973,23 +1135,42 @@ export function BuyerStorefront({
                 ) : onlineCatalogError ? (
                   <span className="text-[#9E1B32]">{onlineCatalogError}</span>
                 ) : (
-                  'Syncing real commercial products, official MRPs, and brand launches via Python...'
+                  'Loading full product catalog and official Indian MRPs...'
                 )}
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void handleRefreshOnlineCatalog()}
-            disabled={refreshingOnlineCatalog}
-            className="min-h-[38px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#171514] hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${refreshingOnlineCatalog ? 'animate-spin' : ''}`}
-            />
-            <span>{refreshingOnlineCatalog ? 'Refreshing via Python...' : 'Refresh Online Catalog'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {(activeCategory !== 'All' || searchQuery.trim().length >= 2) && (
+              <button
+                type="button"
+                onClick={() => void handleAutoDiscoverModels()}
+                disabled={autoDiscovering}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-indigo-300 hover:border-[#9E1B32] hover:text-[#9E1B32] disabled:opacity-60 text-[#171514] text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {autoDiscovering ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 text-[#9E1B32]" />
+                )}
+                <span>
+                  {autoDiscovering ? 'Auto-Adding Models...' : 'Auto-Add More Models'}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleRefreshOnlineCatalog()}
+              disabled={refreshingOnlineCatalog}
+              className="min-h-[38px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#171514] hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${refreshingOnlineCatalog ? 'animate-spin' : ''}`}
+              />
+              <span>{refreshingOnlineCatalog ? 'Syncing Catalog...' : 'Refresh Catalog'}</span>
+            </button>
+          </div>
         </div>
 
         {pythonProductResult && (
@@ -1125,28 +1306,52 @@ export function BuyerStorefront({
                 ? 'No local seller has added stock in this selection yet. Switch to All Items to see the full department catalog.'
                 : 'Try adjusting your search keywords or browse all 12 D-Zone departments.'}
             </p>
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={() => {
-                setSearchQuery('');
-                setPythonProductResult(null);
-                setStockFilter('all');
-                onCategoryChange('All');
-              }}
-              className="gloss-btn px-6 min-h-[44px] rounded-full text-sm font-medium bg-[#171514] text-white hover:bg-[#9E1B32] cursor-pointer"
-            >
-              Show All Departments ({catalogProducts.length})
-            </motion.button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {searchQuery.trim().length >= 2 && (
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.96 }}
+                  disabled={autoDiscovering}
+                  onClick={() => void handleAutoDiscoverModels(searchQuery, activeCategory)}
+                  className="gloss-btn px-6 min-h-[44px] rounded-full text-sm font-semibold bg-[#9E1B32] text-white hover:bg-[#7D1427] disabled:opacity-60 inline-flex items-center gap-2 cursor-pointer"
+                >
+                  {autoDiscovering ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                  <span>
+                    {autoDiscovering
+                      ? 'Auto-Adding from Backend...'
+                      : `Auto-Add "${searchQuery.trim()}" Models`}
+                  </span>
+                </motion.button>
+              )}
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={() => {
+                  setSearchQuery('');
+                  setPythonProductResult(null);
+                  setStockFilter('all');
+                  onCategoryChange('All');
+                }}
+                className="gloss-btn px-6 min-h-[44px] rounded-full text-sm font-medium bg-[#171514] text-white hover:bg-[#9E1B32] cursor-pointer"
+              >
+                Show All Departments ({catalogProducts.length})
+              </motion.button>
+            </div>
           </motion.div>
         ) : (
+          <>
           <motion.div
             layout
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6 lg:gap-7"
           >
             <AnimatePresence mode="popLayout">
-              {filteredProducts.map((product, index) => {
+              {visibleProducts.map((product, index) => {
                 const isCatalogOnly = isOnlineCatalogOnlyProduct(product);
                 const catalogMeta = product.catalogMeta;
                 const normalizedCat = normalizeCategory(product.category);
@@ -1408,21 +1613,11 @@ export function BuyerStorefront({
                             )}
                           </p>
 
-                          {/* Marketplace Reference Tags for Online Brand Catalog Items */}
-                          {isCatalogOnly && catalogMeta && catalogMeta.marketplaces.length > 0 && (
-                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                              <span className="text-[10px] font-medium text-[#7D756C]">
-                                {normalizedCat} ·
-                              </span>
-                              {catalogMeta.marketplaces.slice(0, 4).map((mp) => (
-                                <span
-                                  key={`${product.productId}-${mp}`}
-                                  className="px-2 py-0.5 rounded-md bg-[#F5F1EB] border border-[#E7E0D5] text-[10px] font-semibold text-[#4A443E]"
-                                >
-                                  {mp}
-                                </span>
-                              ))}
-                            </div>
+                          {/* Clean Category Tag for Catalog Items (no external sources shown) */}
+                          {isCatalogOnly && (
+                            <p className="mt-2.5 text-[11px] font-medium text-[#7D756C]">
+                              {normalizedCat}
+                            </p>
                           )}
 
                           {/* Per-Variant / Size Live Availability Breakdown */}
@@ -1469,18 +1664,6 @@ export function BuyerStorefront({
                                   {formatINR(product.mrp)}
                                 </p>
                               </div>
-                              {catalogMeta?.sourceUrl && (
-                                <a
-                                  href={catalogMeta.sourceUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 truncate max-w-[165px]"
-                                  title={catalogMeta.sourceName}
-                                >
-                                  <span className="truncate">{catalogMeta.sourceName}</span>
-                                  <ExternalLink className="w-3 h-3 shrink-0" />
-                                </a>
-                              )}
                             </>
                           ) : (
                             <>
@@ -1509,6 +1692,46 @@ export function BuyerStorefront({
               })}
             </AnimatePresence>
           </motion.div>
+
+          {/* Pagination & Backend Auto-Add Footer */}
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white border border-[#E7E3DC] rounded-2xl px-5 py-4">
+            <p className="text-xs text-[#57524C] font-mono tabular-nums">
+              Showing <strong className="text-[#171514]">{visibleProducts.length}</strong> of{' '}
+              <strong className="text-[#171514]">{filteredProducts.length}</strong> real products
+              {activeCategory !== 'All' ? ` in ${activeCategory}` : ' across all 12 departments'}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              {filteredProducts.length > visibleCount && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + 36)}
+                  className="min-h-[42px] px-5 rounded-xl bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Load More Products ({filteredProducts.length - visibleCount} remaining)
+                </button>
+              )}
+              {(activeCategory !== 'All' || searchQuery.trim().length >= 2) && (
+                <button
+                  type="button"
+                  disabled={autoDiscovering}
+                  onClick={() => void handleAutoDiscoverModels()}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-4 rounded-xl bg-[#FAF9F7] border border-[#DCD5CA] hover:border-[#9E1B32] hover:text-[#9E1B32] text-[#171514] text-xs font-semibold disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  {autoDiscovering ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5 text-[#9E1B32]" />
+                  )}
+                  <span>
+                    {autoDiscovering
+                      ? 'Auto-Adding More Models...'
+                      : 'Auto-Add More Models from Backend'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+          </>
         )}
       </section>
 

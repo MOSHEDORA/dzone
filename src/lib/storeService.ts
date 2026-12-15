@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import {
   createEmptySizeStock,
+  focusToDefaultCategories,
   getProductSizeStock,
   getSizeAvailableStock,
   inferDefaultVariantMode,
@@ -27,6 +28,7 @@ import {
   VALID_FINANCE_CATEGORIES,
   VALID_FINANCE_TYPES,
   VALID_SIZES,
+  writeLocalSellerCategories,
   type AccountMode,
   type CartItem,
   type EmployeeDepartment,
@@ -43,6 +45,7 @@ import {
   type ProductCategory,
   type SellerCategoryFocus,
   type SellerPayoutAccount,
+  type SellerStore,
   type SettlementCycle,
   type SizeStockMap,
 } from '../types';
@@ -194,9 +197,31 @@ export interface SaveSellerStoreInput {
   storeName: string;
   tagline: string;
   categoryFocus: SellerCategoryFocus;
+  registeredCategories?: ProductCategory[];
   city: string;
   gstVerified: boolean;
   isNew: boolean;
+}
+
+function sanitizeRegisteredCategories(
+  categories: ProductCategory[] | undefined,
+  categoryFocus: SellerCategoryFocus
+): ProductCategory[] {
+  const seen = new Set<ProductCategory>();
+  const out: ProductCategory[] = [];
+  const push = (c: ProductCategory) => {
+    if ((VALID_CATEGORIES as readonly string[]).includes(c) && !seen.has(c) && out.length < 12) {
+      seen.add(c);
+      out.push(c);
+    }
+  };
+  if (Array.isArray(categories)) {
+    for (const c of categories) push(c);
+  }
+  for (const c of focusToDefaultCategories(categoryFocus)) {
+    push(c);
+  }
+  return out;
 }
 
 export async function saveSellerStore(input: SaveSellerStoreInput): Promise<void> {
@@ -210,12 +235,20 @@ export async function saveSellerStore(input: SaveSellerStoreInput): Promise<void
     throw new Error('Please enter your store city (at least 2 characters).');
   }
 
+  const sanitizedCats = sanitizeRegisteredCategories(
+    input.registeredCategories,
+    input.categoryFocus
+  );
+  if (sanitizedCats.length > 0) {
+    writeLocalSellerCategories(input.sellerId, sanitizedCats);
+  }
+
   try {
     const ref = doc(db, 'sellers', input.sellerId);
     const snap = await getDoc(ref);
     const shouldCreate = !snap.exists();
 
-    const payload = {
+    const basePayload = {
       storeName,
       tagline: clampText(input.tagline, SCHEMA_LIMITS.MAX_TAGLINE),
       categoryFocus: input.categoryFocus,
@@ -223,19 +256,71 @@ export async function saveSellerStore(input: SaveSellerStoreInput): Promise<void
       gstVerified: Boolean(input.gstVerified),
       updatedAt: serverTimestamp(),
     };
+    const fullPayload =
+      sanitizedCats.length > 0
+        ? { ...basePayload, registeredCategories: sanitizedCats }
+        : basePayload;
 
-    if (shouldCreate) {
-      await setDoc(ref, {
-        sellerId: input.sellerId,
-        ...payload,
-        createdAt: serverTimestamp(),
-      });
-    } else {
-      await updateDoc(ref, payload);
+    try {
+      if (shouldCreate) {
+        await setDoc(ref, {
+          sellerId: input.sellerId,
+          ...fullPayload,
+          createdAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(ref, fullPayload);
+      }
+    } catch (innerErr) {
+      const code = (innerErr as { code?: string })?.code || '';
+      if (sanitizedCats.length > 0 && code === 'permission-denied') {
+        // Fallback when deployed rules do not yet whitelist registeredCategories
+        if (shouldCreate) {
+          await setDoc(ref, {
+            sellerId: input.sellerId,
+            ...basePayload,
+            createdAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(ref, basePayload);
+        }
+      } else {
+        throw innerErr;
+      }
     }
   } catch (error) {
     handleFirestoreError(error, input.isNew ? OperationType.CREATE : OperationType.UPDATE, path);
   }
+}
+
+export async function registerSellerCategories(
+  store: SellerStore,
+  nextCategories: ProductCategory[]
+): Promise<ProductCategory[]> {
+  const clean = Array.from(
+    new Set(
+      nextCategories.filter((c): c is ProductCategory =>
+        (VALID_CATEGORIES as readonly string[]).includes(c)
+      )
+    )
+  ).slice(0, 12);
+  if (clean.length === 0) {
+    throw new Error('Select at least one product category to register.');
+  }
+  const nextFocus: SellerCategoryFocus =
+    clean.length === 1 ? clean[0] : 'Multi-Category Superstore';
+
+  await saveSellerStore({
+    sellerId: store.sellerId,
+    storeName: store.storeName,
+    tagline: store.tagline,
+    categoryFocus: nextFocus,
+    registeredCategories: clean,
+    city: store.city,
+    gstVerified: store.gstVerified,
+    isNew: false,
+  });
+  return clean;
 }
 
 export interface SavePayoutAccountInput {

@@ -75,6 +75,8 @@ import {
   type UserProfile,
   type VendorLocationProfile,
 } from '../types';
+import { buildServiceSuggestionPools } from '../lib/suggestionCatalog';
+import { AutocompleteInput } from './AutocompleteInput';
 import { GeoBroadcastRadarCard } from './GeoBroadcastRadarCard';
 import {
   ServiceProvidersRapidoMap,
@@ -208,6 +210,11 @@ export function ServiceBuyerView({
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [serviceBroadcasts, setServiceBroadcasts] = useState<GeoVendorBroadcast[]>([]);
+
+  const serviceSuggestions = useMemo(
+    () => buildServiceSuggestionPools(liveOfferings, onlineProviders, selectedCategory),
+    [liveOfferings, onlineProviders, selectedCategory]
+  );
 
   // Live online service providers synced from Geo-Dispatch server
   useEffect(() => {
@@ -922,36 +929,41 @@ export function ServiceBuyerView({
                 </p>
 
                 <div className="mt-3.5 flex flex-col sm:flex-row gap-2.5">
-                  <div className="relative flex-1">
-                    <Search className="w-4 h-4 text-[#787168] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="python-service-search"
-                      type="text"
-                      value={searchInput}
-                      onChange={(e) => {
-                        setSearchInput(e.target.value);
-                        setStepError(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleProceedToLocation();
-                        }
-                      }}
-                      placeholder="e.g. broken phone screen, bike puncture, kooli for shifting, AC repair under 600"
-                      className="w-full h-12 pl-10 pr-9 rounded-lg border border-[#DCD6CC] bg-[#FAF9F7] focus:bg-white text-sm text-[#171514] focus:outline-none focus:border-[#171514]"
-                    />
-                    {searchInput && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchInput('')}
-                        aria-label="Clear search"
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#787168] hover:text-[#171514]"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
+                  <AutocompleteInput
+                    wrapperClassName="flex-1"
+                    value={searchInput}
+                    onChange={(val) => {
+                      setSearchInput(val);
+                      setStepError(null);
+                    }}
+                    onSelectOption={(opt) => {
+                      if (opt.group === 'Service Category') {
+                        setSelectedCategory(opt.value as ServiceCategory);
+                        setSearchInput('');
+                      } else {
+                        setSearchInput(opt.value);
+                      }
+                      setStepError(null);
+                    }}
+                    suggestions={serviceSuggestions.universalServiceSearch}
+                    maxVisible={12}
+                    leftIcon={<Search className="w-4 h-4 text-[#787168]" />}
+                    rightSlot={
+                      searchInput ? (
+                        <button
+                          type="button"
+                          onClick={() => setSearchInput('')}
+                          aria-label="Clear search"
+                          className="text-[#787168] hover:text-[#171514] p-1 cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      ) : undefined
+                    }
+                    placeholder="Type service, issue or category (e.g. broken phone screen, bike puncture, kooli, AC repair...)"
+                    ariaLabel="Search services and categories"
+                    className="w-full h-12 pl-10 pr-9 rounded-lg border border-[#DCD6CC] bg-[#FAF9F7] focus:bg-white text-sm text-[#171514] focus:outline-none focus:border-[#171514]"
+                  />
                   <button
                     type="button"
                     onClick={handleProceedToLocation}
@@ -1149,26 +1161,26 @@ export function ServiceBuyerView({
                   <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
                     City *
                   </label>
-                  <div className="relative">
-                    <MapPin className="w-4 h-4 text-[#9E1B32] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder="e.g. Hyderabad, Kakinada"
-                      className="w-full h-11 pl-9 pr-3 rounded-lg border border-[#DCD6CC] text-sm text-[#171514] focus:outline-none focus:border-[#171514]"
-                    />
-                  </div>
+                  <AutocompleteInput
+                    value={city}
+                    onChange={(val) => setCity(val)}
+                    suggestions={serviceSuggestions.cities}
+                    maxVisible={10}
+                    leftIcon={<MapPin className="w-4 h-4 text-[#9E1B32]" />}
+                    placeholder="e.g. Hyderabad, Kakinada"
+                    className="w-full h-11 pl-9 pr-3 rounded-lg border border-[#DCD6CC] text-sm text-[#171514] focus:outline-none focus:border-[#171514]"
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
                     Area / Locality
                   </label>
-                  <input
-                    type="text"
+                  <AutocompleteInput
                     value={areaName}
-                    onChange={(e) => setAreaName(e.target.value)}
+                    onChange={(val) => setAreaName(val)}
+                    suggestions={serviceSuggestions.areas}
+                    maxVisible={10}
                     placeholder="e.g. Madhapur, Main Road"
                     className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm text-[#171514] focus:outline-none focus:border-[#171514]"
                   />
@@ -1178,10 +1190,11 @@ export function ServiceBuyerView({
                   <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
                     PIN Code *
                   </label>
-                  <input
-                    type="text"
+                  <AutocompleteInput
                     value={postalCode}
-                    onChange={(e) => setPostalCode(e.target.value)}
+                    onChange={(val) => setPostalCode(val)}
+                    suggestions={serviceSuggestions.postalCodes}
+                    maxVisible={8}
                     placeholder="e.g. 500081"
                     className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm font-mono tabular-nums text-[#171514] focus:outline-none focus:border-[#171514]"
                   />

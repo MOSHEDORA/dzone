@@ -19,11 +19,16 @@ import {
   saveSellerStore,
   saveUserProfile,
 } from '../lib/storeService';
+import { MAJOR_INDIAN_CITIES } from '../lib/suggestionCatalog';
+import { AutocompleteInput } from './AutocompleteInput';
 import {
+  getSellerRegisteredCategories,
+  VALID_CATEGORIES,
   VALID_CATEGORY_FOCUSES,
   VALID_KYC_PROOF_TYPES,
   type AccountMode,
   type KycProofType,
+  type ProductCategory,
   type SellerCategoryFocus,
   type SellerStore,
   type SettlementCycle,
@@ -70,6 +75,12 @@ export function AuthModal({
   const [categoryFocus, setCategoryFocus] = useState<SellerCategoryFocus>(
     'Multi-Category Superstore'
   );
+  const [categoryFocusInput, setCategoryFocusInput] = useState<string>(
+    'Multi-Category Superstore'
+  );
+  const [selectedCategories, setSelectedCategories] = useState<ProductCategory[]>([
+    'Apparel & Fashion',
+  ]);
   const [bankName, setBankName] = useState('');
   const [accountLast4, setAccountLast4] = useState('');
   const [ifscCode, setIfscCode] = useState('');
@@ -104,9 +115,15 @@ export function AuthModal({
       setStoreName(sellerStore.storeName);
       setTagline(sellerStore.tagline);
       setCategoryFocus(sellerStore.categoryFocus);
+      setCategoryFocusInput(sellerStore.categoryFocus);
+      const existingCats = getSellerRegisteredCategories(sellerStore);
+      setSelectedCategories(existingCats.length > 0 ? existingCats : ['Apparel & Fashion']);
     } else {
       setStoreName('');
       setTagline('');
+      setCategoryFocus('Multi-Category Superstore');
+      setCategoryFocusInput('Multi-Category Superstore');
+      setSelectedCategories(['Apparel & Fashion']);
     }
   }, [firebaseUser, userProfile, sellerStore, isOpen]);
 
@@ -208,11 +225,16 @@ export function AuthModal({
 
       if (accountMode === 'seller') {
         const isNewStore = !sellerStore;
+        const resolvedCats: ProductCategory[] =
+          selectedCategories.length > 0 ? selectedCategories : ['Apparel & Fashion'];
+        const resolvedFocus: SellerCategoryFocus =
+          resolvedCats.length === 1 ? resolvedCats[0] : 'Multi-Category Superstore';
         await saveSellerStore({
           sellerId: firebaseUser.uid,
           storeName,
           tagline,
-          categoryFocus,
+          categoryFocus: resolvedFocus,
+          registeredCategories: resolvedCats,
           city,
           gstVerified: gstNumber.trim().length >= 10,
           isNew: isNewStore,
@@ -493,15 +515,20 @@ export function AuthModal({
                       <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
                         City{accountMode === 'seller' ? ' *' : ''}
                       </label>
-                      <input
-                        type="text"
+                      <AutocompleteInput
                         required={accountMode === 'seller'}
                         minLength={accountMode === 'seller' ? 2 : undefined}
                         maxLength={80}
                         value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
-                        placeholder="Enter city"
+                        onChange={setCity}
+                        suggestions={MAJOR_INDIAN_CITIES.map((c) => ({
+                          value: c,
+                          label: c,
+                          group: 'City',
+                        }))}
+                        showDropdownChevron
+                        className="w-full min-h-[44px] px-3.5 py-2.5 pr-9 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        placeholder="Type city (e.g. Bengaluru, Mumbai, Hyderabad)"
                       />
                     </div>
                     <div>
@@ -556,19 +583,75 @@ export function AuthModal({
                             <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
                               Primary Department
                             </label>
-                            <select
-                              value={categoryFocus}
-                              onChange={(e) =>
-                                setCategoryFocus(e.target.value as SellerCategoryFocus)
-                              }
-                              className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
-                            >
-                              {VALID_CATEGORY_FOCUSES.map((cat) => (
-                                <option key={cat} value={cat}>
+                            <AutocompleteInput
+                              value={categoryFocusInput}
+                              onChange={(val) => {
+                                setCategoryFocusInput(val);
+                                const exact = VALID_CATEGORIES.find(
+                                  (c) => c.toLowerCase() === val.trim().toLowerCase()
+                                );
+                                if (exact) {
+                                  setSelectedCategories((prev) =>
+                                    prev.includes(exact) ? prev : [...prev, exact]
+                                  );
+                                  setCategoryFocus(exact);
+                                }
+                              }}
+                              onSelectOption={(opt) => {
+                                const exact = VALID_CATEGORIES.find((c) => c === opt.value);
+                                if (exact) {
+                                  setSelectedCategories((prev) =>
+                                    prev.includes(exact) ? prev : [...prev, exact]
+                                  );
+                                  setCategoryFocus(exact);
+                                  setCategoryFocusInput('');
+                                }
+                              }}
+                              suggestions={VALID_CATEGORIES.map((cat) => ({
+                                value: cat,
+                                label: cat,
+                                meta: selectedCategories.includes(cat) ? 'Selected' : 'Add category',
+                                group: 'Department',
+                              }))}
+                              showDropdownChevron
+                              placeholder="Type to add categories..."
+                              className="w-full min-h-[44px] px-3.5 py-2.5 pr-9 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                            Registered Selling Categories ({selectedCategories.length} selected — tap to add or remove)
+                          </label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {VALID_CATEGORIES.map((cat) => {
+                              const active = selectedCategories.includes(cat);
+                              return (
+                                <button
+                                  key={cat}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedCategories((prev) => {
+                                      if (prev.includes(cat)) {
+                                        return prev.length > 1
+                                          ? prev.filter((c) => c !== cat)
+                                          : prev;
+                                      }
+                                      return [...prev, cat];
+                                    });
+                                  }}
+                                  className={`px-2.5 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-[#171514] text-white border-[#171514]'
+                                      : 'bg-white text-[#4A453F] border-[#DCD5CA] hover:border-[#171514]'
+                                  }`}
+                                >
+                                  {active ? '✓ ' : '+ '}
                                   {cat}
-                                </option>
-                              ))}
-                            </select>
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
 

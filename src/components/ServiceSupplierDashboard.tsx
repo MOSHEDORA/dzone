@@ -73,7 +73,9 @@ import {
   type UserProfile,
   type VendorKycRecord,
 } from '../types';
+import { buildServiceSuggestionPools } from '../lib/suggestionCatalog';
 import { AddWithAgentModal } from './AddWithAgentModal';
+import { AutocompleteInput } from './AutocompleteInput';
 import { EmployeeDeliveryDesk } from './EmployeeDeliveryDesk';
 import { GovernmentProofSection } from './GovernmentProofSection';
 import { PythonServiceApplyCard } from './PythonServiceApplyCard';
@@ -154,6 +156,7 @@ export function ServiceSupplierDashboard({
 
   // Custom Service Offering form state
   const [offCategory, setOffCategory] = useState<ServiceCategory>('AC & Appliance Repair');
+  const [offCategorySearch, setOffCategorySearch] = useState<string>('AC & Appliance Repair');
   const [offTitle, setOffTitle] = useState('');
   const [offDescription, setOffDescription] = useState('');
   const [offDuration, setOffDuration] = useState('');
@@ -170,6 +173,20 @@ export function ServiceSupplierDashboard({
   const [pendingStarterPackage, setPendingStarterPackage] =
     useState<PythonServiceSuggestedPackage | null>(null);
   const [autoPublishStarter, setAutoPublishStarter] = useState(true);
+
+  useEffect(() => {
+    setOffCategorySearch(offCategory);
+  }, [offCategory]);
+
+  const supplierSuggestions = useMemo(
+    () =>
+      buildServiceSuggestionPools(
+        providerOfferings,
+        providerProfile ? [providerProfile] : [],
+        offCategory
+      ),
+    [providerOfferings, providerProfile, offCategory]
+  );
 
   // Mandatory Government Proof (KYC) & Delivery Boy Desk state
   const [supplierKyc, setSupplierKyc] = useState<VendorKycRecord | null>(null);
@@ -931,16 +948,23 @@ export function ServiceSupplierDashboard({
                     <label className="block text-xs font-medium text-[#4A453F]">
                       Service Categories You Cover (1 to 10 · {selectedCategories.length} selected)
                     </label>
-                    <div className="relative w-full sm:w-64">
-                      <Search className="w-3.5 h-3.5 text-[#7A7168] absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={categoryFilter}
-                        onChange={(e) => setCategoryFilter(e.target.value)}
-                        placeholder="Filter: Mobile, Kooli, Bike..."
-                        className="w-full h-9 pl-8 pr-2.5 rounded-lg border border-[#DCD6CC] text-xs bg-[#FAF9F7] focus:outline-none focus:border-[#171514]"
-                      />
-                    </div>
+                    <AutocompleteInput
+                      wrapperClassName="w-full sm:w-64"
+                      value={categoryFilter}
+                      onChange={(val) => setCategoryFilter(val)}
+                      onSelectOption={(opt) => {
+                        const matched = VALID_SERVICE_CATEGORIES.find((c) => c === opt.value);
+                        if (matched && !selectedCategories.includes(matched)) {
+                          toggleCategory(matched);
+                        }
+                        setCategoryFilter('');
+                      }}
+                      suggestions={supplierSuggestions.categories}
+                      maxVisible={12}
+                      leftIcon={<Search className="w-3.5 h-3.5 text-[#7A7168]" />}
+                      placeholder="Type service: Mobile, Kooli, Bike..."
+                      className="w-full h-9 pl-8 pr-2.5 rounded-lg border border-[#DCD6CC] text-xs bg-[#FAF9F7] focus:outline-none focus:border-[#171514]"
+                    />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[320px] overflow-y-auto pr-1">
                     {filteredCategoryTiles.map((tile) => {
@@ -1032,12 +1056,12 @@ export function ServiceSupplierDashboard({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-[#4A453F] mb-1.5">City *</label>
-                  <input
-                    type="text"
+                  <AutocompleteInput
                     required
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="Enter city"
+                    onChange={(val) => setCity(val)}
+                    suggestions={supplierSuggestions.cities}
+                    placeholder="Type city..."
                     className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm focus:outline-none focus:border-[#171514]"
                   />
                 </div>
@@ -1045,11 +1069,11 @@ export function ServiceSupplierDashboard({
                   <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
                     Locality / Area *
                   </label>
-                  <input
-                    type="text"
+                  <AutocompleteInput
                     required
                     value={areaName}
-                    onChange={(e) => setAreaName(e.target.value)}
+                    onChange={(val) => setAreaName(val)}
+                    suggestions={supplierSuggestions.areas}
                     placeholder="Enter area or locality"
                     className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm focus:outline-none focus:border-[#171514]"
                   />
@@ -1058,11 +1082,11 @@ export function ServiceSupplierDashboard({
                   <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
                     PIN Code *
                   </label>
-                  <input
-                    type="text"
+                  <AutocompleteInput
                     required
                     value={postalCode}
-                    onChange={(e) => setPostalCode(e.target.value)}
+                    onChange={(val) => setPostalCode(val)}
+                    suggestions={supplierSuggestions.postalCodes}
                     placeholder="Enter PIN code"
                     className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm font-mono tabular-nums focus:outline-none focus:border-[#171514]"
                   />
@@ -1764,30 +1788,44 @@ export function ServiceSupplierDashboard({
 
             <div>
               <label className="block text-xs font-medium text-[#4A453F] mb-1">Category</label>
-              <select
-                value={offCategory}
-                onChange={(e) => setOffCategory(e.target.value as ServiceCategory)}
-                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] bg-white text-sm"
-              >
-                {VALID_SERVICE_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+              <AutocompleteInput
+                required
+                showDropdownChevron
+                value={offCategorySearch}
+                onChange={(val) => {
+                  setOffCategorySearch(val);
+                  const exact = VALID_SERVICE_CATEGORIES.find(
+                    (c) => c.toLowerCase() === val.trim().toLowerCase()
+                  );
+                  if (exact) setOffCategory(exact);
+                }}
+                onSelectOption={(opt) => {
+                  const exact = VALID_SERVICE_CATEGORIES.find((c) => c === opt.value);
+                  if (exact) {
+                    setOffCategory(exact);
+                    setOffCategorySearch(exact);
+                  }
+                }}
+                suggestions={supplierSuggestions.categories}
+                maxVisible={12}
+                placeholder="Type or pick service category..."
+                className="w-full min-h-[42px] pl-3 pr-8 border border-[#DCD5CA] bg-white text-sm"
+              />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-[#4A453F] mb-1">
                 Service Package Title
               </label>
-              <input
-                type="text"
+              <AutocompleteInput
                 required
+                showDropdownChevron
                 value={offTitle}
-                onChange={(e) => setOffTitle(e.target.value)}
-                placeholder="Enter service title"
-                className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm"
+                onChange={(val) => setOffTitle(val)}
+                suggestions={supplierSuggestions.serviceTitles}
+                maxVisible={10}
+                placeholder="Type to see service suggestions for this category..."
+                className="w-full min-h-[42px] pl-3 pr-8 border border-[#DCD5CA] text-sm"
               />
             </div>
 
@@ -2084,16 +2122,23 @@ export function ServiceSupplierDashboard({
               <label className="block text-xs font-medium text-[#4A453F]">
                 Active Service Categories ({selectedCategories.length}/10 selected)
               </label>
-              <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-[#7A7168] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  placeholder="Filter 22 services..."
-                  className="w-full min-h-[34px] pl-8 pr-2.5 border border-[#DCD5CA] text-xs bg-[#FAF9F7]"
-                />
-              </div>
+              <AutocompleteInput
+                wrapperClassName="w-full sm:w-64"
+                value={categoryFilter}
+                onChange={(val) => setCategoryFilter(val)}
+                onSelectOption={(opt) => {
+                  const matched = VALID_SERVICE_CATEGORIES.find((c) => c === opt.value);
+                  if (matched && !selectedCategories.includes(matched)) {
+                    toggleCategory(matched);
+                  }
+                  setCategoryFilter('');
+                }}
+                suggestions={supplierSuggestions.categories}
+                maxVisible={12}
+                leftIcon={<Search className="w-3.5 h-3.5 text-[#7A7168]" />}
+                placeholder="Type to filter or add service..."
+                className="w-full min-h-[34px] pl-8 pr-2.5 border border-[#DCD5CA] text-xs bg-[#FAF9F7]"
+              />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[320px] overflow-y-auto pr-1">
               {filteredCategoryTiles.map((tile) => {
@@ -2131,31 +2176,31 @@ export function ServiceSupplierDashboard({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-[#4A453F] mb-1">City</label>
-              <input
-                type="text"
+              <AutocompleteInput
                 required
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
+                onChange={(val) => setCity(val)}
+                suggestions={supplierSuggestions.cities}
                 className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-[#4A453F] mb-1">Area</label>
-              <input
-                type="text"
+              <AutocompleteInput
                 required
                 value={areaName}
-                onChange={(e) => setAreaName(e.target.value)}
+                onChange={(val) => setAreaName(val)}
+                suggestions={supplierSuggestions.areas}
                 className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-[#4A453F] mb-1">PIN Code</label>
-              <input
-                type="text"
+              <AutocompleteInput
                 required
                 value={postalCode}
-                onChange={(e) => setPostalCode(e.target.value)}
+                onChange={(val) => setPostalCode(val)}
+                suggestions={supplierSuggestions.postalCodes}
                 className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums"
               />
             </div>

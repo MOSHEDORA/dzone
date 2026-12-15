@@ -275,6 +275,10 @@
             "All Apparel"
           ]
         },
+        "registeredCategories": {
+          "type": "array",
+          "description": "Bounded list (1 to 12) of D-Zone product categories this seller is registered to sell in."
+        },
         "city": {
           "type": "string",
           "minLength": 2,
@@ -1189,6 +1193,70 @@
         "escalationReason", "resolutionSummary", "reopenCount", "customerFeedback",
         "createdAt", "updatedAt"
       ]
+    },
+    "VendorKyc": {
+      "title": "VendorKyc",
+      "description": "Private Government Proof (KYC) verification record submitted by Sellers and Service Suppliers (owner + admin only).",
+      "type": "object",
+      "properties": {
+        "kycId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 160 },
+        "vendorRole": { "type": "string", "enum": ["seller", "service_supplier"] },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "legalName": { "type": "string", "maxLength": 100 },
+        "proofType": {
+          "type": "string",
+          "enum": ["Aadhaar Card", "PAN Card", "Driving Licence", "Passport", "Voter ID", "GST / Udyam Registration"]
+        },
+        "proofNumber": { "type": "string", "maxLength": 40 },
+        "proofNumberMasked": { "type": "string", "maxLength": 40 },
+        "secondaryProofType": { "type": "string", "maxLength": 40 },
+        "secondaryProofNumber": { "type": "string", "maxLength": 40 },
+        "secondaryProofNumberMasked": { "type": "string", "maxLength": 40 },
+        "documentId": { "type": "string", "maxLength": 128 },
+        "documentFileName": { "type": "string", "maxLength": 180 },
+        "documentMimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+        },
+        "documentSizeBytes": { "type": "integer", "minimum": 1, "maximum": 1048576 },
+        "status": { "type": "string", "enum": ["pending_review", "verified", "rejected"] },
+        "reviewNote": { "type": "string", "maxLength": 500 },
+        "reviewedByEmail": { "type": "string", "maxLength": 160 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "kycId", "userId", "userEmail", "vendorRole", "businessName", "legalName",
+        "proofType", "proofNumber", "proofNumberMasked", "secondaryProofType",
+        "secondaryProofNumber", "secondaryProofNumberMasked", "documentId",
+        "documentFileName", "documentMimeType", "documentSizeBytes", "status",
+        "reviewNote", "reviewedByEmail", "reviewedAt", "submittedAt", "updatedAt"
+      ]
+    },
+    "VendorKycDocument": {
+      "title": "VendorKycDocument",
+      "description": "Immutable Government Proof image/PDF document payload accessible strictly to the uploading vendor and platform admins.",
+      "type": "object",
+      "properties": {
+        "documentId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "vendorRole": { "type": "string", "enum": ["seller", "service_supplier"] },
+        "fileName": { "type": "string", "maxLength": 180 },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+        },
+        "dataUrl": { "type": "string", "maxLength": 760000 },
+        "sizeBytes": { "type": "integer", "minimum": 1, "maximum": 1048576 },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "documentId", "userId", "vendorRole", "fileName",
+        "mimeType", "dataUrl", "sizeBytes", "uploadedAt"
+      ]
     }
   },
   "firestore": {
@@ -1210,7 +1278,7 @@
     },
     "/sellers/{sellerId}/payoutProfile/{profileId}": {
       "schema": { "$ref": "#/entities/SellerPayoutAccount" },
-      "description": "Private seller settlement bank, UPI, and GST account info."
+      "description": "Private seller settlement bank, UPI, and GST account info (owner + admin read)."
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
@@ -1259,6 +1327,14 @@
     "/supportTickets/{ticketId}": {
       "schema": { "$ref": "#/entities/SupportTicket" },
       "description": "Customer support tickets with SLA targets, violation flags, and resolution tracking."
+    },
+    "/vendorKyc/{kycId}": {
+      "schema": { "$ref": "#/entities/VendorKyc" },
+      "description": "Seller and service supplier Government Proof (KYC) verification submissions (owner + admin only)."
+    },
+    "/vendorKycDocuments/{documentId}": {
+      "schema": { "$ref": "#/entities/VendorKycDocument" },
+      "description": "Immutable Government Proof file payloads for verified owner and admin inspection."
     }
   }
 }

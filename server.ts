@@ -7324,6 +7324,180 @@ Return ONLY a raw JSON array (no markdown fences) where each object has exact ke
     }
   });
 
+  // POST /api/catalog/auto-discover — searches public GitHub medicine/product datasets first, then supplements with web discovery and permanently saves new models to the backend catalog
+  app.post('/api/catalog/auto-discover', async (req: Request, res: Response) => {
+    try {
+      const body = (req.body || {}) as { query?: string; category?: string };
+      const queryStr = String(body.query || '').trim().slice(0, 120);
+      const categoryStr = String(body.category || '').trim().slice(0, 60);
+      if (!queryStr && (!categoryStr || categoryStr === 'All')) {
+        res.status(400).json({ error: 'Provide a search query or category to auto-add models.' });
+        return;
+      }
+
+      // 1. Live search public GitHub open-source datasets (Indian medicines, groceries, smartphones, multi-category retail)
+      let githubResult: Record<string, unknown> = { ok: true, addedCount: 0, addedProducts: [] };
+      try {
+        githubResult = await execPythonCatalogRefresher({
+          action: 'search_github',
+          query: queryStr,
+          category: categoryStr,
+          limit: 18,
+        });
+      } catch {
+        githubResult = { ok: true, addedCount: 0, addedProducts: [] };
+      }
+
+      const githubAddedCount = Number(githubResult.addedCount || 0);
+      const githubAddedProducts = Array.isArray(githubResult.addedProducts)
+        ? (githubResult.addedProducts as Record<string, unknown>[])
+        : [];
+
+      const apiKey = getGeminiApiKey();
+      if (githubAddedCount >= 8 || !apiKey) {
+        res.json({
+          ok: true,
+          addedCount: githubAddedCount,
+          addedProducts: githubAddedProducts,
+          totalProducts: githubResult.totalProducts,
+          catalog: githubResult.catalog,
+        });
+        return;
+      }
+
+      // 2. Supplement with web search discovery for newer models not in public GitHub CSVs
+      let existingTitles: string[] = [];
+      if (fs.existsSync(LIVE_CATALOG_JSON_PATH)) {
+        try {
+          const cached = JSON.parse(fs.readFileSync(LIVE_CATALOG_JSON_PATH, 'utf8')) as {
+            products?: Array<{ title?: string; category?: string; brand?: string }>;
+          };
+          const qLower = queryStr.toLowerCase();
+          existingTitles = (cached.products || [])
+            .filter((p) => {
+              if (categoryStr && categoryStr !== 'All' && p.category !== categoryStr) return false;
+              if (qLower) {
+                const hay = `${p.brand || ''} ${p.title || ''}`.toLowerCase();
+                return hay.includes(qLower);
+              }
+              return true;
+            })
+            .slice(0, 60)
+            .map((p) => String(p.title || ''));
+        } catch {
+          existingTitles = [];
+        }
+      }
+
+      let discovered: Record<string, unknown>[] = [];
+      try {
+        const ai = getGenAIClient();
+        const targetDesc = queryStr
+          ? `matching "${queryStr}"${categoryStr && categoryStr !== 'All' ? ` in category "${categoryStr}"` : ''}`
+          : `in the "${categoryStr}" category (across diverse popular & mid-range/flagship brands sold in India)`;
+        const excludeSnippet =
+          existingTitles.length > 0
+            ? `\nDo NOT repeat any of these existing models: ${existingTitles.slice(0, 40).join('; ')}.`
+            : '';
+
+        const response = await ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: `Find 12 real, currently available commercial products or Indian medicines sold in India ${targetDesc}. Include diverse real brands/manufacturers, exact model/medicine names, active salt compositions (for medicines) or storage/pack variants, factual descriptions, and official Indian MRP in INR.${excludeSnippet}
+Return ONLY a raw JSON array (no markdown fences) where each object has exact keys:
+"brand", "title", "category" (must be one of: ${PRODUCT_CATEGORIES.join(' | ')}), "subCategory", "mrp" (exact positive integer official Indian MRP in INR), "description" (1-2 factual sentences with key real specs or medicine composition), "detailLabel" (short spec or pack/salt summary), "sourceName" (official brand name), "sourceUrl" (valid https brand URL).`,
+          config: {
+            tools: [{ googleSearch: {} }],
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          },
+        });
+
+        const rawText = (response.text || '').trim();
+        const cleaned = rawText
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        const startIdx = cleaned.indexOf('[');
+        const endIdx = cleaned.lastIndexOf(']');
+        if (startIdx !== -1 && endIdx > startIdx) {
+          const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
+          if (Array.isArray(parsed)) discovered = parsed.slice(0, 16);
+        }
+      } catch {
+        discovered = [];
+      }
+
+      if (discovered.length === 0) {
+        res.json({
+          ok: true,
+          addedCount: githubAddedCount,
+          addedProducts: githubAddedProducts,
+          totalProducts: githubResult.totalProducts,
+          catalog: githubResult.catalog,
+        });
+        return;
+      }
+
+      const upserted = await execPythonCatalogRefresher({
+        action: 'upsert_products',
+        products: discovered,
+      });
+      const extraAdded = Array.isArray(upserted.addedProducts)
+        ? (upserted.addedProducts as Record<string, unknown>[])
+        : [];
+      res.json({
+        ...upserted,
+        addedCount: githubAddedCount + Number(upserted.addedCount || 0),
+        addedProducts: [...githubAddedProducts, ...extraAdded],
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to auto-discover catalog products.',
+      });
+    }
+  });
+
+  // POST /api/catalog/resolve-images — lazily fetches and permanently caches real product photos for visible catalog items
+  app.post('/api/catalog/resolve-images', async (req: Request, res: Response) => {
+    try {
+      const body = (req.body || {}) as { productIds?: string[]; batchLimit?: number };
+      const productIds = Array.isArray(body.productIds)
+        ? body.productIds.map((x) => String(x)).slice(0, 48)
+        : undefined;
+      const result = await execPythonCatalogRefresher({
+        action: 'resolve_images',
+        productIds,
+        batchLimit: body.batchLimit || 32,
+      });
+      res.json(result);
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to resolve product images.',
+      });
+    }
+  });
+
+  // Background image warmer: gently resolves un-imaged catalog products in small chunks so all models have cached real photos
+  let backgroundWarmTimer: ReturnType<typeof setTimeout> | null = null;
+  const scheduleCatalogImageWarm = (delayMs: number) => {
+    if (backgroundWarmTimer) clearTimeout(backgroundWarmTimer);
+    backgroundWarmTimer = setTimeout(async () => {
+      try {
+        if (!fs.existsSync(LIVE_CATALOG_JSON_PATH)) return;
+        const result = await execPythonCatalogRefresher({
+          action: 'resolve_images',
+          batchLimit: 28,
+        });
+        const remaining = Number(result.remainingWithoutImages || 0);
+        if (remaining > 0) {
+          scheduleCatalogImageWarm(8000);
+        }
+      } catch {
+        // Ignore transient network failures during background warming
+      }
+    }, delayMs);
+  };
+  scheduleCatalogImageWarm(12000);
+
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

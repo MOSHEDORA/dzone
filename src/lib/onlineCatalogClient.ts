@@ -94,6 +94,53 @@ export async function triggerPythonOnlineCatalogRefresh(
   return data as OnlineCatalogResponse;
 }
 
+export interface AutoDiscoverCatalogResponse {
+  ok: boolean;
+  addedCount: number;
+  addedProducts: OnlineCatalogItem[];
+  totalProducts?: number;
+  catalog?: OnlineCatalogResponse;
+}
+
+export async function autoDiscoverCatalogProducts(input: {
+  query?: string;
+  category?: string;
+}): Promise<AutoDiscoverCatalogResponse> {
+  const res = await fetch('/api/catalog/auto-discover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('Backend auto-discovery is unavailable in static preview mode.');
+  }
+  const data = (await res.json().catch(() => ({}))) as AutoDiscoverCatalogResponse & {
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || 'Unable to auto-discover additional models.');
+  }
+  return data;
+}
+
+export async function resolveCatalogImages(
+  productIds: string[]
+): Promise<Record<string, { imageUrl: string; fallbackImageUrl: string }>> {
+  if (productIds.length === 0) return {};
+  const res = await fetch('/api/catalog/resolve-images', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ productIds: productIds.slice(0, 40) }),
+  });
+  const contentType = res.headers.get('content-type') || '';
+  if (!res.ok || !contentType.includes('application/json')) return {};
+  const data = (await res.json().catch(() => ({}))) as {
+    images?: Record<string, { imageUrl: string; fallbackImageUrl: string }>;
+  };
+  return data.images || {};
+}
+
 function liveSellerMatchesOnlineItem(live: Product, item: OnlineCatalogItem): boolean {
   if (normalizeCategory(live.category) !== normalizeCategory(item.category)) return false;
   const hay = ` ${live.title} ${live.brand} ${live.subCategory} ${live.fabric} ${live.description} `.toLowerCase();

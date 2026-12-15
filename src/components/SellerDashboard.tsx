@@ -12,6 +12,7 @@ import {
   ImagePlus,
   Images,
   Landmark,
+  Layers,
   LogOut,
   Minus,
   Package,
@@ -51,6 +52,7 @@ import {
   increaseProductStock,
   markPayoutSettled,
   markProductOutOfStock,
+  registerSellerCategories,
   requestSellerPayout,
   saveSellerPayoutAccount,
   saveSellerStore,
@@ -67,9 +69,11 @@ import {
   recordOrderCancellation,
 } from '../lib/commerceOpsClient';
 import {
+  CATEGORY_TILES,
   getCategoryMeta,
   getProductImages,
   getProductSizeStock,
+  getSellerRegisteredCategories,
   inferDefaultVariantMode,
   isSingleVariantOption,
   normalizeCategory,
@@ -95,10 +99,17 @@ import {
   type VendorKycRecord,
 } from '../types';
 import type { ProductAgentDraft } from '../lib/agentClient';
+import { fetchOnlineBrandCatalog, type OnlineCatalogItem } from '../lib/onlineCatalogClient';
+import {
+  buildProductSuggestionPools,
+  MAJOR_INDIAN_CITIES,
+} from '../lib/suggestionCatalog';
 import { AddWithAgentModal } from './AddWithAgentModal';
+import { AutocompleteInput, type SuggestionOption } from './AutocompleteInput';
 import { CancelOrderModal } from './CancelOrderModal';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
 import { GovernmentProofSection } from './GovernmentProofSection';
+import { RegisterSellerCategoryModal } from './RegisterSellerCategoryModal';
 import { SellerReturnsTab } from './SellerReturnsTab';
 import { SellerReviewsScoreTab } from './SellerReviewsScoreTab';
 import { SmartImage } from './SmartImage';
@@ -128,17 +139,21 @@ interface SellerDashboardProps {
   onNotify: (msg: string) => void;
 }
 
-function createInitialProductForm(brand = ''): ProductFormInput {
+function createInitialProductForm(
+  brand = '',
+  defaultCategory: ProductCategory = 'Apparel & Fashion'
+): ProductFormInput {
+  const inferred = inferDefaultVariantMode(defaultCategory, '', '');
   return {
     title: '',
     brand,
-    category: 'Apparel & Fashion',
+    category: defaultCategory,
     subCategory: '',
     description: '',
     price: 0,
     mrp: 0,
-    sizes: ['M'],
-    sizeStock: { M: 1 },
+    sizes: [inferred.defaultOption],
+    sizeStock: { [inferred.defaultOption]: 1 },
     color: '',
     fabric: '',
     imageUrls: [],
@@ -178,6 +193,22 @@ export function SellerDashboard({
   // Delivery Boy dispatches, Cancellation reasons, Reviews/Score & Refunds/Replacements
   const [sellerDispatches, setSellerDispatches] = useState<DeliveryDispatchRecord[]>([]);
   const [sellerCancellations, setSellerCancellations] = useState<OrderCancellationRecord[]>([]);
+  const [onlineCatalogItems, setOnlineCatalogItems] = useState<OnlineCatalogItem[]>([]);
+  const [categorySearchInput, setCategorySearchInput] = useState<string>('Apparel & Fashion');
+
+  useEffect(() => {
+    let active = true;
+    void fetchOnlineBrandCatalog()
+      .then((res) => {
+        if (active && Array.isArray(res.products)) {
+          setOnlineCatalogItems(res.products);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [sellerReviews, setSellerReviews] = useState<CustomerReview[]>([]);
   const [sellerScore, setSellerScore] = useState<SellerScoreSummary | null>(null);
   const [sellerReturns, setSellerReturns] = useState<ReturnReplacementRequest[]>([]);
@@ -192,6 +223,9 @@ export function SellerDashboard({
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [productForm, setProductForm] = useState<ProductFormInput>(() => createInitialProductForm());
+  useEffect(() => {
+    setCategorySearchInput(productForm.category);
+  }, [productForm.category]);
   const [variantModeTouched, setVariantModeTouched] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
   const [productSaveError, setProductSaveError] = useState('');
@@ -200,6 +234,9 @@ export function SellerDashboard({
   const [imageUploadError, setImageUploadError] = useState('');
   const [dragActive, setDragActive] = useState(false);
   const [showAgentModal, setShowAgentModal] = useState(false);
+  const [showRegisterCategoryModal, setShowRegisterCategoryModal] = useState(false);
+  const [extraRegisteredCats, setExtraRegisteredCats] = useState<ProductCategory[]>([]);
+  const [selectedStockCategory, setSelectedStockCategory] = useState<'all' | ProductCategory>('all');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Payout account & withdrawal state (real user data only)
@@ -223,6 +260,12 @@ export function SellerDashboard({
   const [categoryFocus, setCategoryFocus] = useState<SellerCategoryFocus>(
     'Multi-Category Superstore'
   );
+  const [categoryFocusInput, setCategoryFocusInput] = useState<string>(
+    'Multi-Category Superstore'
+  );
+  useEffect(() => {
+    setCategoryFocusInput(categoryFocus);
+  }, [categoryFocus]);
   const [storeCity, setStoreCity] = useState('');
   const [savingStore, setSavingStore] = useState(false);
 
@@ -313,6 +356,43 @@ export function SellerDashboard({
     }
   }, [firebaseUser]);
 
+  const registeredCategories = useMemo<ProductCategory[]>(() => {
+    const base = getSellerRegisteredCategories(sellerStore, sellerProducts);
+    const merged = [...base];
+    for (const c of extraRegisteredCats) {
+      if (!merged.includes(c)) merged.push(c);
+    }
+    return merged;
+  }, [sellerStore, sellerProducts, extraRegisteredCats]);
+
+  const stockByCategory = useMemo(() => {
+    const tileMap = new Map(CATEGORY_TILES.map((t) => [t.id, t]));
+    return registeredCategories.map((cat) => {
+      const items = sellerProducts.filter((p) => normalizeCategory(p.category) === cat);
+      const totalUnits = items.reduce((s, p) => s + Math.max(0, Number(p.stock) || 0), 0);
+      const activeCount = items.filter((p) => p.status === 'active' && p.stock > 0).length;
+      const outOfStockCount = items.filter((p) => p.stock <= 0).length;
+      const stockValue = items.reduce(
+        (s, p) => s + Math.max(0, Number(p.stock) || 0) * Math.max(0, Number(p.price) || 0),
+        0
+      );
+      return {
+        category: cat,
+        tile: tileMap.get(cat) || null,
+        products: items,
+        totalUnits,
+        activeCount,
+        outOfStockCount,
+        stockValue,
+      };
+    });
+  }, [registeredCategories, sellerProducts]);
+
+  const totalInventoryUnits = useMemo(
+    () => sellerProducts.reduce((s, p) => s + Math.max(0, Number(p.stock) || 0), 0),
+    [sellerProducts]
+  );
+
   useEffect(() => {
     if (!firebaseUser || !sellerStore) return;
     void loadSellerOps();
@@ -323,6 +403,7 @@ export function SellerDashboard({
       .finally(() => setLoadingSellerKyc(false));
     const sellerCats = Array.from(
       new Set([
+        ...registeredCategories,
         sellerStore.categoryFocus,
         ...sellerProducts.map((p) => String(p.category || '')),
       ].filter(Boolean))
@@ -335,7 +416,7 @@ export function SellerDashboard({
       city: sellerStore.city,
       isOnline: true,
     }).catch(() => {});
-  }, [firebaseUser, sellerStore, sellerProducts, loadSellerOps]);
+  }, [firebaseUser, sellerStore, sellerProducts, registeredCategories, loadSellerOps]);
 
   const dispatchByOrderId = useMemo(() => {
     const map = new Map<string, DeliveryDispatchRecord>();
@@ -539,13 +620,18 @@ export function SellerDashboard({
     );
   }
 
-  const handleOpenCreateProduct = () => {
+  const handleOpenCreateProduct = (preselectedCategory?: ProductCategory) => {
+    const targetCat: ProductCategory =
+      preselectedCategory ||
+      (selectedStockCategory !== 'all' ? selectedStockCategory : registeredCategories[0]) ||
+      'Apparel & Fashion';
     setEditingProductId(null);
     setVariantModeTouched(false);
     setUploadingProgress('');
     setImageUploadError('');
     setProductSaveError('');
-    setProductForm(createInitialProductForm(sellerStore.storeName));
+    setCategorySearchInput(targetCat);
+    setProductForm(createInitialProductForm(sellerStore.storeName, targetCat));
     setShowProductForm(true);
   };
 
@@ -699,6 +785,14 @@ export function SellerDashboard({
         } else {
           onNotify(`Published "${productForm.title}" live on D-Zone.`);
         }
+      }
+      // Auto-register the product's category on the seller store if not yet registered
+      if (!registeredCategories.includes(productForm.category)) {
+        const nextCats = [...registeredCategories, productForm.category];
+        setExtraRegisteredCats((prev) =>
+          prev.includes(productForm.category) ? prev : [...prev, productForm.category]
+        );
+        void registerSellerCategories(sellerStore, nextCats).catch(() => {});
       }
       setShowProductForm(false);
       setEditingProductId(null);
@@ -1062,6 +1156,7 @@ export function SellerDashboard({
         storeName,
         tagline,
         categoryFocus,
+        registeredCategories,
         city: storeCity,
         gstVerified: gstNumber.trim().length >= 10 || sellerStore.gstVerified,
         isNew: false,
@@ -1115,13 +1210,42 @@ export function SellerDashboard({
                 {sellerStore.storeName}
               </h2>
               <p className="text-xs text-[#6A625A] truncate">
-                {sellerStore.city} · {sellerStore.categoryFocus}
+                {sellerStore.city} · {registeredCategories.length}{' '}
+                {registeredCategories.length === 1 ? 'Category' : 'Categories'}
               </p>
+              <div className="mt-2 flex flex-wrap gap-1">
+                {registeredCategories.slice(0, 3).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('catalog');
+                      setSelectedStockCategory(cat);
+                    }}
+                    className="px-1.5 py-0.5 text-[10px] font-medium bg-[#FAF9F7] border border-[#E5DFD6] text-[#4A453F] hover:border-[#171514] hover:text-[#171514] truncate max-w-[140px] cursor-pointer"
+                  >
+                    {cat}
+                  </button>
+                ))}
+                {registeredCategories.length > 3 && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-mono text-[#6A625A] bg-[#F3EFEA]">
+                    +{registeredCategories.length - 3} more
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRegisterCategoryModal(true)}
+                className="mt-2 w-full min-h-[34px] px-2.5 py-1.5 border border-dashed border-[#9E1B32]/50 bg-[#FFF8F9] hover:bg-[#9E1B32] hover:text-white text-[#9E1B32] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span>Register Another Category</span>
+              </button>
               {sellerScore && sellerScore.totalReviews > 0 && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('reviews')}
-                  className="mt-1.5 text-[11px] font-mono tabular-nums text-[#171514] hover:text-[#9E1B32] inline-flex items-center gap-1 cursor-pointer"
+                  className="mt-2 text-[11px] font-mono tabular-nums text-[#171514] hover:text-[#9E1B32] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Star className="w-3 h-3 text-[#D97706] fill-current" />
                   <span>
@@ -1236,6 +1360,15 @@ export function SellerDashboard({
                   <span>Sales CSV</span>
                 </motion.button>
               )}
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setShowRegisterCategoryModal(true)}
+                className="gloss-btn min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium border border-[#171514] bg-white hover:bg-[#171514] hover:text-white text-[#171514] whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <Layers className="w-4 h-4 shrink-0" />
+                <span>+ Register Category</span>
+              </motion.button>
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.97 }}
@@ -1771,138 +1904,213 @@ export function SellerDashboard({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                            Product Title
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            minLength={2}
-                            maxLength={120}
-                            value={productForm.title}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, title: e.target.value })
+                      {(() => {
+                        const pools = buildProductSuggestionPools(
+                          sellerProducts,
+                          onlineCatalogItems,
+                          productForm.category
+                        );
+                        const handlePickCategory = (nextCat: ProductCategory) => {
+                          setCategorySearchInput(nextCat);
+                          setProductForm((prev) => {
+                            if (!editingProductId) {
+                              const inferred = inferDefaultVariantMode(
+                                nextCat,
+                                prev.title,
+                                prev.subCategory
+                              );
+                              const keepQty = Math.max(
+                                1,
+                                prev.sizes.reduce(
+                                  (s, sz) =>
+                                    s + Math.max(0, Math.floor(Number(prev.sizeStock[sz]) || 0)),
+                                  0
+                                )
+                              );
+                              return {
+                                ...prev,
+                                category: nextCat,
+                                sizes: [inferred.defaultOption],
+                                sizeStock: { [inferred.defaultOption]: keepQty },
+                              };
                             }
-                            placeholder="e.g. Cotton Kurta, ANC Earbuds, Aged Basmati Rice 5kg"
-                            className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                            Brand / Label
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            minLength={2}
-                            maxLength={60}
-                            value={productForm.brand}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, brand: e.target.value })
-                            }
-                            className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
-                          />
-                        </div>
-                      </div>
+                            return { ...prev, category: nextCat };
+                          });
+                          if (!editingProductId) {
+                            setVariantModeTouched(false);
+                          }
+                        };
+                        const handlePickTitle = (opt: SuggestionOption) => {
+                          const match = onlineCatalogItems.find(
+                            (it) => it.title.toLowerCase() === opt.value.toLowerCase()
+                          );
+                          if (!match) return;
+                          const matchedCat = normalizeCategory(match.category);
+                          setCategorySearchInput(matchedCat);
+                          setProductForm((prev) => ({
+                            ...prev,
+                            title: match.title,
+                            brand: prev.brand.trim() ? prev.brand : match.brand,
+                            category: matchedCat,
+                            subCategory: prev.subCategory.trim()
+                              ? prev.subCategory
+                              : match.subCategory,
+                            fabric: prev.fabric.trim()
+                              ? prev.fabric
+                              : match.detailLabel || match.subCategory,
+                            mrp: prev.mrp > 0 ? prev.mrp : Math.round(match.mrp),
+                            price: prev.price > 0 ? prev.price : Math.round(match.mrp),
+                            description: prev.description.trim()
+                              ? prev.description
+                              : match.description,
+                          }));
+                        };
+                        return (
+                          <>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                              <div className="sm:col-span-2">
+                                <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                  Product Title
+                                </label>
+                                <AutocompleteInput
+                                  required
+                                  minLength={2}
+                                  maxLength={120}
+                                  value={productForm.title}
+                                  onChange={(val) =>
+                                    setProductForm({ ...productForm, title: val })
+                                  }
+                                  onSelectOption={handlePickTitle}
+                                  suggestions={pools.titles}
+                                  placeholder="Type to see real model suggestions (e.g. iPhone 16, Samsung S25, Cotton Kurta, Basmati Rice...)"
+                                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                  Brand / Label
+                                </label>
+                                <AutocompleteInput
+                                  required
+                                  minLength={2}
+                                  maxLength={60}
+                                  value={productForm.brand}
+                                  onChange={(val) =>
+                                    setProductForm({ ...productForm, brand: val })
+                                  }
+                                  suggestions={pools.brands}
+                                  placeholder="Type brand (e.g. Apple, Samsung, Nike...)"
+                                  className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                                />
+                              </div>
+                            </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div>
-                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                            Department / Category
-                          </label>
-                          <select
-                            value={productForm.category}
-                            onChange={(e) => {
-                              const nextCat = e.target.value as ProductCategory;
-                              setProductForm((prev) => {
-                                if (!editingProductId) {
-                                  const inferred = inferDefaultVariantMode(
-                                    nextCat,
-                                    prev.title,
-                                    prev.subCategory
-                                  );
-                                  const keepQty = Math.max(
-                                    1,
-                                    prev.sizes.reduce(
-                                      (s, sz) => s + Math.max(0, Math.floor(Number(prev.sizeStock[sz]) || 0)),
-                                      0
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                              <div>
+                                <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                  Department / Category
+                                </label>
+                                <AutocompleteInput
+                                  required
+                                  showDropdownChevron
+                                  value={
+                                    categorySearchInput &&
+                                    (VALID_CATEGORIES as readonly string[]).includes(
+                                      categorySearchInput
                                     )
-                                  );
-                                  return {
-                                    ...prev,
-                                    category: nextCat,
-                                    sizes: [inferred.defaultOption],
-                                    sizeStock: { [inferred.defaultOption]: keepQty },
-                                  };
-                                }
-                                return { ...prev, category: nextCat };
-                              });
-                              if (!editingProductId) {
-                                setVariantModeTouched(false);
-                              }
-                            }}
-                            className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none bg-white"
-                          >
-                            {VALID_CATEGORIES.map((c) => (
-                              <option key={c} value={c}>
-                                {c}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                            Sub-Category
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            minLength={2}
-                            maxLength={60}
-                            value={productForm.subCategory}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, subCategory: e.target.value })
-                            }
-                            placeholder={formCategoryMeta.subCategoryPlaceholder}
-                            className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                            {formCategoryMeta.colorLabel}
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            maxLength={40}
-                            value={productForm.color}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, color: e.target.value })
-                            }
-                            placeholder={formCategoryMeta.colorPlaceholder}
-                            className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                            {formCategoryMeta.specLabel}
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            minLength={2}
-                            maxLength={60}
-                            value={productForm.fabric}
-                            onChange={(e) =>
-                              setProductForm({ ...productForm, fabric: e.target.value })
-                            }
-                            placeholder={formCategoryMeta.specPlaceholder}
-                            className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
-                          />
-                        </div>
-                      </div>
+                                      ? productForm.category
+                                      : categorySearchInput
+                                  }
+                                  onChange={(val) => {
+                                    setCategorySearchInput(val);
+                                    const exact = VALID_CATEGORIES.find(
+                                      (c) => c.toLowerCase() === val.trim().toLowerCase()
+                                    );
+                                    if (exact) handlePickCategory(exact);
+                                  }}
+                                  onSelectOption={(opt) => {
+                                    const exact = VALID_CATEGORIES.find((c) => c === opt.value);
+                                    if (exact) handlePickCategory(exact);
+                                  }}
+                                  suggestions={[
+                                    ...registeredCategories.map((c) => ({
+                                      value: c,
+                                      label: c,
+                                      meta: 'Your Registered Category',
+                                      group: 'Registered',
+                                    })),
+                                    ...pools.categories.filter(
+                                      (opt) =>
+                                        !registeredCategories.includes(opt.value as ProductCategory)
+                                    ),
+                                  ]}
+                                  maxVisible={12}
+                                  placeholder="Type or pick category..."
+                                  className="w-full min-h-[44px] pl-3 pr-8 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none bg-white"
+                                />
+                                {!registeredCategories.includes(productForm.category) && (
+                                  <p className="mt-1 text-[11px] text-[#9E1B32]">
+                                    Publishing will also register your store for{' '}
+                                    <span className="font-semibold">{productForm.category}</span>.
+                                  </p>
+                                )}
+                              </div>
+                              <div>
+                                <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                  Sub-Category
+                                </label>
+                                <AutocompleteInput
+                                  required
+                                  minLength={2}
+                                  maxLength={60}
+                                  showDropdownChevron
+                                  value={productForm.subCategory}
+                                  onChange={(val) =>
+                                    setProductForm({ ...productForm, subCategory: val })
+                                  }
+                                  suggestions={pools.subCategories}
+                                  placeholder={formCategoryMeta.subCategoryPlaceholder}
+                                  className="w-full min-h-[44px] pl-3 pr-8 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                  {formCategoryMeta.colorLabel}
+                                </label>
+                                <AutocompleteInput
+                                  required
+                                  maxLength={40}
+                                  showDropdownChevron
+                                  value={productForm.color}
+                                  onChange={(val) =>
+                                    setProductForm({ ...productForm, color: val })
+                                  }
+                                  suggestions={pools.colors}
+                                  placeholder={formCategoryMeta.colorPlaceholder}
+                                  className="w-full min-h-[44px] pl-3 pr-8 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                  {formCategoryMeta.specLabel}
+                                </label>
+                                <AutocompleteInput
+                                  required
+                                  minLength={2}
+                                  maxLength={60}
+                                  value={productForm.fabric}
+                                  onChange={(val) =>
+                                    setProductForm({ ...productForm, fabric: val })
+                                  }
+                                  suggestions={pools.specs}
+                                  placeholder={formCategoryMeta.specPlaceholder}
+                                  className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                                />
+                              </div>
+                            </div>
+                          </>
+                        );
+                      })()}
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
                         <div>
@@ -2358,294 +2566,459 @@ export function SellerDashboard({
                   )}
                 </AnimatePresence>
 
-                {/* Inventory List — Mobile Cards + Tablet/Desktop Table */}
-                <div className="bg-white border border-[#E7E3DC]">
-                  <div className="px-4 sm:px-6 py-4 border-b border-[#EFECE6] flex items-center justify-between gap-2">
-                    <h3 className="text-base font-semibold text-[#171514]">
-                      Your Listed Products ({sellerProducts.length})
-                    </h3>
+                {/* Registered Categories & Stock Categorization Bar */}
+                <div className="bg-white border border-[#E7E3DC] p-4 sm:p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#9E1B32]">
+                        Categorized Inventory
+                      </p>
+                      <h3 className="text-base sm:text-lg font-semibold text-[#171514]">
+                        Stock by Your Registered Categories ({registeredCategories.length})
+                      </h3>
+                      <p className="text-xs text-[#6A625A] mt-0.5">
+                        Select any category below to manage its stock separately, or register an
+                        additional category to expand your store.
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={handleOpenCreateProduct}
-                      className="min-h-[36px] text-xs font-semibold text-[#9E1B32] hover:underline cursor-pointer"
+                      onClick={() => setShowRegisterCategoryModal(true)}
+                      className="min-h-[40px] px-4 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                     >
-                      + New SKU
+                      <Plus className="w-4 h-4" />
+                      <span>Register Another Category</span>
                     </button>
                   </div>
 
-                  {sellerProducts.length === 0 ? (
-                    <div className="p-8 sm:p-10 text-center text-sm text-[#6A625A]">
-                      No products listed in your D-Zone store yet. Tap &ldquo;Add Product&rdquo;
-                      above to attach product photos and publish live.
-                    </div>
-                  ) : (
-                    <>
-                      {/* Mobile Card View */}
-                      <div className="md:hidden divide-y divide-[#F4F0EA]">
-                        {sellerProducts.map((prod) => {
-                          const prodSizeStock = getProductSizeStock(prod);
-                          const prodImages = getProductImages(prod);
-                          const sizeSummary = prod.sizes
-                            .map((sz) => `${sz}: ${prodSizeStock[sz] ?? 0}`)
-                            .join(' · ');
-                          return (
-                            <div key={prod.productId} className="p-4 flex gap-3.5">
-                              <div className="relative w-16 h-22 bg-[#F4F0EA] shrink-0 overflow-hidden">
-                                <SmartImage
-                                  src={prod.imageUrl}
-                                  alt={prod.title}
-                                  className="w-full h-full object-cover"
-                                />
-                                {prodImages.length > 1 && (
-                                  <span className="absolute bottom-1 right-1 bg-[#171514]/80 text-white text-[10px] font-mono px-1 py-0.5 inline-flex items-center gap-0.5">
-                                    <Images className="w-2.5 h-2.5" />
-                                    {prodImages.length}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-start justify-between gap-2">
-                                  <p className="font-medium text-sm text-[#171514] truncate">
-                                    {prod.title}
-                                  </p>
-                                  <span
-                                    className={`text-xs font-medium shrink-0 ${
-                                      prod.stock <= 0
-                                        ? 'text-[#9E1B32] font-semibold'
-                                        : prod.status === 'active'
-                                          ? 'text-[#16A34A]'
-                                          : 'text-[#6A625A]'
-                                    }`}
-                                  >
-                                    {prod.stock <= 0
-                                      ? 'Out of Stock'
-                                      : prod.status === 'active'
-                                        ? 'Active'
-                                        : 'Paused'}
-                                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStockCategory('all')}
+                      className={`p-3 border text-left transition-all cursor-pointer ${
+                        selectedStockCategory === 'all'
+                          ? 'bg-[#171514] text-white border-[#171514]'
+                          : 'bg-[#FAF9F7] text-[#171514] border-[#E5DFD6] hover:border-[#171514]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold">All Registered Categories</span>
+                        <Layers
+                          className={`w-4 h-4 shrink-0 ${
+                            selectedStockCategory === 'all' ? 'text-[#E8D5B0]' : 'text-[#9E1B32]'
+                          }`}
+                        />
+                      </div>
+                      <p
+                        className={`mt-1.5 text-xs font-mono tabular-nums ${
+                          selectedStockCategory === 'all' ? 'text-[#E8D5B0]' : 'text-[#57524C]'
+                        }`}
+                      >
+                        {sellerProducts.length} SKUs · {totalInventoryUnits} units in stock
+                      </p>
+                    </button>
+
+                    {stockByCategory.map((bucket) => {
+                      const active = selectedStockCategory === bucket.category;
+                      return (
+                        <button
+                          key={bucket.category}
+                          type="button"
+                          onClick={() => setSelectedStockCategory(bucket.category)}
+                          className={`p-3 border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#FAF3F5] border-[#9E1B32] ring-1 ring-[#9E1B32]'
+                              : 'bg-white border-[#E5DFD6] hover:border-[#171514]'
+                          }`}
+                        >
+                          {bucket.tile && (
+                            <div className="w-10 h-10 bg-[#F4F0EA] border border-[#E7E3DC] shrink-0 overflow-hidden">
+                              <SmartImage
+                                src={bucket.tile.thumbnailUrl}
+                                alt={bucket.category}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className={`text-xs font-semibold truncate ${
+                                active ? 'text-[#9E1B32]' : 'text-[#171514]'
+                              }`}
+                            >
+                              {bucket.category}
+                            </p>
+                            <p className="text-[11px] font-mono tabular-nums text-[#57524C] mt-0.5">
+                              {bucket.products.length}{' '}
+                              {bucket.products.length === 1 ? 'SKU' : 'SKUs'} · {bucket.totalUnits}{' '}
+                              units
+                            </p>
+                            {bucket.outOfStockCount > 0 && (
+                              <p className="text-[10px] font-medium text-[#9E1B32]">
+                                {bucket.outOfStockCount} out of stock
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Categorized Inventory Sections (Grouped by Registered Category) */}
+                {(() => {
+                  const visibleBuckets =
+                    selectedStockCategory === 'all'
+                      ? stockByCategory
+                      : stockByCategory.filter((b) => b.category === selectedStockCategory);
+
+                  return (
+                    <div className="space-y-5">
+                      {visibleBuckets.map((bucket) => (
+                        <div key={bucket.category} className="bg-white border border-[#E7E3DC]">
+                          <div className="px-4 sm:px-6 py-4 border-b border-[#EFECE6] bg-[#FAF9F7] flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              {bucket.tile && (
+                                <div className="w-9 h-9 bg-[#F4F0EA] border border-[#E5DFD6] shrink-0 overflow-hidden">
+                                  <SmartImage
+                                    src={bucket.tile.thumbnailUrl}
+                                    alt={bucket.category}
+                                    className="w-full h-full object-cover"
+                                  />
                                 </div>
-                                <p className="text-xs text-[#6A625A] mt-0.5 truncate">
-                                  {prod.category} · {prodImages.length}{' '}
-                                  {prodImages.length === 1 ? 'photo' : 'photos'}
+                              )}
+                              <div className="min-w-0">
+                                <h3 className="text-sm sm:text-base font-semibold text-[#171514] truncate">
+                                  {bucket.category}
+                                </h3>
+                                <p className="text-[11px] font-mono tabular-nums text-[#6A625A]">
+                                  {bucket.products.length}{' '}
+                                  {bucket.products.length === 1 ? 'SKU' : 'SKUs'} ·{' '}
+                                  {bucket.totalUnits} total units · Stock value{' '}
+                                  {formatINR(bucket.stockValue)}
                                 </p>
-                                <p className="text-[11px] font-mono text-[#57524C] mt-1 tabular-nums truncate">
-                                  {sizeSummary}
-                                </p>
-                                <div className="flex items-center justify-between mt-2">
-                                  <div className="text-xs text-[#57524C] font-mono tabular-nums">
-                                    <span className="font-semibold text-[#171514] text-sm">
-                                      {formatINR(prod.price)}
-                                    </span>{' '}
-                                    · Total{' '}
-                                    <span
-                                      className={
-                                        prod.stock <= 0
-                                          ? 'text-[#9E1B32] font-semibold'
-                                          : prod.stock <= 3
-                                            ? 'text-[#D97706]'
-                                            : ''
-                                      }
-                                    >
-                                      {prod.stock}
-                                    </span>{' '}
-                                    · Sold {prod.soldCount}
-                                  </div>
-                                  <div className="inline-flex items-center gap-1">
-                                    <button
-                                      type="button"
-                                      aria-label={`Add stock to ${prod.title}`}
-                                      title="Increase stock by 1"
-                                      onClick={async () => {
-                                        const nextTotal = await increaseProductStock(prod, 1);
-                                        onNotify(
-                                          `Restocked "${prod.title}" — total stock is now ${nextTotal}.`
-                                        );
-                                      }}
-                                      className="min-h-[36px] px-2 border border-[#DCD5CA] hover:border-[#171514] text-[11px] font-mono font-semibold text-[#171514] cursor-pointer"
-                                    >
-                                      +1
-                                    </button>
-                                    <button
-                                      type="button"
-                                      aria-label={`Edit ${prod.title}`}
-                                      onClick={() => handleOpenEditProduct(prod)}
-                                      className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#4A453F] hover:text-[#171514] cursor-pointer"
-                                    >
-                                      <Edit3 className="w-4 h-4" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={prod.stock <= 0}
-                                      aria-label={`Mark ${prod.title} out of stock`}
-                                      title={
-                                        prod.stock <= 0
-                                          ? 'Already Out of Stock'
-                                          : 'Mark Out of Stock (keeps product in catalog)'
-                                      }
-                                      onClick={async () => {
-                                        await markProductOutOfStock(prod);
-                                        onNotify(
-                                          `Marked "${prod.title}" as Out of Stock. Add it again anytime to increase stock.`
-                                        );
-                                      }}
-                                      className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#8A8178] hover:text-[#DC2626] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </button>
-                                  </div>
-                                </div>
                               </div>
                             </div>
-                          );
-                        })}
-                      </div>
-
-                      {/* Tablet & Desktop Table */}
-                      <div className="hidden md:block overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                          <thead>
-                            <tr className="border-b border-[#EFECE6] text-xs text-[#6A625A]">
-                              <th className="py-3 px-5 font-medium">Product</th>
-                              <th className="py-3 px-4 font-medium">Option Stock Breakdown</th>
-                              <th className="py-3 px-4 font-medium text-right">Price</th>
-                              <th className="py-3 px-4 font-medium text-right">Total Stock</th>
-                              <th className="py-3 px-4 font-medium text-right">Sold</th>
-                              <th className="py-3 px-4 font-medium">Status</th>
-                              <th className="py-3 px-5 font-medium text-right">Actions</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {sellerProducts.map((prod) => {
-                              const prodSizeStock = getProductSizeStock(prod);
-                              const prodImages = getProductImages(prod);
-                              return (
-                                <tr
-                                  key={prod.productId}
-                                  className="border-b border-[#F4F0EA] last:border-b-0 hover:bg-[#FAF9F7] transition-colors"
+                            <div className="flex items-center gap-2">
+                              {selectedStockCategory !== 'all' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedStockCategory('all')}
+                                  className="min-h-[34px] px-2.5 text-xs font-medium border border-[#DCD5CA] bg-white text-[#4A453F] hover:text-[#171514] cursor-pointer"
                                 >
-                                  <td className="py-3 px-5">
-                                    <div className="flex items-center gap-3">
-                                      <div className="relative w-10 h-13 bg-[#F4F0EA] shrink-0 overflow-hidden">
+                                  All Categories
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCreateProduct(bucket.category)}
+                                className="min-h-[34px] px-3 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs font-semibold cursor-pointer"
+                              >
+                                + Add to {bucket.tile?.shortTitle || bucket.category}
+                              </button>
+                            </div>
+                          </div>
+
+                          {bucket.products.length === 0 ? (
+                            <div className="p-6 sm:p-8 text-center space-y-2.5">
+                              <p className="text-sm text-[#6A625A]">
+                                You are registered in{' '}
+                                <span className="font-semibold text-[#171514]">
+                                  {bucket.category}
+                                </span>
+                                , with no stock listed in this category yet.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCreateProduct(bucket.category)}
+                                className="min-h-[38px] px-4 border border-[#171514] text-xs font-semibold text-[#171514] hover:bg-[#171514] hover:text-white transition-colors cursor-pointer"
+                              >
+                                + Add First Product in {bucket.category}
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              {/* Mobile Card View */}
+                              <div className="md:hidden divide-y divide-[#F4F0EA]">
+                                {bucket.products.map((prod) => {
+                                  const prodSizeStock = getProductSizeStock(prod);
+                                  const prodImages = getProductImages(prod);
+                                  const sizeSummary = prod.sizes
+                                    .map((sz) => `${sz}: ${prodSizeStock[sz] ?? 0}`)
+                                    .join(' · ');
+                                  return (
+                                    <div key={prod.productId} className="p-4 flex gap-3.5">
+                                      <div className="relative w-16 h-22 bg-[#F4F0EA] shrink-0 overflow-hidden">
                                         <SmartImage
                                           src={prod.imageUrl}
                                           alt={prod.title}
                                           className="w-full h-full object-cover"
                                         />
                                         {prodImages.length > 1 && (
-                                          <span className="absolute bottom-0 right-0 bg-[#171514]/85 text-white text-[9px] font-mono px-1">
+                                          <span className="absolute bottom-1 right-1 bg-[#171514]/80 text-white text-[10px] font-mono px-1 py-0.5 inline-flex items-center gap-0.5">
+                                            <Images className="w-2.5 h-2.5" />
                                             {prodImages.length}
                                           </span>
                                         )}
                                       </div>
-                                      <div className="min-w-0">
-                                        <p className="font-medium text-[#171514] truncate max-w-[200px]">
-                                          {prod.title}
+                                      <div className="flex-1 min-w-0">
+                                        <div className="flex items-start justify-between gap-2">
+                                          <p className="font-medium text-sm text-[#171514] truncate">
+                                            {prod.title}
+                                          </p>
+                                          <span
+                                            className={`text-xs font-medium shrink-0 ${
+                                              prod.stock <= 0
+                                                ? 'text-[#9E1B32] font-semibold'
+                                                : prod.status === 'active'
+                                                  ? 'text-[#16A34A]'
+                                                  : 'text-[#6A625A]'
+                                            }`}
+                                          >
+                                            {prod.stock <= 0
+                                              ? 'Out of Stock'
+                                              : prod.status === 'active'
+                                                ? 'Active'
+                                                : 'Paused'}
+                                          </span>
+                                        </div>
+                                        <p className="text-xs text-[#6A625A] mt-0.5 truncate">
+                                          {prod.brand} · {prod.subCategory} · {prodImages.length}{' '}
+                                          {prodImages.length === 1 ? 'photo' : 'photos'}
                                         </p>
-                                        <p className="text-xs text-[#6A625A]">
-                                          {prod.brand} · {prod.category}
+                                        <p className="text-[11px] font-mono text-[#57524C] mt-1 tabular-nums truncate">
+                                          {sizeSummary}
                                         </p>
+                                        <div className="flex items-center justify-between mt-2">
+                                          <div className="text-xs text-[#57524C] font-mono tabular-nums">
+                                            <span className="font-semibold text-[#171514] text-sm">
+                                              {formatINR(prod.price)}
+                                            </span>{' '}
+                                            · Total{' '}
+                                            <span
+                                              className={
+                                                prod.stock <= 0
+                                                  ? 'text-[#9E1B32] font-semibold'
+                                                  : prod.stock <= 3
+                                                    ? 'text-[#D97706]'
+                                                    : ''
+                                              }
+                                            >
+                                              {prod.stock}
+                                            </span>{' '}
+                                            · Sold {prod.soldCount}
+                                          </div>
+                                          <div className="inline-flex items-center gap-1">
+                                            <button
+                                              type="button"
+                                              aria-label={`Add stock to ${prod.title}`}
+                                              title="Increase stock by 1"
+                                              onClick={async () => {
+                                                const nextTotal = await increaseProductStock(
+                                                  prod,
+                                                  1
+                                                );
+                                                onNotify(
+                                                  `Restocked "${prod.title}" — total stock is now ${nextTotal}.`
+                                                );
+                                              }}
+                                              className="min-h-[36px] px-2 border border-[#DCD5CA] hover:border-[#171514] text-[11px] font-mono font-semibold text-[#171514] cursor-pointer"
+                                            >
+                                              +1
+                                            </button>
+                                            <button
+                                              type="button"
+                                              aria-label={`Edit ${prod.title}`}
+                                              onClick={() => handleOpenEditProduct(prod)}
+                                              className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#4A453F] hover:text-[#171514] cursor-pointer"
+                                            >
+                                              <Edit3 className="w-4 h-4" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              disabled={prod.stock <= 0}
+                                              aria-label={`Mark ${prod.title} out of stock`}
+                                              title={
+                                                prod.stock <= 0
+                                                  ? 'Already Out of Stock'
+                                                  : 'Mark Out of Stock (keeps product in catalog)'
+                                              }
+                                              onClick={async () => {
+                                                await markProductOutOfStock(prod);
+                                                onNotify(
+                                                  `Marked "${prod.title}" as Out of Stock. Add it again anytime to increase stock.`
+                                                );
+                                              }}
+                                              className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#8A8178] hover:text-[#DC2626] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                                            >
+                                              <Trash2 className="w-4 h-4" />
+                                            </button>
+                                          </div>
+                                        </div>
                                       </div>
                                     </div>
-                                  </td>
-                                  <td className="py-3 px-4">
-                                    <p className="text-xs font-mono tabular-nums text-[#4A453F]">
-                                      {prod.sizes
-                                        .map((sz) => `${sz}: ${prodSizeStock[sz] ?? 0}`)
-                                        .join(' · ')}
-                                    </p>
-                                    <p className="text-[11px] text-[#787067] mt-0.5">
-                                      {prodImages.length}{' '}
-                                      {prodImages.length === 1 ? 'photo' : 'photos'} attached
-                                    </p>
-                                  </td>
-                                  <td className="py-3 px-4 text-right font-mono tabular-nums font-medium text-[#171514]">
-                                    {formatINR(prod.price)}
-                                  </td>
-                                  <td
-                                    className={`py-3 px-4 text-right font-mono tabular-nums font-medium ${
-                                      prod.stock <= 0
-                                        ? 'text-[#9E1B32] font-semibold'
-                                        : prod.stock <= 3
-                                          ? 'text-[#D97706]'
-                                          : 'text-[#171514]'
-                                    }`}
-                                  >
-                                    {prod.stock}
-                                  </td>
-                                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[#57524C]">
-                                    {prod.soldCount}
-                                  </td>
-                                  <td className="py-3 px-4">
-                                    <span
-                                      className={`text-xs font-medium ${
-                                        prod.stock <= 0
-                                          ? 'text-[#9E1B32] font-semibold'
-                                          : prod.status === 'active'
-                                            ? 'text-[#16A34A]'
-                                            : 'text-[#6A625A]'
-                                      }`}
-                                    >
-                                      {prod.stock <= 0
-                                        ? 'Out of Stock'
-                                        : prod.status === 'active'
-                                          ? 'Active'
-                                          : 'Paused'}
-                                    </span>
-                                  </td>
-                                  <td className="py-3 px-5 text-right whitespace-nowrap">
-                                    <div className="inline-flex items-center gap-1">
-                                      <button
-                                        type="button"
-                                        aria-label={`Add stock to ${prod.title}`}
-                                        title="Increase stock by 1"
-                                        onClick={async () => {
-                                          const nextTotal = await increaseProductStock(prod, 1);
-                                          onNotify(
-                                            `Restocked "${prod.title}" — total stock is now ${nextTotal}.`
-                                          );
-                                        }}
-                                        className="px-2 py-1 border border-[#DCD5CA] hover:border-[#171514] text-xs font-mono font-semibold text-[#171514] cursor-pointer"
-                                      >
-                                        +1 Stock
-                                      </button>
-                                      <button
-                                        type="button"
-                                        aria-label={`Edit ${prod.title}`}
-                                        onClick={() => handleOpenEditProduct(prod)}
-                                        className="p-2 text-[#4A453F] hover:text-[#171514] cursor-pointer"
-                                      >
-                                        <Edit3 className="w-4 h-4" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        disabled={prod.stock <= 0}
-                                        aria-label={`Mark ${prod.title} out of stock`}
-                                        title={
-                                          prod.stock <= 0
-                                            ? 'Already Out of Stock'
-                                            : 'Mark Out of Stock (keeps product in catalog)'
-                                        }
-                                        onClick={async () => {
-                                          await markProductOutOfStock(prod);
-                                          onNotify(
-                                            `Marked "${prod.title}" as Out of Stock. Add it again anytime to increase stock.`
-                                          );
-                                        }}
-                                        className="p-2 text-[#8A8178] hover:text-[#DC2626] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                                      >
-                                        <Trash2 className="w-4 h-4" />
-                                      </button>
-                                    </div>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
-                  )}
-                </div>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Tablet & Desktop Table */}
+                              <div className="hidden md:block overflow-x-auto">
+                                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                                  <thead>
+                                    <tr className="border-b border-[#EFECE6] text-xs text-[#6A625A]">
+                                      <th className="py-3 px-5 font-medium">Product</th>
+                                      <th className="py-3 px-4 font-medium">
+                                        Option Stock Breakdown
+                                      </th>
+                                      <th className="py-3 px-4 font-medium text-right">Price</th>
+                                      <th className="py-3 px-4 font-medium text-right">
+                                        Total Stock
+                                      </th>
+                                      <th className="py-3 px-4 font-medium text-right">Sold</th>
+                                      <th className="py-3 px-4 font-medium">Status</th>
+                                      <th className="py-3 px-5 font-medium text-right">Actions</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {bucket.products.map((prod) => {
+                                      const prodSizeStock = getProductSizeStock(prod);
+                                      const prodImages = getProductImages(prod);
+                                      return (
+                                        <tr
+                                          key={prod.productId}
+                                          className="border-b border-[#F4F0EA] last:border-b-0 hover:bg-[#FAF9F7] transition-colors"
+                                        >
+                                          <td className="py-3 px-5">
+                                            <div className="flex items-center gap-3">
+                                              <div className="relative w-10 h-13 bg-[#F4F0EA] shrink-0 overflow-hidden">
+                                                <SmartImage
+                                                  src={prod.imageUrl}
+                                                  alt={prod.title}
+                                                  className="w-full h-full object-cover"
+                                                />
+                                                {prodImages.length > 1 && (
+                                                  <span className="absolute bottom-0 right-0 bg-[#171514]/85 text-white text-[9px] font-mono px-1">
+                                                    {prodImages.length}
+                                                  </span>
+                                                )}
+                                              </div>
+                                              <div className="min-w-0">
+                                                <p className="font-medium text-[#171514] truncate max-w-[210px]">
+                                                  {prod.title}
+                                                </p>
+                                                <p className="text-xs text-[#6A625A]">
+                                                  {prod.brand} · {prod.subCategory}
+                                                </p>
+                                              </div>
+                                            </div>
+                                          </td>
+                                          <td className="py-3 px-4">
+                                            <p className="text-xs font-mono tabular-nums text-[#4A453F]">
+                                              {prod.sizes
+                                                .map((sz) => `${sz}: ${prodSizeStock[sz] ?? 0}`)
+                                                .join(' · ')}
+                                            </p>
+                                            <p className="text-[11px] text-[#787067] mt-0.5">
+                                              {prodImages.length}{' '}
+                                              {prodImages.length === 1 ? 'photo' : 'photos'}{' '}
+                                              attached
+                                            </p>
+                                          </td>
+                                          <td className="py-3 px-4 text-right font-mono tabular-nums font-medium text-[#171514]">
+                                            {formatINR(prod.price)}
+                                          </td>
+                                          <td
+                                            className={`py-3 px-4 text-right font-mono tabular-nums font-medium ${
+                                              prod.stock <= 0
+                                                ? 'text-[#9E1B32] font-semibold'
+                                                : prod.stock <= 3
+                                                  ? 'text-[#D97706]'
+                                                  : 'text-[#171514]'
+                                            }`}
+                                          >
+                                            {prod.stock}
+                                          </td>
+                                          <td className="py-3 px-4 text-right font-mono tabular-nums text-[#57524C]">
+                                            {prod.soldCount}
+                                          </td>
+                                          <td className="py-3 px-4">
+                                            <span
+                                              className={`text-xs font-medium ${
+                                                prod.stock <= 0
+                                                  ? 'text-[#9E1B32] font-semibold'
+                                                  : prod.status === 'active'
+                                                    ? 'text-[#16A34A]'
+                                                    : 'text-[#6A625A]'
+                                              }`}
+                                            >
+                                              {prod.stock <= 0
+                                                ? 'Out of Stock'
+                                                : prod.status === 'active'
+                                                  ? 'Active'
+                                                  : 'Paused'}
+                                            </span>
+                                          </td>
+                                          <td className="py-3 px-5 text-right whitespace-nowrap">
+                                            <div className="inline-flex items-center gap-1">
+                                              <button
+                                                type="button"
+                                                aria-label={`Add stock to ${prod.title}`}
+                                                title="Increase stock by 1"
+                                                onClick={async () => {
+                                                  const nextTotal = await increaseProductStock(
+                                                    prod,
+                                                    1
+                                                  );
+                                                  onNotify(
+                                                    `Restocked "${prod.title}" — total stock is now ${nextTotal}.`
+                                                  );
+                                                }}
+                                                className="px-2 py-1 border border-[#DCD5CA] hover:border-[#171514] text-xs font-mono font-semibold text-[#171514] cursor-pointer"
+                                              >
+                                                +1 Stock
+                                              </button>
+                                              <button
+                                                type="button"
+                                                aria-label={`Edit ${prod.title}`}
+                                                onClick={() => handleOpenEditProduct(prod)}
+                                                className="p-2 text-[#4A453F] hover:text-[#171514] cursor-pointer"
+                                              >
+                                                <Edit3 className="w-4 h-4" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                disabled={prod.stock <= 0}
+                                                aria-label={`Mark ${prod.title} out of stock`}
+                                                title={
+                                                  prod.stock <= 0
+                                                    ? 'Already Out of Stock'
+                                                    : 'Mark Out of Stock (keeps product in catalog)'
+                                                }
+                                                onClick={async () => {
+                                                  await markProductOutOfStock(prod);
+                                                  onNotify(
+                                                    `Marked "${prod.title}" as Out of Stock. Add it again anytime to increase stock.`
+                                                  );
+                                                }}
+                                                className="p-2 text-[#8A8178] hover:text-[#DC2626] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                                              >
+                                                <Trash2 className="w-4 h-4" />
+                                              </button>
+                                            </div>
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </GlossyViewTransition>
             )}
 
@@ -3086,13 +3459,14 @@ export function SellerDashboard({
                       <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
                         City / Warehouse Location
                       </label>
-                      <input
-                        type="text"
+                      <AutocompleteInput
                         required
                         minLength={2}
                         maxLength={80}
                         value={storeCity}
-                        onChange={(e) => setStoreCity(e.target.value)}
+                        onChange={(val) => setStoreCity(val)}
+                        suggestions={MAJOR_INDIAN_CITIES.map((c) => ({ value: c, group: 'City' }))}
+                        placeholder="Type city..."
                         className="w-full min-h-[44px] px-3.5 py-2.5 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
                       />
                     </div>
@@ -3102,17 +3476,63 @@ export function SellerDashboard({
                     <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
                       Specialty Focus
                     </label>
-                    <select
-                      value={categoryFocus}
-                      onChange={(e) => setCategoryFocus(e.target.value as SellerCategoryFocus)}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm border border-[#DCD5CA] bg-white focus:border-[#171514] focus:outline-none"
-                    >
-                      {VALID_CATEGORY_FOCUSES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
+                    <AutocompleteInput
+                      value={categoryFocusInput}
+                      onChange={(val) => {
+                        setCategoryFocusInput(val);
+                        const exact = VALID_CATEGORY_FOCUSES.find(
+                          (c) => c.toLowerCase() === val.trim().toLowerCase()
+                        );
+                        if (exact) setCategoryFocus(exact);
+                      }}
+                      onSelectOption={(opt) => {
+                        const exact = VALID_CATEGORY_FOCUSES.find((c) => c === opt.value);
+                        if (exact) {
+                          setCategoryFocus(exact);
+                          setCategoryFocusInput(exact);
+                        }
+                      }}
+                      suggestions={VALID_CATEGORY_FOCUSES.map((c) => ({
+                        value: c,
+                        group: 'Department',
+                      }))}
+                      showDropdownChevron
+                      placeholder="Type specialty department..."
+                      className="w-full min-h-[44px] px-3.5 py-2.5 pr-9 text-sm border border-[#DCD5CA] bg-white focus:border-[#171514] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="p-4 bg-[#FAF9F7] border border-[#E7E3DC] space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-[#171514]">
+                          Registered Selling Categories ({registeredCategories.length})
+                        </p>
+                        <p className="text-[11px] text-[#6A625A]">
+                          Your stock &amp; nearby customer order alerts are categorized across all
+                          departments registered below.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowRegisterCategoryModal(true)}
+                        className="min-h-[36px] px-3 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Register Another Category</span>
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {registeredCategories.map((cat) => (
+                        <span
+                          key={cat}
+                          className="px-2.5 py-1 text-xs font-medium bg-white border border-[#DCD5CA] text-[#171514] inline-flex items-center gap-1.5"
+                        >
+                          <Check className="w-3 h-3 text-[#16A34A]" />
+                          {cat}
+                        </span>
                       ))}
-                    </select>
+                    </div>
                   </div>
 
                   <div>
@@ -3163,6 +3583,26 @@ export function SellerDashboard({
         submitting={cancellingOrder}
         onClose={() => setCancelTarget(null)}
         onConfirm={handleConfirmSellerCancel}
+      />
+
+      <RegisterSellerCategoryModal
+        isOpen={showRegisterCategoryModal}
+        sellerStore={sellerStore}
+        registeredCategories={registeredCategories}
+        sellerProducts={sellerProducts}
+        onClose={() => setShowRegisterCategoryModal(false)}
+        onRegistered={(updatedCats, newlyAdded) => {
+          setExtraRegisteredCats(updatedCats);
+          if (newlyAdded.length > 0) {
+            setActiveTab('catalog');
+            setSelectedStockCategory(newlyAdded[0]);
+          }
+          onNotify(
+            newlyAdded.length === 1
+              ? `Registered your store for "${newlyAdded[0]}". Your stock is now organized by category!`
+              : `Registered ${newlyAdded.length} new categories (${newlyAdded.join(', ')}).`
+          );
+        }}
       />
     </div>
   );

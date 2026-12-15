@@ -2147,9 +2147,48 @@ export function AdminDashboard({
                               <p className="text-xs text-[#6A625A]">
                                 {user.email}
                                 {user.phone ? ` · ${user.phone}` : ''}
-                                {user.city ? ` · ${user.city}` : ''}
                                 {user.createdAt ? ` · Joined ${formatShortDate(user.createdAt)}` : ''}
+                                {' · '}
+                                <span className="font-mono text-[11px] text-[#857D74]">
+                                  UID: {user.uid}
+                                </span>
                               </p>
+                              {(user.addressLine || user.city || user.postalCode) && (
+                                <p className="text-xs text-[#57524C]">
+                                  <span className="font-medium text-[#171514]">Address:</span>{' '}
+                                  {[user.addressLine, user.city, user.postalCode]
+                                    .filter(Boolean)
+                                    .join(', ')}
+                                </p>
+                              )}
+                              {store && (
+                                <div className="text-xs text-[#4A453F] bg-[#FAF9F7] border border-[#EAE5DD] px-3 py-2 mt-1.5 space-y-0.5">
+                                  <p>
+                                    <span className="font-semibold text-[#171514]">
+                                      {store.storeName}
+                                    </span>
+                                    {store.registeredCategories && store.registeredCategories.length > 0
+                                      ? ` · ${store.registeredCategories.join(', ')}`
+                                      : store.categoryFocus
+                                        ? ` · ${store.categoryFocus}`
+                                        : ''}
+                                    {store.city ? ` · ${store.city}` : ''}
+                                    {' · '}
+                                    <span
+                                      className={
+                                        store.gstVerified
+                                          ? 'text-emerald-700 font-semibold'
+                                          : 'text-[#6A625A]'
+                                      }
+                                    >
+                                      {store.gstVerified ? 'GST Verified' : 'Standard (Non-GST)'}
+                                    </span>
+                                  </p>
+                                  {store.tagline && (
+                                    <p className="text-[11px] text-[#6A625A]">{store.tagline}</p>
+                                  )}
+                                </div>
+                              )}
                               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-[#57524C] pt-1">
                                 <span>
                                   Buyer Orders: {buyerStat?.activeOrders || 0} (Earned{' '}
@@ -2159,6 +2198,12 @@ export function AdminDashboard({
                                   <span>
                                     Seller Sales: {formatINR(sellerStat.grossSales)} (Commission{' '}
                                     {formatINR(sellerStat.platformEarned)})
+                                  </span>
+                                )}
+                                {store && (
+                                  <span>
+                                    Listings:{' '}
+                                    {allProducts.filter((p) => p.sellerId === user.uid).length}
                                   </span>
                                 )}
                               </div>
@@ -2611,7 +2656,13 @@ export function AdminDashboard({
             {/* ==================== TAB: VENDOR GOVERNMENT PROOFS (KYC) ==================== */}
             {activeTab === 'kyc' && (
               <GlossyViewTransition key="admin-kyc" sweep={false}>
-                <AdminKycReviewPanel onNotify={onNotify} />
+                <AdminKycReviewPanel
+                  allUsers={allUsers}
+                  allSellers={allSellers}
+                  allProducts={allProducts}
+                  allOrders={allOrders}
+                  onNotify={onNotify}
+                />
               </GlossyViewTransition>
             )}
 

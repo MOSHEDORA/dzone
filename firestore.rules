@@ -126,14 +126,27 @@ service cloud.firestore {
         && data.addedAt is timestamp;
     }
 
+    function isValidRegisteredCategories(cats) {
+      return cats is list
+        && cats.size() >= 1
+        && cats.size() <= 12
+        && cats[0] is string
+        && cats.hasOnly([
+          'Apparel & Fashion', 'Electronics & Audio', 'Groceries & Essentials',
+          'Mobiles & Tablets', 'TVs & Appliances', 'Home & Kitchen',
+          'Beauty & Personal Care', 'Furniture & Decor', 'Sports & Mobility',
+          'Toys & Baby Care', 'Health & Wellness', 'Books, Stationery & Auto'
+        ]);
+    }
+
     function isValidSellerStore(data) {
       return data.keys().hasAll([
           'sellerId', 'storeName', 'tagline', 'categoryFocus', 'city',
           'gstVerified', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'sellerId', 'storeName', 'tagline', 'categoryFocus', 'city',
-          'gstVerified', 'createdAt', 'updatedAt'
+          'sellerId', 'storeName', 'tagline', 'categoryFocus', 'registeredCategories',
+          'city', 'gstVerified', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.sellerId)
         && data.sellerId == request.auth.uid
@@ -148,6 +161,7 @@ service cloud.firestore {
           'Ethnic Couture', 'Western & Contemporary', 'Menswear Tailoring',
           'Streetwear & Denim', 'All Apparel'
         ]
+        && (!('registeredCategories' in data) || isValidRegisteredCategories(data.registeredCategories))
         && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
         && data.gstVerified is bool
         && data.createdAt is timestamp
@@ -571,13 +585,13 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'storeName', 'tagline', 'categoryFocus', 'city', 'gstVerified', 'updatedAt'
+          'storeName', 'tagline', 'categoryFocus', 'registeredCategories', 'city', 'gstVerified', 'updatedAt'
         ]);
       allow delete: if false;
 
-      // 2a. Private Seller Payout & Banking Profile (Strictly Owner-Only, Master Gate)
+      // 2a. Private Seller Payout & Banking Profile (Owner + Admin Read, Owner-Only Write)
       match /payoutProfile/{profileId} {
-        allow get: if isValidId(sellerId) && isValidId(profileId) && isOwner(sellerId);
+        allow get: if isValidId(sellerId) && isValidId(profileId) && (isOwner(sellerId) || isAdmin());
         allow list: if false;
         allow create: if isVerifiedUser()
           && isValidId(sellerId)
@@ -1278,6 +1292,156 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if canUpdateSupportTicket(ticketId);
+      allow delete: if false;
+    }
+
+    // ==================== VENDOR GOVERNMENT PROOF (KYC) ====================
+    function isValidKycProofType(t) {
+      return t in [
+        'Aadhaar Card',
+        'PAN Card',
+        'Driving Licence',
+        'Passport',
+        'Voter ID',
+        'GST / Udyam Registration'
+      ];
+    }
+
+    function isValidVendorKycDocument(d) {
+      return d.keys().hasAll([
+          'documentId', 'userId', 'vendorRole', 'fileName',
+          'mimeType', 'dataUrl', 'sizeBytes', 'uploadedAt'
+        ])
+        && d.keys().hasOnly([
+          'documentId', 'userId', 'vendorRole', 'fileName',
+          'mimeType', 'dataUrl', 'sizeBytes', 'uploadedAt'
+        ])
+        && isValidId(d.documentId)
+        && isValidId(d.userId)
+        && d.vendorRole in ['seller', 'service_supplier']
+        && d.fileName is string && d.fileName.size() >= 1 && d.fileName.size() <= 180
+        && d.mimeType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+        && d.dataUrl is string
+        && d.dataUrl.size() >= 20
+        && d.dataUrl.size() <= 760000
+        && d.dataUrl.matches('^data:(image/(jpeg|png|webp)|application/pdf);base64,[A-Za-z0-9+/=]+$')
+        && d.sizeBytes is int && d.sizeBytes >= 1 && d.sizeBytes <= 1048576
+        && d.uploadedAt is timestamp;
+    }
+
+    function isValidVendorKyc(d) {
+      return d.keys().hasAll([
+          'kycId', 'userId', 'userEmail', 'vendorRole', 'businessName', 'legalName',
+          'proofType', 'proofNumber', 'proofNumberMasked', 'secondaryProofType',
+          'secondaryProofNumber', 'secondaryProofNumberMasked', 'documentId',
+          'documentFileName', 'documentMimeType', 'documentSizeBytes', 'status',
+          'reviewNote', 'reviewedByEmail', 'reviewedAt', 'submittedAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'kycId', 'userId', 'userEmail', 'vendorRole', 'businessName', 'legalName',
+          'proofType', 'proofNumber', 'proofNumberMasked', 'secondaryProofType',
+          'secondaryProofNumber', 'secondaryProofNumberMasked', 'documentId',
+          'documentFileName', 'documentMimeType', 'documentSizeBytes', 'status',
+          'reviewNote', 'reviewedByEmail', 'reviewedAt', 'submittedAt', 'updatedAt'
+        ])
+        && isValidId(d.kycId)
+        && isValidId(d.userId)
+        && d.userEmail is string && d.userEmail.size() <= 160
+        && d.vendorRole in ['seller', 'service_supplier']
+        && d.businessName is string && d.businessName.size() >= 1 && d.businessName.size() <= 120
+        && d.legalName is string && d.legalName.size() >= 1 && d.legalName.size() <= 100
+        && isValidKycProofType(d.proofType)
+        && d.proofNumber is string && d.proofNumber.size() >= 4 && d.proofNumber.size() <= 40
+        && d.proofNumberMasked is string && d.proofNumberMasked.size() >= 4 && d.proofNumberMasked.size() <= 40
+        && d.secondaryProofType is string && (d.secondaryProofType == '' || isValidKycProofType(d.secondaryProofType))
+        && d.secondaryProofNumber is string && d.secondaryProofNumber.size() <= 40
+        && d.secondaryProofNumberMasked is string && d.secondaryProofNumberMasked.size() <= 40
+        && isValidId(d.documentId)
+        && d.documentFileName is string && d.documentFileName.size() >= 1 && d.documentFileName.size() <= 180
+        && d.documentMimeType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+        && d.documentSizeBytes is int && d.documentSizeBytes >= 1 && d.documentSizeBytes <= 1048576
+        && d.status in ['pending_review', 'verified', 'rejected']
+        && d.reviewNote is string && d.reviewNote.size() <= 500
+        && d.reviewedByEmail is string && d.reviewedByEmail.size() <= 160
+        && d.reviewedAt is string && d.reviewedAt.size() <= 40
+        && d.submittedAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function canUpdateVendorKyc(kycId) {
+      return isVerifiedUser()
+        && isValidId(kycId)
+        && isValidVendorKyc(incoming())
+        && incoming().kycId == existing().kycId
+        && incoming().userId == existing().userId
+        && incoming().vendorRole == existing().vendorRole
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Admin approves or rejects verification
+          (
+            isAdmin()
+            && incoming().submittedAt == existing().submittedAt
+            && incoming().status in ['pending_review', 'verified', 'rejected']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reviewNote', 'reviewedByEmail', 'reviewedAt', 'updatedAt'
+            ])
+          )
+          // Action 2: Vendor re-uploads or updates their Government Proof (resets to pending_review)
+          || (
+            existing().userId == request.auth.uid
+            && incoming().status == 'pending_review'
+            && incoming().reviewNote == ''
+            && incoming().reviewedByEmail == ''
+            && incoming().reviewedAt == ''
+            && incoming().submittedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'userEmail', 'businessName', 'legalName', 'proofType', 'proofNumber',
+              'proofNumberMasked', 'secondaryProofType', 'secondaryProofNumber',
+              'secondaryProofNumberMasked', 'documentId', 'documentFileName',
+              'documentMimeType', 'documentSizeBytes', 'status', 'reviewNote',
+              'reviewedByEmail', 'reviewedAt', 'submittedAt', 'updatedAt'
+            ])
+            && exists(/databases/$(database)/documents/vendorKycDocuments/$(incoming().documentId))
+          )
+        );
+    }
+
+    // 15. Private Vendor KYC Proof Documents (Strictly Owner + Admin Only, Immutable)
+    match /vendorKycDocuments/{documentId} {
+      allow get: if isSignedIn()
+        && isValidId(documentId)
+        && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(documentId)
+        && isValidVendorKycDocument(incoming())
+        && incoming().documentId == documentId
+        && incoming().userId == request.auth.uid
+        && incoming().uploadedAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 16. Vendor Government Proof (KYC) Submissions (Strictly Owner + Admin Only)
+    match /vendorKyc/{kycId} {
+      allow get: if isSignedIn()
+        && isValidId(kycId)
+        && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn()
+        && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(kycId)
+        && isValidVendorKyc(incoming())
+        && incoming().kycId == kycId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending_review'
+        && incoming().reviewNote == ''
+        && incoming().reviewedByEmail == ''
+        && incoming().reviewedAt == ''
+        && incoming().submittedAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/vendorKycDocuments/$(incoming().documentId));
+      allow update: if canUpdateVendorKyc(kycId);
       allow delete: if false;
     }
   }

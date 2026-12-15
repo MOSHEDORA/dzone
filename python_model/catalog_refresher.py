@@ -40,6 +40,20 @@ try:
 except Exception:
     EXTRA_MARKETPLACE_CATALOG = []
 
+try:
+    from expanded_brand_catalog import EXPANDED_BRAND_CATALOG
+except Exception:
+    EXPANDED_BRAND_CATALOG = []
+
+try:
+    from github_public_datasets import (
+        fetch_all_github_public_datasets,
+        search_github_public_datasets,
+    )
+except Exception:
+    fetch_all_github_public_datasets = None  # type: ignore
+    search_github_public_datasets = None  # type: ignore
+
 DATA_DIR = os.path.join(BASE_DIR, "data")
 CATALOG_PATH = os.path.join(DATA_DIR, "live_online_catalog.json")
 IMAGE_CACHE_PATH = os.path.join(DATA_DIR, "product_image_cache.json")
@@ -1835,7 +1849,11 @@ def refresh_online_catalog(
     now_iso = now.isoformat()
     today_str = now.strftime("%Y-%m-%d")
 
-    all_verified_base = list(VERIFIED_BRAND_CATALOG) + list(EXTRA_MARKETPLACE_CATALOG)
+    all_verified_base = (
+        list(VERIFIED_BRAND_CATALOG)
+        + list(EXTRA_MARKETPLACE_CATALOG)
+        + list(EXPANDED_BRAND_CATALOG)
+    )
     cached = load_cached_catalog()
     if (
         not force
@@ -1862,6 +1880,20 @@ def refresh_online_catalog(
             except Exception:
                 continue
 
+    # Fetch real Indian medicines & multi-category retail datasets from public GitHub repositories
+    github_items: List[Dict[str, Any]] = []
+    if fetch_all_github_public_datasets is not None:
+        try:
+            gh_sources, gh_products = fetch_all_github_public_datasets(
+                now_iso=now_iso,
+                today_str=today_str,
+                force_download=False,
+            )
+            sources_checked.extend(gh_sources)
+            github_items.extend(gh_products)
+        except Exception:
+            pass
+
     # Merge grounded items from server web search if supplied
     grounded_valid: List[Dict[str, Any]] = []
     if extra_grounded_products:
@@ -1869,6 +1901,7 @@ def refresh_online_catalog(
             if isinstance(raw, dict):
                 norm = normalize_external_item(raw, now_iso)
                 if norm:
+                    norm["autoDiscovered"] = True
                     grounded_valid.append(norm)
         if grounded_valid:
             sources_checked.append(
@@ -1882,50 +1915,71 @@ def refresh_online_catalog(
                 }
             )
 
-    # Preserve previously discovered live launches from earlier days so catalog grows daily
+    # Preserve previously discovered live launches & auto-added models so catalog grows permanently
     prior_live: List[Dict[str, Any]] = []
     if cached and isinstance(cached.get("products"), list):
         for p in cached["products"]:
-            if isinstance(p, dict) and p.get("isNewLaunch") and int(p.get("mrp") or 0) > 0:
+            if (
+                isinstance(p, dict)
+                and (p.get("isNewLaunch") or p.get("autoDiscovered"))
+                and int(p.get("mrp") or 0) > 0
+            ):
                 prior_live.append(p)
 
-    # Deduplicate by normalized (brand + first 5 words of title)
+    # Deduplicate by normalized (brand + first 7 words of title) so variants like 128GB vs 256GB stay distinct
     seen_keys: set[str] = set()
     final_products: List[Dict[str, Any]] = []
 
-    def add_unique(item: Dict[str, Any]) -> None:
-        title_key = re.sub(r"[^a-z0-9]+", "", " ".join(str(item.get("title", "")).lower().split()[:5]))
+    def make_dedup_key(item: Dict[str, Any]) -> str:
+        title_key = re.sub(r"[^a-z0-9]+", "", " ".join(str(item.get("title", "")).lower().split()[:8]))
         brand_key = re.sub(r"[^a-z0-9]+", "", str(item.get("brand", "")).lower())
-        dedup = f"{brand_key}:{title_key[:28]}"
-        if not title_key or dedup in seen_keys:
-            return
+        return f"{brand_key}:{title_key[:44]}"
+
+    def add_unique(item: Dict[str, Any]) -> bool:
+        dedup = make_dedup_key(item)
+        if dedup.endswith(":") or dedup in seen_keys:
+            return False
         seen_keys.add(dedup)
         item.setdefault("lastRefreshedAt", now_iso)
         item.setdefault("isNewLaunch", False)
         if not item.get("marketplaces"):
             item["marketplaces"] = default_marketplaces_for_category(str(item.get("category") or ""))
         final_products.append(item)
+        return True
 
     # 1. Newly grounded live launches & live RSS brand launches first
     for item in grounded_valid:
         add_unique(item)
     for item in live_discovered:
         add_unique(item)
-    for item in prior_live[:30]:
+    for item in prior_live[:500]:
         add_unique(item)
 
-    # 2. Full verified real Indian marketplace catalog (Amazon, Flipkart, Myntra, Meesho, Nykaa, BigBasket, JioMart)
+    # 2. Full verified real multi-brand Indian product catalog
     for base in all_verified_base:
         copy_item = dict(base)
-        copy_item["brandWebsite"] = base["sourceUrl"]
+        copy_item["brandWebsite"] = base.get("sourceUrl", "")
         copy_item["publishedAt"] = today_str
         copy_item["isNewLaunch"] = False
         copy_item["lastRefreshedAt"] = now_iso
         add_unique(copy_item)
 
-    # 3. Resolve & cache real online retail product images for every product in parallel
-    enrich_products_with_real_images(final_products, max_fetch=180)
+    # 3. Public GitHub open-source datasets (Indian medicines, groceries, mobiles & multi-category retail)
+    for gh_item in github_items:
+        add_unique(gh_item)
 
+    # 4. Apply cached real product images + fetch missing batch in parallel
+    enrich_products_with_real_images(final_products, max_fetch=120)
+
+    return _build_and_save_payload(final_products, sources_checked, now_iso, today_str)
+
+
+def _build_and_save_payload(
+    final_products: List[Dict[str, Any]],
+    sources_checked: List[Dict[str, Any]],
+    now_iso: str,
+    today_str: str,
+) -> Dict[str, Any]:
     new_launches_count = sum(1 for p in final_products if p.get("isNewLaunch"))
     images_resolved_count = sum(1 for p in final_products if bool(p.get("imageUrl")))
     category_counts: Dict[str, int] = {cat: 0 for cat in VALID_CATEGORIES}
@@ -1937,8 +1991,8 @@ def refresh_online_catalog(
     payload: Dict[str, Any] = {
         "lastRefreshedAt": now_iso,
         "lastRefreshDate": today_str,
-        "refreshSchedule": "Daily (Automatic every 24 hours + On-Demand)",
-        "engine": "Python Online Marketplace & Brand Catalog Refresher",
+        "refreshSchedule": "Daily (Automatic every 24 hours + On-Demand Auto-Add)",
+        "engine": "Python Online Brand Catalog Engine",
         "sourcesChecked": sources_checked,
         "totalProducts": len(final_products),
         "newLaunchesCount": new_launches_count,
@@ -1948,6 +2002,111 @@ def refresh_online_catalog(
     }
     save_catalog_atomic(payload)
     return payload
+
+
+def upsert_products_to_catalog(new_raw_products: List[Dict[str, Any]]) -> Dict[str, Any]:
+    now = datetime.datetime.now(datetime.timezone.utc)
+    now_iso = now.isoformat()
+    today_str = now.strftime("%Y-%m-%d")
+
+    cached = load_cached_catalog()
+    if not cached or not isinstance(cached.get("products"), list):
+        cached = refresh_online_catalog(force=False)
+
+    existing_products: List[Dict[str, Any]] = list(cached.get("products") or [])
+    sources_checked: List[Dict[str, Any]] = list(cached.get("sourcesChecked") or [])
+
+    seen_keys: set[str] = set()
+    for p in existing_products:
+        title_key = re.sub(r"[^a-z0-9]+", "", " ".join(str(p.get("title", "")).lower().split()[:8]))
+        brand_key = re.sub(r"[^a-z0-9]+", "", str(p.get("brand", "")).lower())
+        seen_keys.add(f"{brand_key}:{title_key[:44]}")
+
+    added_items: List[Dict[str, Any]] = []
+    for raw in new_raw_products:
+        if not isinstance(raw, dict):
+            continue
+        norm = normalize_external_item(raw, now_iso)
+        if not norm:
+            continue
+        title_key = re.sub(r"[^a-z0-9]+", "", " ".join(str(norm.get("title", "")).lower().split()[:8]))
+        brand_key = re.sub(r"[^a-z0-9]+", "", str(norm.get("brand", "")).lower())
+        dedup = f"{brand_key}:{title_key[:44]}"
+        if dedup.endswith(":") or dedup in seen_keys:
+            continue
+        seen_keys.add(dedup)
+        norm["autoDiscovered"] = True
+        norm["isNewLaunch"] = False
+        added_items.append(norm)
+
+    if added_items:
+        enrich_products_with_real_images(added_items, max_fetch=len(added_items))
+        merged = added_items + existing_products
+        payload = _build_and_save_payload(merged, sources_checked, now_iso, today_str)
+    else:
+        payload = cached
+
+    return {
+        "ok": True,
+        "addedCount": len(added_items),
+        "addedProducts": added_items,
+        "totalProducts": payload.get("totalProducts", len(payload.get("products") or [])),
+        "catalog": payload,
+    }
+
+
+def resolve_images_for_ids(product_ids: Optional[List[str]] = None, batch_limit: int = 32) -> Dict[str, Any]:
+    now = datetime.datetime.now(datetime.timezone.utc)
+    now_iso = now.isoformat()
+    today_str = now.strftime("%Y-%m-%d")
+
+    cached = load_cached_catalog()
+    if not cached or not isinstance(cached.get("products"), list):
+        return {"ok": True, "updatedCount": 0, "remainingWithoutImages": 0, "images": {}}
+
+    products: List[Dict[str, Any]] = list(cached.get("products") or [])
+    id_set = set(str(x) for x in (product_ids or []) if x)
+
+    targets: List[Dict[str, Any]] = []
+    if id_set:
+        for p in products:
+            if str(p.get("id") or "") in id_set and not p.get("imageUrl"):
+                targets.append(p)
+    else:
+        for p in products:
+            if not p.get("imageUrl"):
+                targets.append(p)
+            if len(targets) >= batch_limit:
+                break
+
+    targets = targets[:batch_limit]
+    resolved_map: Dict[str, Dict[str, str]] = {}
+
+    if targets:
+        enrich_products_with_real_images(targets, max_fetch=len(targets))
+        for p in targets:
+            pid = str(p.get("id") or "")
+            if pid and p.get("imageUrl"):
+                resolved_map[pid] = {
+                    "imageUrl": str(p.get("imageUrl") or ""),
+                    "fallbackImageUrl": str(p.get("fallbackImageUrl") or ""),
+                }
+
+    if resolved_map:
+        _build_and_save_payload(
+            products,
+            list(cached.get("sourcesChecked") or []),
+            cached.get("lastRefreshedAt") or now_iso,
+            cached.get("lastRefreshDate") or today_str,
+        )
+
+    remaining = sum(1 for p in products if not p.get("imageUrl"))
+    return {
+        "ok": True,
+        "updatedCount": len(resolved_map),
+        "remainingWithoutImages": remaining,
+        "images": resolved_map,
+    }
 
 
 def main() -> None:
@@ -1961,6 +2120,7 @@ def main() -> None:
                     "ok": True,
                     "lastRefreshedAt": result["lastRefreshedAt"],
                     "totalProducts": result["totalProducts"],
+                    "imagesResolvedCount": result.get("imagesResolvedCount", 0),
                     "newLaunchesCount": result["newLaunchesCount"],
                     "sourcesChecked": result["sourcesChecked"],
                 },
@@ -1978,6 +2138,37 @@ def main() -> None:
         force = bool(req.get("force", True))
         data = refresh_online_catalog(extra_grounded_products=extra, force=force)
         print(json.dumps(data, ensure_ascii=False))
+        return
+
+    if action == "upsert_products":
+        items = req.get("products") if isinstance(req.get("products"), list) else []
+        result = upsert_products_to_catalog(items)
+        print(json.dumps(result, ensure_ascii=False))
+        return
+
+    if action == "search_github":
+        q = str(req.get("query") or "").strip()
+        cat = str(req.get("category") or "").strip()
+        limit = max(1, min(40, int(req.get("limit") or 20)))
+        found = (
+            search_github_public_datasets(query=q, category=cat, max_items=limit)
+            if search_github_public_datasets is not None
+            else []
+        )
+        result = upsert_products_to_catalog(found) if found else {
+            "ok": True,
+            "addedCount": 0,
+            "addedProducts": [],
+            "totalProducts": 0,
+        }
+        print(json.dumps(result, ensure_ascii=False))
+        return
+
+    if action == "resolve_images":
+        ids = req.get("productIds") if isinstance(req.get("productIds"), list) else None
+        limit = int(req.get("batchLimit") or 32)
+        result = resolve_images_for_ids(product_ids=ids, batch_limit=max(1, min(60, limit)))
+        print(json.dumps(result, ensure_ascii=False))
         return
 
     # Default: return cached catalog if refreshed today, otherwise auto-refresh live!
