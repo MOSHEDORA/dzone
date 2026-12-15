@@ -1,1 +1,2 @@
-# D-Zone Python backend uses Python 3 standard library only (no third-party pip packages required).
+# Pure-Python CA certificate bundle; also ensures Vercel's Python builder initializes .venv/lib cleanly.
+certifi>=2024.0.0
