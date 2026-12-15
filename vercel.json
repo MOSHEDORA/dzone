@@ -7,22 +7,22 @@
       "maxDuration": 30,
       "includeFiles": "data/**"
     },
-    "api/py_catalog.py": {
+    "api/py_backend.py": {
       "maxDuration": 60,
-      "includeFiles": "{python_model/**,data/**}"
-    },
-    "api/py_engine.py": {
-      "maxDuration": 30,
       "includeFiles": "{python_model/**,data/**}"
     }
   },
   "rewrites": [
     {
       "source": "/api/catalog/:route*",
-      "destination": "/api/py_catalog?route=:route*"
+      "destination": "/api/py_backend?route=catalog/:route*"
     },
     {
-      "source": "/api/((?!py_catalog|py_engine).*)",
+      "source": "/api/py_engine",
+      "destination": "/api/py_backend?route=engine"
+    },
+    {
+      "source": "/api/((?!py_backend|py_engine).*)",
       "destination": "/api/index"
     },
     {
