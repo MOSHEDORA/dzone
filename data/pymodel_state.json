@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "trained_epochs": 36,
-  "total_events": 24,
-  "last_trained_at": "2026-12-15T13:30:39Z",
+  "trained_epochs": 38,
+  "total_events": 25,
+  "last_trained_at": "2026-12-15T17:32:08Z",
   "doc_counts": {
     "Groceries & Essentials": 1,
     "Mobiles & Tablets": 1,
@@ -18,7 +18,7 @@
     "Books, Stationery & Auto": 1,
     "Women's Salon & Spa": 1,
     "Men's Salon & Grooming": 1,
-    "AC & Appliance Repair": 2,
+    "AC & Appliance Repair": 3,
     "Cleaning & Pest Control": 1,
     "Electrician, Plumber & Carpenter": 1,
     "Home Painting & Waterproofing": 1,
@@ -323,7 +323,7 @@
       "salon": 1
     },
     "AC & Appliance Repair": {
-      "ac": 1,
+      "ac": 2,
       "service": 1,
       "foam": 2,
       "jet": 2,
@@ -337,7 +337,7 @@
       "microwave": 1,
       "chimney": 1,
       "appliance": 1,
-      "repair": 1,
+      "repair": 2,
       "cleaning": 1
     },
     "Cleaning & Pest Control": {
@@ -527,7 +527,7 @@
     "microwave": 2,
     "air": 1,
     "conditioner": 2,
-    "ac": 2,
+    "ac": 3,
     "inverter": 1,
     "cooler": 1,
     "geyser": 1,
@@ -663,7 +663,7 @@
     "window": 1,
     "chimney": 1,
     "appliance": 1,
-    "repair": 3,
+    "repair": 4,
     "deep": 1,
     "cleaning": 2,
     "bathroom": 1,
@@ -781,7 +781,8 @@
   },
   "search_counts": {
     "broken phone screen bike puncture": 1,
-    "cotton kurti hyderabad": 1
+    "cotton kurti hyderabad": 1,
+    "ac repair": 1
   },
   "activity_counts": {
     "geo_vendor_dispatch:post": 6,
@@ -832,6 +833,7 @@
     "ui_employeeappteamdispatchpanel": 2,
     "ui_geobroadcastradarcard": 2,
     "ui_governmentproofsection": 2,
+    "ui_partnerapprovalgate": 2,
     "ui_pythonserviceapplycard": 2,
     "ui_registersellercategorymodal": 2,
     "ui_rolesidebarlayout": 2,
@@ -846,7 +848,6 @@
     "api_payments": 2,
     "data_live_online_catalog": 3,
     "data_product_image_cache": 2,
-    "data_vendor_locations": 3,
     "geo_vendor_dispatch": 6
   },
   "feature_word_counts": {
@@ -1485,6 +1486,13 @@
       "governmentproofsection": 2,
       "tsx": 2
     },
+    "ui_partnerapprovalgate": {
+      "partner": 2,
+      "approval": 2,
+      "gate": 2,
+      "partnerapprovalgate": 2,
+      "tsx": 2
+    },
     "ui_pythonserviceapplycard": {
       "python": 2,
       "service": 2,
@@ -1645,27 +1653,6 @@
       "feature": 2,
       "json": 2
     },
-    "data_vendor_locations": {
-      "vendor": 4,
-      "locations": 4,
-      "data": 2,
-      "feature": 2,
-      "json": 2,
-      "pb6i4k4uzdumbxc4dr3goyr5drb2": 1,
-      "seller": 1,
-      "asdasaasd": 1,
-      "moshe": 1,
-      "ravikampadu": 1,
-      "kakinada": 1,
-      "google": 1,
-      "maps": 1,
-      "2026": 1,
-      "12": 1,
-      "15t13": 1,
-      "24": 1,
-      "53": 1,
-      "539z": 1
-    },
     "geo_vendor_dispatch": {
       "post": 6,
       "api": 6,
@@ -1673,7 +1660,7 @@
     }
   },
   "feature_vocab": {
-    "12": 12,
+    "12": 11,
     "department": 6,
     "storefront": 6,
     "catalog": 29,
@@ -1755,7 +1742,7 @@
     "apply": 8,
     "agent": 18,
     "instant": 3,
-    "partner": 6,
+    "partner": 8,
     "onboarding": 12,
     "starter": 3,
     "package": 3,
@@ -1862,7 +1849,7 @@
     "categorize": 3,
     "fill": 3,
     "fields": 3,
-    "seller": 44,
+    "seller": 43,
     "payout": 9,
     "settlements": 3,
     "operations": 6,
@@ -2020,7 +2007,7 @@
     "ref": 3,
     "rpl": 3,
     "requests": 7,
-    "approval": 3,
+    "approval": 5,
     "triggers": 3,
     "automatically": 6,
     "replacements": 3,
@@ -2090,13 +2077,13 @@
     "bayes": 6,
     "tf": 6,
     "idf": 6,
-    "feature": 15,
+    "feature": 13,
     "future": 3,
     "discovery": 6,
     "across": 3,
     "components": 3,
     "api": 80,
-    "data": 9,
+    "data": 7,
     "stores": 3,
     "real": 3,
     "searches": 3,
@@ -2113,7 +2100,7 @@
     "government": 6,
     "proofs": 4,
     "adminkycreviewpanel": 2,
-    "tsx": 24,
+    "tsx": 26,
     "autocomplete": 2,
     "input": 2,
     "autocompleteinput": 2,
@@ -2128,6 +2115,8 @@
     "proof": 2,
     "section": 2,
     "governmentproofsection": 2,
+    "gate": 2,
+    "partnerapprovalgate": 2,
     "pythonserviceapplycard": 2,
     "register": 4,
     "another": 4,
@@ -2144,7 +2133,7 @@
     "site": 2,
     "footer": 2,
     "sitefooter": 2,
-    "vendor": 12,
+    "vendor": 8,
     "nearby": 4,
     "alerts": 2,
     "panel": 2,
@@ -2179,30 +2168,19 @@
     "attach": 2,
     "my": 2,
     "webhook": 2,
-    "json": 6,
-    "2026": 3,
+    "json": 4,
+    "2026": 2,
     "15t09": 1,
     "56": 1,
     "27": 1,
     "952555": 1,
     "00": 2,
     "15": 1,
-    "24": 2,
+    "24": 1,
     "hours": 1,
     "demand": 1,
     "brand": 1,
     "cache": 4,
-    "locations": 4,
-    "pb6i4k4uzdumbxc4dr3goyr5drb2": 1,
-    "asdasaasd": 1,
-    "moshe": 1,
-    "ravikampadu": 1,
-    "kakinada": 1,
-    "google": 1,
-    "maps": 1,
-    "15t13": 1,
-    "53": 1,
-    "539z": 1,
     "id": 12,
     "mode": 3
   },
@@ -2231,7 +2209,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "home_services": {
@@ -2255,7 +2233,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "conversational_agent": {
@@ -2278,7 +2256,7 @@
       ],
       "runtimeEvents": 3,
       "trainedSamples": 4,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "seller_hub": {
@@ -2305,7 +2283,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "assisted_medicines_kirana": {
@@ -2331,7 +2309,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "customer_support_sla": {
@@ -2357,7 +2335,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "delivery_boy_dispatch": {
@@ -2384,7 +2362,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "reviews_seller_score": {
@@ -2412,7 +2390,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "refunds_replacements": {
@@ -2439,7 +2417,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "cancellations_auto_reply": {
@@ -2465,7 +2443,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "admin_employee_rbac": {
@@ -2493,7 +2471,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "internal_python_ml": {
@@ -2522,7 +2500,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": false
     },
     "ui_adminkycreviewpanel": {
@@ -2540,7 +2518,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "ui_employeeappteamdispatchpanel": {
@@ -2558,7 +2536,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "ui_geobroadcastradarcard": {
@@ -2576,7 +2554,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "ui_governmentproofsection": {
@@ -2594,7 +2572,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "ui_serviceprovidersrapidomap": {
@@ -2612,7 +2590,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "ui_sitefooter": {
@@ -2630,7 +2608,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "ui_vendornearbyalertspanel": {
@@ -2648,7 +2626,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "ui_vendorrapidoalertoverlay": {
@@ -2666,7 +2644,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "api_geo_dispatch": {
@@ -2698,7 +2676,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 12,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "api_kyc": {
@@ -2723,7 +2701,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 5,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "ui_pythonserviceapplycard": {
@@ -2741,7 +2719,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "data_vendor_locations": {
@@ -2777,7 +2755,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "ui_registersellercategorymodal": {
@@ -2795,7 +2773,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "ui_rolesidebarlayout": {
@@ -2813,7 +2791,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "api_health": {
@@ -2831,7 +2809,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "api_catalog": {
@@ -2856,7 +2834,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 5,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "api_payments": {
@@ -2882,7 +2860,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 6,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "data_live_online_catalog": {
@@ -2900,7 +2878,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 2,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "data_product_image_cache": {
@@ -2918,7 +2896,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 2,
-      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
       "autoDiscovered": true
     },
     "geo_vendor_dispatch": {
@@ -2938,10 +2916,28 @@
       "trainedSamples": 6,
       "lastTrainedAt": "2026-12-15T13:24:53Z",
       "autoDiscovered": true
+    },
+    "ui_partnerapprovalgate": {
+      "featureId": "ui_partnerapprovalgate",
+      "name": "Partner Approval Gate",
+      "domain": "Auto-Discovered UI Feature",
+      "source": "auto_discovered_component",
+      "components": [
+        "PartnerApprovalGate.tsx"
+      ],
+      "endpoints": [],
+      "dataStores": [],
+      "capabilities": [
+        "Auto-discovered module from PartnerApprovalGate.tsx"
+      ],
+      "runtimeEvents": 0,
+      "trainedSamples": 1,
+      "lastTrainedAt": "2026-12-15T17:32:08Z",
+      "autoDiscovered": true
     }
   },
-  "feature_fingerprint": "aa4a42407af7ded53dbdfe80",
-  "last_feature_sync_at": "2026-12-15T13:30:36Z",
+  "feature_fingerprint": "0ca901be02337e422ed7715b",
+  "last_feature_sync_at": "2026-12-15T17:32:08Z",
   "auto_discovered_count": 20,
   "ops_snapshot_metrics": {
     "support": {
@@ -2993,7 +2989,7 @@
       "adminsCount": 1,
       "employeesCount": 0
     },
-    "customStoresCount": 3
+    "customStoresCount": 2
   },
   "recent_feature_events": [
     {

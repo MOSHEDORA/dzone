@@ -384,17 +384,59 @@ export function ServiceBuyerView({
         }
       }
 
-      const pyRes = await runPythonSmartSearch({
-        query: searchInput.trim(),
-        mode: 'service',
-        category: selectedCategory === 'All' ? '' : selectedCategory,
-        city: resolvedCity,
-        areaName: resolvedArea,
-        postalCode: resolvedPin,
-        lat: nextLat,
-        lng: nextLng,
-        hasCoords: nextHasCoords,
-      });
+      let pyRes: PythonSmartSearchResponse;
+      try {
+        pyRes = await runPythonSmartSearch({
+          query: searchInput.trim(),
+          mode: 'service',
+          category: selectedCategory === 'All' ? '' : selectedCategory,
+          city: resolvedCity,
+          areaName: resolvedArea,
+          postalCode: resolvedPin,
+          lat: nextLat,
+          lng: nextLng,
+          hasCoords: nextHasCoords,
+        });
+      } catch {
+        const cleanQ = searchInput.trim();
+        const budgetMatch = cleanQ
+          .toLowerCase()
+          .match(/\b(?:under|below|within|max|upto|up\s*to|less\s*than)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})\b/);
+        const parsedBudget = budgetMatch ? Number(budgetMatch[1]) : null;
+        const primaryCat = selectedCategory === 'All' ? '' : selectedCategory;
+        const keywords = Array.from(
+          new Set(
+            cleanQ
+              .toLowerCase()
+              .replace(/[^a-z0-9\s]/g, ' ')
+              .split(/\s+/)
+              .filter((w) => w.length >= 2 && !/^\d+$/.test(w))
+          )
+        ).slice(0, 8);
+        pyRes = {
+          ok: true,
+          mode: 'service',
+          query: cleanQ,
+          primaryCategory: primaryCat,
+          matchedCategories: primaryCat ? [{ category: primaryCat, confidence: 0.99 }] : [],
+          extractedKeywords: keywords,
+          detectedMaxPrice:
+            parsedBudget && parsedBudget >= 20 && parsedBudget <= 500000 ? parsedBudget : null,
+          summary: primaryCat
+            ? `Showing nearby ${primaryCat} specialists near ${[resolvedArea, resolvedCity, resolvedPin].filter(Boolean).join(', ') || 'your location'}.`
+            : `Showing nearby specialists near ${[resolvedArea, resolvedCity, resolvedPin].filter(Boolean).join(', ') || 'your location'}.`,
+          resolvedLocation: {
+            city: resolvedCity,
+            areaName: resolvedArea,
+            postalCode: resolvedPin,
+            lat: nextHasCoords ? nextLat : 0,
+            lng: nextHasCoords ? nextLng : 0,
+            hasCoords: nextHasCoords,
+            coordsSource: nextHasCoords ? 'gps' : 'default',
+          },
+          nearbyVendorMatches: [],
+        };
+      }
 
       setPythonResult(pyRes);
 
@@ -429,9 +471,11 @@ export function ServiceBuyerView({
       setWizardStep(3);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setStepError(
-        err instanceof Error ? err.message : 'Unable to complete nearby search right now.'
-      );
+      const msg =
+        err instanceof Error && err.message && err.message !== '[object Object]'
+          ? err.message
+          : 'Unable to complete nearby search right now. Please try again.';
+      setStepError(msg);
     } finally {
       setSearchingPython(false);
     }

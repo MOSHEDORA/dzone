@@ -43,6 +43,23 @@ function notifyGmpQuotaExceeded(): void {
   }
 }
 
+function extractGeoErrorMessage(raw: unknown, fallback: string): string {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed && trimmed !== '[object Object]') return trimmed;
+  }
+  if (raw && typeof raw === 'object') {
+    const rec = raw as Record<string, unknown>;
+    const candidate =
+      (typeof rec.message === 'string' && rec.message.trim()) ||
+      (typeof rec.error === 'string' && rec.error.trim()) ||
+      (typeof rec.code === 'string' && rec.code.trim()) ||
+      '';
+    if (candidate && candidate !== '[object Object]') return candidate;
+  }
+  return fallback;
+}
+
 export async function reverseGeocodeCoordinates(
   lat: number,
   lng: number
@@ -163,7 +180,9 @@ export async function detectLocationSmart(hint?: {
   }
 
   if (!res.ok || typeof data.lat !== 'number' || typeof data.lng !== 'number') {
-    throw new Error(data.error || 'Enter your City & PIN code to lock your location.');
+    throw new Error(
+      extractGeoErrorMessage(data.error, 'Enter your City & PIN code to lock your location.')
+    );
   }
 
   const resolvedCity = data.city || hintCity;
@@ -265,7 +284,7 @@ export async function fetchOnlineGeoVendors(
     notifyGmpQuotaExceeded();
   }
   if (!res.ok) {
-    throw new Error(data.error || 'Unable to load nearby online vendors.');
+    throw new Error(extractGeoErrorMessage(data.error, 'Unable to load nearby online vendors.'));
   }
   return Array.isArray(data.vendors) ? data.vendors : [];
 }
@@ -332,7 +351,7 @@ export async function fetchNearbyVendorPreview(params: {
   const res = await fetch(`/api/geo-dispatch/nearby-preview?${qs.toString()}`);
   const data = (await res.json().catch(() => ({}))) as NearbyVendorPreview & { error?: string };
   if (!res.ok) {
-    throw new Error(data.error || 'Unable to check nearby vendors.');
+    throw new Error(extractGeoErrorMessage(data.error, 'Unable to check nearby vendors.'));
   }
   return data;
 }

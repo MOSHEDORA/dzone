@@ -6,7 +6,7 @@ service cloud.firestore {
     // Global Safety Net: Default Deny
     match /{document=**} {
       allow read, write: if false;
-    }
+    }getAfter
 
     // ==================== GLOBAL PRIMITIVES ====================
     function isSignedIn() {

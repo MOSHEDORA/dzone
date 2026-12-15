@@ -141,10 +141,33 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   };
 }
 
+function extractApiErrorMessage(raw: unknown, fallback: string): string {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed && trimmed !== '[object Object]') return trimmed;
+  }
+  if (raw && typeof raw === 'object') {
+    const rec = raw as Record<string, unknown>;
+    const candidate =
+      (typeof rec.message === 'string' && rec.message.trim()) ||
+      (typeof rec.error === 'string' && rec.error.trim()) ||
+      (typeof rec.detail === 'string' && rec.detail.trim()) ||
+      (typeof rec.code === 'string' && rec.code.trim()) ||
+      '';
+    if (candidate && candidate !== '[object Object]') return candidate;
+  }
+  return fallback;
+}
+
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  const data = (await res.json().catch(() => ({}))) as { error?: unknown; message?: unknown } & T;
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const fallback = `Request failed (${res.status})`;
+    const msg = extractApiErrorMessage(
+      data.error !== undefined ? data.error : data.message,
+      fallback
+    );
+    throw new Error(msg);
   }
   return data;
 }

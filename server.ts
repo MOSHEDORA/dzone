@@ -683,8 +683,19 @@ async function invokeVercelPythonBridge(
       throw new Error(`Python runtime bridge returned non-JSON response (${res.status}).`);
     }
     const parsed = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!res.ok || typeof parsed.error === 'string') {
-      throw new Error(String(parsed.error || `Python runtime bridge failed (${res.status}).`));
+    if (!res.ok || parsed.error !== undefined) {
+      const rawErr = parsed.error;
+      const errMsg =
+        typeof rawErr === 'string' && rawErr.trim()
+          ? rawErr.trim()
+          : rawErr && typeof rawErr === 'object'
+            ? String(
+                (rawErr as Record<string, unknown>).message ||
+                  (rawErr as Record<string, unknown>).code ||
+                  `Python runtime bridge failed (${res.status}).`
+              )
+            : `Python runtime bridge failed (${res.status}).`;
+      throw new Error(errMsg);
     }
     return parsed;
   } finally {
@@ -5981,12 +5992,7 @@ export async function createServerApp(): Promise<express.Express> {
       const mode: 'service' | 'product' = body.mode === 'product' ? 'product' : 'service';
       const category = typeof body.category === 'string' ? body.category.trim().slice(0, 100) : '';
 
-      const pyResult = (await runPythonModel({
-        action: 'smart_search',
-        query,
-        mode,
-        category,
-      })) as {
+      type SmartSearchPyResult = {
         ok?: boolean;
         mode?: string;
         query?: string;
@@ -5998,6 +6004,99 @@ export async function createServerApp(): Promise<express.Express> {
         detectedPostalCode?: string;
         summary?: string;
       };
+
+      const buildFallbackSmartSearch = (): SmartSearchPyResult => {
+        const lower = ` ${query.toLowerCase()} `;
+        const pinMatch = query.match(/\b([1-9][0-9]{5})\b/);
+        const budgetMatch = lower.match(
+          /\b(?:under|below|within|max|upto|up\s*to|less\s*than)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})\b/
+        );
+        const detectedMaxPrice = budgetMatch ? Number(budgetMatch[1]) : null;
+        const stopWords = new Set([
+          'need', 'want', 'find', 'near', 'nearby', 'me', 'for', 'my', 'the', 'and', 'with', 'in',
+          'at', 'to', 'of', 'a', 'an', 'is', 'are', 'please', 'urgent', 'best', 'good', 'local',
+          'service', 'services', 'under', 'below', 'within', 'price', 'cheap', 'today', 'now',
+        ]);
+        const extractedKeywords = Array.from(
+          new Set(
+            query
+              .toLowerCase()
+              .replace(/[^a-z0-9\s]/g, ' ')
+              .split(/\s+/)
+              .filter((t) => t.length >= 2 && !stopWords.has(t) && !/^\d+$/.test(t))
+          )
+        ).slice(0, 10);
+
+        const serviceKeywords: Record<string, string[]> = {
+          'AC & Appliance Repair': ['ac', 'air conditioner', 'fridge', 'refrigerator', 'washing machine', 'microwave', 'geyser', 'cooler', 'tv', 'ro', 'purifier', 'gas refill'],
+          'Electrician & Wiring': ['electrician', 'wiring', 'fan', 'switch', 'mcb', 'inverter', 'ups', 'light', 'socket', 'short circuit'],
+          'Plumbing & Water': ['plumber', 'plumbing', 'pipe', 'tap', 'leak', 'bathroom', 'sink', 'drain', 'motor', 'tank', 'flush'],
+          'Home Cleaning & Pest': ['cleaning', 'deep clean', 'sofa', 'carpet', 'kitchen clean', 'bathroom clean', 'pest', 'cockroach', 'termite', 'mosquito'],
+          'Salon & Grooming at Home': ['salon', 'haircut', 'facial', 'waxing', 'massage', 'pedicure', 'manicure', 'makeup', 'grooming', 'barber'],
+          'Carpentry & Furniture': ['carpenter', 'furniture', 'door', 'lock', 'bed', 'wardrobe', 'hinge', 'wood', 'table', 'chair'],
+          'Painting & Waterproofing': ['paint', 'painting', 'painter', 'waterproof', 'wall', 'putty', 'texture', 'seepage'],
+          'Home Shifting & Delivery': ['shift', 'shifting', 'packers', 'movers', 'delivery', 'courier', 'parcel', 'pickup', 'drop', 'transport'],
+          'Car & Bike Care': ['car', 'bike', 'wash', 'puncture', 'battery', 'mechanic', 'towing', 'detailing', 'servicing'],
+          'CCTV, Wi-Fi & IT Repair': ['cctv', 'camera', 'wifi', 'wi-fi', 'router', 'laptop', 'computer', 'printer', 'network', 'it'],
+        };
+
+        const matchedCategories: Array<{ category: string; confidence: number }> = [];
+        if (category) {
+          matchedCategories.push({ category, confidence: 0.99 });
+        } else if (mode === 'service' && query) {
+          const scored = Object.entries(serviceKeywords)
+            .map(([cat, kws]) => {
+              let score = 0;
+              for (const kw of kws) {
+                if (lower.includes(kw)) score += kw.includes(' ') ? 2.5 : 1.5;
+              }
+              return { cat, score };
+            })
+            .filter((x) => x.score > 0)
+            .sort((a, b) => b.score - a.score);
+          for (const item of scored.slice(0, 3)) {
+            matchedCategories.push({
+              category: item.cat,
+              confidence: Number(Math.min(0.95, 0.55 + item.score * 0.12).toFixed(2)),
+            });
+          }
+        }
+
+        const primaryCategory = matchedCategories[0]?.category || category || '';
+        return {
+          ok: true,
+          mode,
+          query,
+          primaryCategory,
+          matchedCategories,
+          extractedKeywords,
+          detectedMaxPrice:
+            detectedMaxPrice && detectedMaxPrice >= 20 && detectedMaxPrice <= 500000
+              ? detectedMaxPrice
+              : null,
+          detectedCity: '',
+          detectedPostalCode: pinMatch ? pinMatch[1] : '',
+          summary: primaryCategory
+            ? `Matched "${query || primaryCategory}" to ${primaryCategory}.`
+            : 'Showing available nearby specialists for your location.',
+        };
+      };
+
+      let pyResult: SmartSearchPyResult;
+      try {
+        pyResult = (await runPythonModel({
+          action: 'smart_search',
+          query,
+          mode,
+          category,
+        })) as SmartSearchPyResult;
+      } catch (pyErr) {
+        console.warn(
+          'smart-search Python bridge fallback:',
+          pyErr instanceof Error ? pyErr.message : String(pyErr)
+        );
+        pyResult = buildFallbackSmartSearch();
+      }
 
       const city =
         (typeof body.city === 'string' ? body.city.trim().slice(0, 80) : '') ||
