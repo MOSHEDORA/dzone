@@ -315,6 +315,58 @@ export async function runPythonServiceApplyAgent(input: {
   return parseJsonOrThrow<PythonServiceApplyResponse>(res);
 }
 
+export interface PythonSmartSearchResponse {
+  ok: boolean;
+  mode: 'service' | 'product';
+  query: string;
+  primaryCategory: string;
+  matchedCategories: { category: string; confidence: number }[];
+  extractedKeywords: string[];
+  detectedMaxPrice: number | null;
+  summary: string;
+  resolvedLocation: {
+    city: string;
+    areaName: string;
+    postalCode: string;
+    lat: number;
+    lng: number;
+    hasCoords: boolean;
+    coordsSource: string;
+  };
+  nearbyVendorMatches: {
+    vendorId: string;
+    businessName: string;
+    city: string;
+    areaName: string;
+    postalCode: string;
+    categories: string[];
+    distanceKm: number;
+  }[];
+}
+
+/**
+ * Runs the Python natural-language smart search engine to classify user input
+ * and match nearby online specialists/sellers by GPS, PIN code, or City.
+ */
+export async function runPythonSmartSearch(input: {
+  query: string;
+  mode: 'service' | 'product';
+  category?: string;
+  city?: string;
+  areaName?: string;
+  postalCode?: string;
+  lat?: number;
+  lng?: number;
+  hasCoords?: boolean;
+}): Promise<PythonSmartSearchResponse> {
+  const res = await fetch('/api/pymodel/smart-search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow<PythonSmartSearchResponse>(res);
+}
+
 /**
  * Fire-and-forget auto-training signal collector for real user searches, suggestions,
  * feedback, and marketplace or feature activities. Never blocks UI or leaks private data.

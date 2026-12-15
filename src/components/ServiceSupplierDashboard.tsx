@@ -1,7 +1,9 @@
 import type { User } from 'firebase/auth';
 import { Timestamp } from 'firebase/firestore';
 import {
+  ArrowLeft,
   ArrowLeftRight,
+  ArrowRight,
   Bell,
   BellOff,
   BellRing,
@@ -75,7 +77,10 @@ import { AddWithAgentModal } from './AddWithAgentModal';
 import { EmployeeDeliveryDesk } from './EmployeeDeliveryDesk';
 import { GovernmentProofSection } from './GovernmentProofSection';
 import { PythonServiceApplyCard } from './PythonServiceApplyCard';
+import { SmartImage } from './SmartImage';
 import { VendorNearbyAlertsPanel } from './VendorNearbyAlertsPanel';
+
+export type SupplierTab = 'alerts' | 'delivery' | 'jobs' | 'menu' | 'profile';
 
 interface ServiceSupplierDashboardProps {
   firebaseUser: User | null;
@@ -85,14 +90,14 @@ interface ServiceSupplierDashboardProps {
   assignedBookings: ServiceBooking[];
   providerOfferings: ServiceOffering[];
   soundEnabled: boolean;
+  controlledTab?: SupplierTab;
+  onTabChange?: (tab: SupplierTab) => void;
   onToggleSound: () => void;
   onOpenAuth: () => void;
   onOpenRolePicker: () => void;
   onSignOut: () => Promise<void>;
   onNotify: (msg: string) => void;
 }
-
-type SupplierTab = 'alerts' | 'delivery' | 'jobs' | 'menu' | 'profile';
 
 export function ServiceSupplierDashboard({
   firebaseUser,
@@ -102,13 +107,21 @@ export function ServiceSupplierDashboard({
   assignedBookings,
   providerOfferings,
   soundEnabled,
+  controlledTab,
+  onTabChange,
   onToggleSound,
   onOpenAuth,
   onOpenRolePicker,
   onSignOut,
   onNotify,
 }: ServiceSupplierDashboardProps) {
-  const [activeTab, setActiveTab] = useState<SupplierTab>('alerts');
+  const [internalTab, setInternalTab] = useState<SupplierTab>('alerts');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: SupplierTab) => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
+  const [onboardingStep, setOnboardingStep] = useState<1 | 2 | 3>(1);
   const [notifPerm, setNotifPerm] = useState<string>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
   );
@@ -792,335 +805,469 @@ export function ServiceSupplierDashboard({
     );
   }
 
-  // First-time Service Supplier Onboarding
+  // First-time Service Supplier Onboarding (Clean 3-Step Guided Wizard)
   if (!providerProfile) {
-    return (
-      <main className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#E7E3DC]">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9E1B32]">
-              Service Supplier Onboarding
-            </p>
-            <h1 className="font-editorial text-3xl font-semibold text-[#171514] mt-1">
-              Set up your surrounding alert radar
-            </h1>
-            <p className="text-sm text-[#57524C] mt-1">
-              Tell us which services you provide and your city/PIN/GPS radius so nearby bookings
-              ping you immediately.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenRolePicker}
-            className="min-h-[40px] px-3.5 bg-white border border-[#DCD5CA] text-xs font-medium text-[#171514] inline-flex items-center gap-1.5 self-start cursor-pointer"
-          >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
-            <span>Switch Role</span>
-          </button>
-        </div>
+    const goToStep2 = () => {
+      setProfileError(null);
+      if (businessName.trim().length < 2 || ownerName.trim().length < 2) {
+        setProfileError('Enter both Business Name and Owner / Specialist Name first.');
+        return;
+      }
+      if (selectedCategories.length === 0) {
+        setProfileError('Select at least one service category you cover.');
+        return;
+      }
+      setOnboardingStep(2);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
 
-        <div className="mb-6">
-          <PythonServiceApplyCard
-            mode="onboarding"
-            userName={ownerName || userProfile?.displayName || firebaseUser?.displayName || ''}
-            currentCity={city}
-            currentArea={areaName}
-            currentPostalCode={postalCode}
-            onApplied={handleApplyPythonOnboarding}
-            autoPublishStarter={autoPublishStarter}
-            onToggleAutoPublishStarter={setAutoPublishStarter}
-          />
+    const goToStep3 = () => {
+      setProfileError(null);
+      if (city.trim().length < 2 || areaName.trim().length < 2 || postalCode.trim().length < 4) {
+        setProfileError('Enter your City, Area / Locality, and PIN Code before continuing.');
+        return;
+      }
+      setOnboardingStep(3);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    return (
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        <div className="mb-6 pb-5 border-b border-[#E7E3DC]">
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-[#9E1B32]">
+            Service Supplier Onboarding
+          </p>
+          <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#171514] mt-1">
+            {onboardingStep === 1 && 'Step 1: Choose your services (or use Python Agent)'}
+            {onboardingStep === 2 && 'Step 2: Set your service area & GPS'}
+            {onboardingStep === 3 && 'Step 3: Upload Government ID & Go Online'}
+          </h1>
+
+          <ol className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
+            {[
+              { step: 1 as const, label: 'Services & Name' },
+              { step: 2 as const, label: 'Location & GPS' },
+              { step: 3 as const, label: 'Gov ID & Launch' },
+            ].map((item) => {
+              const active = onboardingStep === item.step;
+              const done = onboardingStep > item.step;
+              return (
+                <li key={item.step}>
+                  <button
+                    type="button"
+                    disabled={item.step > onboardingStep}
+                    onClick={() => item.step < onboardingStep && setOnboardingStep(item.step)}
+                    className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors ${
+                      active
+                        ? 'bg-[#171514] text-white border-[#171514]'
+                        : done
+                          ? 'bg-white text-[#171514] border-[#DCD6CC] hover:border-[#171514]'
+                          : 'bg-[#FAF9F7] text-[#8B8379] border-[#EBE6DD] cursor-default'
+                    }`}
+                  >
+                    <span className="text-[11px] font-mono uppercase tracking-wider block opacity-75">
+                      Step {item.step}
+                    </span>
+                    <span className="text-xs sm:text-sm font-medium block truncate mt-0.5">
+                      {item.label}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
         </div>
 
         <form
           onSubmit={(e) => void handleSaveProfile(e)}
-          className="bg-white border border-[#E7E3DC] p-6 sm:p-8 space-y-6"
+          className="space-y-6"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                Business / Service Studio Name
-              </label>
-              <input
-                type="text"
-                required
-                value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
-                placeholder="Enter business or studio name"
-                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm focus:outline-none focus:border-[#171514]"
+          {/* STEP 1: PYTHON QUICK-APPLY + BUSINESS NAME + CATEGORIES */}
+          {onboardingStep === 1 && (
+            <>
+              <PythonServiceApplyCard
+                mode="onboarding"
+                userName={ownerName || userProfile?.displayName || firebaseUser?.displayName || ''}
+                currentCity={city}
+                currentArea={areaName}
+                currentPostalCode={postalCode}
+                onApplied={handleApplyPythonOnboarding}
+                autoPublishStarter={autoPublishStarter}
+                onToggleAutoPublishStarter={setAutoPublishStarter}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                Owner / Lead Specialist Name
-              </label>
-              <input
-                type="text"
-                required
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                placeholder="Enter your full name"
-                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm focus:outline-none focus:border-[#171514]"
-              />
-            </div>
-          </div>
 
-          <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-              <label className="block text-xs font-medium text-[#4A453F]">
-                Service Categories You Cover (Select 1 to 10 · {selectedCategories.length} selected)
-              </label>
-              <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-[#7A7168] absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  placeholder="Filter: Mobile, Kooli, Bike, Delivery..."
-                  className="w-full min-h-[34px] pl-8 pr-2.5 border border-[#DCD5CA] text-xs bg-[#FAF9F7] focus:outline-none focus:border-[#171514]"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[320px] overflow-y-auto pr-1">
-              {filteredCategoryTiles.map((tile) => {
-                const active = selectedCategories.includes(tile.id);
-                return (
-                  <button
-                    key={tile.id}
-                    type="button"
-                    onClick={() => toggleCategory(tile.id)}
-                    className={`min-h-[46px] px-3.5 py-2 text-left border flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#171514] text-white border-[#171514]'
-                        : 'bg-[#FAF9F7] text-[#171514] border-[#E7E3DC] hover:border-[#171514]'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <span className="text-xs font-semibold block truncate">{tile.id}</span>
-                      <span
-                        className={`text-[10px] block truncate ${
-                          active ? 'text-white/75' : 'text-[#6A625A]'
-                        }`}
-                      >
-                        {tile.subtitle}
-                      </span>
-                    </div>
-                    {active && <Check className="w-4 h-4 shrink-0 text-emerald-400" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-[#4A453F] mb-1">City</label>
-              <input
-                type="text"
-                required
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="Enter city"
-                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm focus:outline-none focus:border-[#171514]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                Locality / Area
-              </label>
-              <input
-                type="text"
-                required
-                value={areaName}
-                onChange={(e) => setAreaName(e.target.value)}
-                placeholder="Enter area or locality"
-                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm focus:outline-none focus:border-[#171514]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#4A453F] mb-1">PIN Code</label>
-              <input
-                type="text"
-                required
-                value={postalCode}
-                onChange={(e) => setPostalCode(e.target.value)}
-                placeholder="Enter PIN code"
-                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums focus:outline-none focus:border-[#171514]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-            <div>
-              <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                Alert Radius (km)
-              </label>
-              <select
-                value={radiusKm}
-                onChange={(e) => setRadiusKm(Number(e.target.value))}
-                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] bg-white text-sm font-mono tabular-nums"
-              >
-                {[5, 10, 15, 25, 40].map((km) => (
-                  <option key={km} value={km}>
-                    Within {km} km
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                Experience (Years)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={60}
-                value={experienceYears}
-                onChange={(e) => setExperienceYears(Number(e.target.value))}
-                className="w-full min-h-[44px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums"
-              />
-            </div>
-            <div>
-              <button
-                type="button"
-                onClick={handleDetectGps}
-                disabled={locatingGps}
-                className="w-full min-h-[44px] px-3 border border-[#171514] text-xs font-medium text-[#171514] hover:bg-[#FAF9F7] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <LocateFixed className="w-4 h-4 text-[#9E1B32]" />
-                <span>
-                  {locatingGps
-                    ? 'Locating...'
-                    : coords.hasCoords
-                      ? `GPS Locked (${coords.lat.toFixed(2)}, ${coords.lng.toFixed(2)})`
-                      : 'Lock Current GPS'}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Mandatory Government Proof (KYC) during Service Supplier / Delivery Boy Onboarding */}
-          <div className="pt-5 border-t border-[#E7E3DC] space-y-3">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#9E1B32]" />
-              <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9E1B32]">
-                Mandatory Government Proof (Service Supplier &amp; Delivery Boy KYC)
-              </h3>
-            </div>
-            {hasValidSupplierKyc && supplierKyc ? (
-              <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 p-3">
-                Government Proof already submitted:{' '}
-                <strong>
-                  {supplierKyc.proofType} ({supplierKyc.proofNumberMasked})
-                </strong>
-                .
-              </p>
-            ) : (
-              <div className="bg-[#FAF9F7] border border-[#E7E3DC] p-4 space-y-3">
-                <p className="text-xs text-[#57524C]">
-                  Upload a valid Government ID (Aadhaar, PAN, or Driving Licence) to activate both
-                  nearby Service Alerts and the Delivery Boy dispatch desk.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-white rounded-xl border border-[#E7E3DC] p-5 sm:p-7 space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                      Primary Government ID *
-                    </label>
-                    <select
-                      value={kycProofType}
-                      onChange={(e) => setKycProofType(e.target.value as KycProofType)}
-                      className="w-full min-h-[42px] px-3 border border-[#DCD5CA] bg-white text-xs"
-                    >
-                      {VALID_KYC_PROOF_TYPES.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                      Government ID Number *
+                    <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                      Business / Service Studio Name *
                     </label>
                     <input
                       type="text"
                       required
-                      minLength={6}
-                      maxLength={40}
-                      value={kycProofNumber}
-                      onChange={(e) => setKycProofNumber(e.target.value.toUpperCase())}
-                      placeholder="Aadhaar / PAN / DL Number"
-                      className="w-full min-h-[42px] px-3 border border-[#DCD5CA] bg-white text-xs font-mono"
+                      value={businessName}
+                      onChange={(e) => setBusinessName(e.target.value)}
+                      placeholder="e.g. Ravi Mobile & Laptop Repair"
+                      className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm focus:outline-none focus:border-[#171514]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                      Owner / Lead Specialist Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={ownerName}
+                      onChange={(e) => setOwnerName(e.target.value)}
+                      placeholder="Enter your full name"
+                      className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm focus:outline-none focus:border-[#171514]"
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                      Secondary ID (Recommended for Delivery Boys)
+
+                <div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+                    <label className="block text-xs font-medium text-[#4A453F]">
+                      Service Categories You Cover (1 to 10 · {selectedCategories.length} selected)
                     </label>
-                    <select
-                      value={kycSecondaryType}
-                      onChange={(e) => setKycSecondaryType(e.target.value as KycProofType | '')}
-                      className="w-full min-h-[40px] px-3 border border-[#DCD5CA] bg-white text-xs"
-                    >
-                      <option value="">None</option>
-                      {VALID_KYC_PROOF_TYPES.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {kycSecondaryType && (
-                    <div>
-                      <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                        Secondary ID Number
-                      </label>
+                    <div className="relative w-full sm:w-64">
+                      <Search className="w-3.5 h-3.5 text-[#7A7168] absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
-                        maxLength={40}
-                        value={kycSecondaryNumber}
-                        onChange={(e) => setKycSecondaryNumber(e.target.value.toUpperCase())}
-                        placeholder="e.g. Driving Licence No."
-                        className="w-full min-h-[40px] px-3 border border-[#DCD5CA] bg-white text-xs font-mono"
+                        value={categoryFilter}
+                        onChange={(e) => setCategoryFilter(e.target.value)}
+                        placeholder="Filter: Mobile, Kooli, Bike..."
+                        className="w-full h-9 pl-8 pr-2.5 rounded-lg border border-[#DCD6CC] text-xs bg-[#FAF9F7] focus:outline-none focus:border-[#171514]"
                       />
                     </div>
-                  )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[320px] overflow-y-auto pr-1">
+                    {filteredCategoryTiles.map((tile) => {
+                      const active = selectedCategories.includes(tile.id);
+                      return (
+                        <button
+                          key={tile.id}
+                          type="button"
+                          onClick={() => toggleCategory(tile.id)}
+                          className={`min-h-[54px] p-2 rounded-lg text-left border flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#171514] text-white border-[#171514]'
+                              : 'bg-[#FAF9F7] text-[#171514] border-[#E7E3DC] hover:border-[#171514]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <div className="w-10 h-10 rounded-md overflow-hidden shrink-0 border border-black/10 bg-white">
+                              <SmartImage
+                                src={tile.thumbnailUrl}
+                                fallbackSrc={tile.thumbnailFallbackUrl}
+                                alt={tile.shortTitle}
+                                fallbackLabel={tile.shortTitle}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-xs font-semibold block truncate">{tile.id}</span>
+                              <span
+                                className={`text-[11px] block truncate ${
+                                  active ? 'text-white/75' : 'text-[#6A625A]'
+                                }`}
+                              >
+                                {tile.subtitle}
+                              </span>
+                            </div>
+                          </div>
+                          {active && <Check className="w-4 h-4 shrink-0 text-emerald-400" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {profileError && (
+                  <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+                    {profileError}
+                  </p>
+                )}
+
+                <div className="pt-3 border-t border-[#EFEAE1] flex justify-end">
+                  <button
+                    type="button"
+                    onClick={goToStep2}
+                    className="h-11 px-6 rounded-lg bg-[#171514] hover:bg-[#9E1B32] text-white text-sm font-medium inline-flex items-center gap-2 transition-colors"
+                  >
+                    <span>Next: Location &amp; GPS</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* STEP 2: COVERAGE AREA & GPS */}
+          {onboardingStep === 2 && (
+            <div className="bg-white rounded-xl border border-[#E7E3DC] p-5 sm:p-7 space-y-5">
+              <div className="p-4 rounded-lg bg-[#FAF9F7] border border-[#E7E3DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-[#171514]">Lock your service GPS</p>
+                  <p className="text-xs text-[#6E675F] mt-0.5">
+                    {coords.hasCoords
+                      ? `GPS locked (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
+                      : 'Auto-fills City, Area, PIN code & pins you on the live Service Buyer map.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDetectGps}
+                  disabled={locatingGps}
+                  className="h-10 px-4 rounded-lg bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 shrink-0"
+                >
+                  <LocateFixed className="w-4 h-4" />
+                  <span>
+                    {locatingGps ? 'Locating...' : coords.hasCoords ? 'Refresh GPS' : 'Use My GPS'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#4A453F] mb-1.5">City *</label>
+                  <input
+                    type="text"
+                    required
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="Enter city"
+                    className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm focus:outline-none focus:border-[#171514]"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#4A453F] mb-1">
-                    Upload Government Proof Image / PDF * (JPG, PNG, WEBP, PDF · max 6 MB)
+                  <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                    Locality / Area *
                   </label>
                   <input
-                    type="file"
+                    type="text"
                     required
-                    accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                    onChange={(e) => setKycFile(e.target.files?.[0] || null)}
-                    className="w-full text-xs text-[#4A453F] file:mr-3 file:py-2 file:px-3 file:border file:border-[#171514] file:bg-white file:text-xs file:font-medium file:text-[#171514] hover:file:bg-[#171514] hover:file:text-white cursor-pointer"
+                    value={areaName}
+                    onChange={(e) => setAreaName(e.target.value)}
+                    placeholder="Enter area or locality"
+                    className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm focus:outline-none focus:border-[#171514]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                    PIN Code *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={postalCode}
+                    onChange={(e) => setPostalCode(e.target.value)}
+                    placeholder="Enter PIN code"
+                    className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm font-mono tabular-nums focus:outline-none focus:border-[#171514]"
                   />
                 </div>
               </div>
-            )}
-          </div>
 
-          {profileError && (
-            <p className="text-xs text-red-700 bg-red-50 border border-red-200 p-3">
-              {profileError}
-            </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                    Alert Radius (km)
+                  </label>
+                  <select
+                    value={radiusKm}
+                    onChange={(e) => setRadiusKm(Number(e.target.value))}
+                    className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] bg-white text-sm font-mono tabular-nums"
+                  >
+                    {[5, 10, 15, 25, 40].map((km) => (
+                      <option key={km} value={km}>
+                        Within {km} km
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
+                    Experience (Years)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={60}
+                    value={experienceYears}
+                    onChange={(e) => setExperienceYears(Number(e.target.value))}
+                    className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm font-mono tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {profileError && (
+                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+                  {profileError}
+                </p>
+              )}
+
+              <div className="pt-3 border-t border-[#EFEAE1] flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setOnboardingStep(1)}
+                  className="h-11 px-4 rounded-lg border border-[#DCD6CC] text-sm font-medium text-[#4A453F] inline-flex items-center gap-1.5"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={goToStep3}
+                  className="h-11 px-6 rounded-lg bg-[#171514] hover:bg-[#9E1B32] text-white text-sm font-medium inline-flex items-center gap-2 transition-colors"
+                >
+                  <span>Next: Government ID</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
           )}
 
-          <div className="pt-2 flex justify-end">
-            <button
-              type="submit"
-              disabled={savingProfile}
-              className="gloss-btn min-h-[46px] px-7 bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
-            >
-              {savingProfile
-                ? 'Submitting KYC & Going Online...'
-                : 'Submit Government Proof & Go Online'}
-            </button>
-          </div>
+          {/* STEP 3: GOVERNMENT PROOF (KYC) & SUBMIT */}
+          {onboardingStep === 3 && (
+            <div className="bg-white rounded-xl border border-[#E7E3DC] p-5 sm:p-7 space-y-5">
+              <div className="p-3.5 rounded-lg bg-[#FAF9F7] border border-[#E7E3DC] text-xs text-[#4A453F]">
+                <strong>{businessName}</strong> · {selectedCategories.slice(0, 3).join(', ')}
+                {selectedCategories.length > 3 ? ` +${selectedCategories.length - 3} more` : ''} ·{' '}
+                {areaName}, {city} ({postalCode})
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#9E1B32]" />
+                  <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9E1B32]">
+                    Government Proof (Service Supplier &amp; Delivery Boy KYC)
+                  </h3>
+                </div>
+                {hasValidSupplierKyc && supplierKyc ? (
+                  <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+                    Government Proof already submitted:{' '}
+                    <strong>
+                      {supplierKyc.proofType} ({supplierKyc.proofNumberMasked})
+                    </strong>
+                    .
+                  </p>
+                ) : (
+                  <div className="bg-[#FAF9F7] border border-[#E7E3DC] rounded-lg p-4 space-y-3.5">
+                    <p className="text-xs text-[#57524C]">
+                      Upload a valid Government ID (Aadhaar, PAN, or Driving Licence) to activate
+                      nearby Service Alerts and the Delivery Boy desk.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          Primary Government ID *
+                        </label>
+                        <select
+                          value={kycProofType}
+                          onChange={(e) => setKycProofType(e.target.value as KycProofType)}
+                          className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] bg-white text-xs"
+                        >
+                          {VALID_KYC_PROOF_TYPES.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          Government ID Number *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          minLength={6}
+                          maxLength={40}
+                          value={kycProofNumber}
+                          onChange={(e) => setKycProofNumber(e.target.value.toUpperCase())}
+                          placeholder="Aadhaar / PAN / DL Number"
+                          className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] bg-white text-xs font-mono"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                          Secondary ID (Recommended for Delivery Boys)
+                        </label>
+                        <select
+                          value={kycSecondaryType}
+                          onChange={(e) => setKycSecondaryType(e.target.value as KycProofType | '')}
+                          className="w-full h-10 px-3 rounded-lg border border-[#DCD6CC] bg-white text-xs"
+                        >
+                          <option value="">None</option>
+                          {VALID_KYC_PROOF_TYPES.map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {kycSecondaryType && (
+                        <div>
+                          <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                            Secondary ID Number
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={40}
+                            value={kycSecondaryNumber}
+                            onChange={(e) => setKycSecondaryNumber(e.target.value.toUpperCase())}
+                            placeholder="e.g. Driving Licence No."
+                            className="w-full h-10 px-3 rounded-lg border border-[#DCD6CC] bg-white text-xs font-mono"
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                        Upload Government Proof Image / PDF * (JPG, PNG, WEBP, PDF · max 6 MB)
+                      </label>
+                      <input
+                        type="file"
+                        required
+                        accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                        onChange={(e) => setKycFile(e.target.files?.[0] || null)}
+                        className="w-full text-xs text-[#4A453F] file:mr-3 file:py-2 file:px-3 file:rounded-md file:border file:border-[#171514] file:bg-white file:text-xs file:font-medium file:text-[#171514] hover:file:bg-[#171514] hover:file:text-white cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {profileError && (
+                <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+                  {profileError}
+                </p>
+              )}
+
+              <div className="pt-3 border-t border-[#EFEAE1] flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setOnboardingStep(2)}
+                  className="h-11 px-4 rounded-lg border border-[#DCD6CC] text-sm font-medium text-[#4A453F] inline-flex items-center gap-1.5"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="h-11 px-6 rounded-lg bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium disabled:opacity-60"
+                >
+                  {savingProfile
+                    ? 'Submitting KYC & Going Online...'
+                    : 'Submit & Go Online'}
+                </button>
+              </div>
+            </div>
+          )}
         </form>
       </main>
     );
@@ -1250,38 +1397,40 @@ export function ServiceSupplierDashboard({
         </div>
       )}
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 pb-4 mb-6 border-b border-[#E7E3DC]">
-        {[
-          { id: 'alerts' as const, label: `Nearby Job Alerts (${openAlerts.length})`, icon: BellRing },
-          {
-            id: 'delivery' as const,
-            label: `Delivery Boy Desk (${deliveryDispatches.filter((d) => d.stage !== 'delivered').length})`,
-            icon: Bike,
-          },
-          { id: 'jobs' as const, label: `Assigned Jobs (${assignedBookings.length})`, icon: Briefcase },
-          { id: 'menu' as const, label: `My Service Menu (${providerOfferings.length})`, icon: ClipboardList },
-          { id: 'profile' as const, label: 'Coverage & Gov Proof', icon: Settings },
-        ].map((t) => {
-          const Icon = t.icon;
-          const active = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`min-h-[42px] px-4 text-xs sm:text-sm font-medium border inline-flex items-center gap-2 transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#171514] text-white border-[#171514]'
-                  : 'bg-white text-[#4A453F] border-[#E7E3DC] hover:border-[#171514]'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span className="tabular-nums">{t.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Navigation Tabs (hidden when driven by Left Sidebar) */}
+      {!controlledTab && (
+        <div className="flex flex-wrap items-center gap-2 pb-4 mb-6 border-b border-[#E7E3DC]">
+          {[
+            { id: 'alerts' as const, label: `Nearby Job Alerts (${openAlerts.length})`, icon: BellRing },
+            {
+              id: 'delivery' as const,
+              label: `Delivery Boy Desk (${deliveryDispatches.filter((d) => d.stage !== 'delivered').length})`,
+              icon: Bike,
+            },
+            { id: 'jobs' as const, label: `Assigned Jobs (${assignedBookings.length})`, icon: Briefcase },
+            { id: 'menu' as const, label: `My Service Menu (${providerOfferings.length})`, icon: ClipboardList },
+            { id: 'profile' as const, label: 'Coverage & Gov Proof', icon: Settings },
+          ].map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`min-h-[42px] px-4 text-xs sm:text-sm font-medium border inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#171514] text-white border-[#171514]'
+                    : 'bg-white text-[#4A453F] border-[#E7E3DC] hover:border-[#171514]'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="tabular-nums">{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* TAB 1: NEARBY JOB ALERTS RADAR */}
       {activeTab === 'alerts' && (
@@ -1946,7 +2095,7 @@ export function ServiceSupplierDashboard({
                 />
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[300px] overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[320px] overflow-y-auto pr-1">
               {filteredCategoryTiles.map((tile) => {
                 const active = selectedCategories.includes(tile.id);
                 return (
@@ -1954,13 +2103,24 @@ export function ServiceSupplierDashboard({
                     key={tile.id}
                     type="button"
                     onClick={() => toggleCategory(tile.id)}
-                    className={`min-h-[42px] px-3 py-1.5 text-left border flex items-center justify-between gap-2 text-xs font-medium cursor-pointer ${
+                    className={`min-h-[48px] p-2 rounded-lg text-left border flex items-center justify-between gap-2 text-xs font-medium cursor-pointer ${
                       active
                         ? 'bg-[#171514] text-white border-[#171514]'
-                        : 'bg-[#FAF9F7] text-[#171514] border-[#E7E3DC]'
+                        : 'bg-[#FAF9F7] text-[#171514] border-[#E7E3DC] hover:border-[#171514]'
                     }`}
                   >
-                    <span className="truncate">{tile.id}</span>
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div className="w-9 h-9 rounded-md overflow-hidden shrink-0 border border-black/10 bg-white">
+                        <SmartImage
+                          src={tile.thumbnailUrl}
+                          fallbackSrc={tile.thumbnailFallbackUrl}
+                          alt={tile.shortTitle}
+                          fallbackLabel={tile.shortTitle}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <span className="truncate">{tile.id}</span>
+                    </div>
                     {active && <Check className="w-4 h-4 shrink-0 text-emerald-400" />}
                   </button>
                 );

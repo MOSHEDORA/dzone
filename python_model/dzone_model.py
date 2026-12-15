@@ -2712,6 +2712,180 @@ def assist_service_apply(state: Dict[str, Any], req: Dict[str, Any]) -> Dict[str
     }
 
 
+PRODUCT_SEARCH_KEYWORDS: Dict[str, List[str]] = {
+    "Groceries & Essentials": [
+        "grocery", "groceries", "kirana", "rice", "atta", "dal", "oil", "milk", "bread", "sugar",
+        "tea", "coffee", "snacks", "vegetables", "fruits", "masala", "spices", "staples", "egg", "butter",
+    ],
+    "Mobiles & Tablets": [
+        "mobile", "phone", "smartphone", "iphone", "samsung", "oneplus", "redmi", "realme", "vivo",
+        "oppo", "tablet", "ipad", "5g", "charger", "powerbank", "mobile cover", "screen guard",
+    ],
+    "Apparel & Fashion": [
+        "saree", "kurti", "kurta", "shirt", "tshirt", "t-shirt", "jeans", "trouser", "dress", "lehenga",
+        "dupatta", "jacket", "hoodie", "shoes", "sneakers", "sandals", "ethnic", "fashion", "clothes",
+        "clothing", "cotton", "silk", "menswear", "womenswear", "watch", "handbag",
+    ],
+    "Electronics & Audio": [
+        "laptop", "computer", "headphones", "earbuds", "earphone", "airpods", "speaker", "bluetooth",
+        "camera", "smartwatch", "keyboard", "mouse", "monitor", "printer", "router", "ssd", "pendrive",
+    ],
+    "TVs & Appliances": [
+        "tv", "television", "smart tv", "fridge", "refrigerator", "washing machine", "ac", "air conditioner",
+        "microwave", "geyser", "cooler", "fan", "mixer", "grinder", "iron", "vacuum", "purifier",
+    ],
+    "Home & Kitchen": [
+        "kitchen", "cookware", "pan", "pressure cooker", "bottle", "flask", "bedsheet", "pillow",
+        "curtain", "towel", "utensil", "plates", "dinner set", "storage", "container", "mop",
+    ],
+    "Beauty & Personal Care": [
+        "beauty", "skincare", "makeup", "lipstick", "cream", "serum", "shampoo", "conditioner",
+        "perfume", "deo", "facewash", "sunscreen", "trimmer", "soap", "lotion", "hair oil",
+    ],
+    "Furniture & Decor": [
+        "furniture", "sofa", "bed", "mattress", "chair", "table", "desk", "wardrobe", "almirah",
+        "lamp", "lighting", "wall art", "clock", "carpet", "rug", "decor", "shelf",
+    ],
+    "Sports & Mobility": [
+        "sports", "cricket", "bat", "badminton", "football", "gym", "dumbbell", "yoga", "cycle",
+        "bicycle", "helmet", "running", "fitness", "scooter", "treadmill",
+    ],
+    "Toys & Baby Care": [
+        "toy", "toys", "baby", "diaper", "stroller", "cradle", "lego", "doll", "remote car",
+        "puzzle", "kids", "infant", "feeding bottle", "baby wipes",
+    ],
+    "Health & Wellness": [
+        "medicine", "medicines", "pharmacy", "tablet", "syrup", "vitamin", "protein", "whey",
+        "thermometer", "oximeter", "bp monitor", "first aid", "ayurveda", "supplement", "health",
+    ],
+    "Books, Stationery & Auto": [
+        "book", "books", "novel", "notebook", "pen", "stationery", "backpack", "car accessories",
+        "bike accessories", "engine oil", "tyre", "helmet", "dashcam", "study",
+    ],
+}
+
+
+def smart_search(state: Dict[str, Any], req: Dict[str, Any]) -> Dict[str, Any]:
+    """Python-powered natural-language smart search for nearby Services or Products."""
+    query = str(req.get("query") or "").strip()[:300]
+    mode = str(req.get("mode") or "service").strip().lower()
+    if mode not in ("service", "product"):
+        mode = "service"
+    explicit_category = str(req.get("category") or "").strip()[:100]
+
+    categories_pool = SERVICE_CATEGORIES if mode == "service" else PRODUCT_CATEGORIES
+    keyword_map = SERVICE_APPLY_KEYWORDS if mode == "service" else PRODUCT_SEARCH_KEYWORDS
+    lower = f" {query.lower()} "
+
+    # 1. Extract optional location hints from query (PIN code / known city)
+    pin_match = re.search(r"\b([1-9][0-9]{5})\b", query)
+    detected_pin = pin_match.group(1) if pin_match else ""
+    detected_city = ""
+    for known_city in KNOWN_INDIAN_CITIES:
+        if re.search(rf"\b{re.escape(known_city.lower())}\b", lower):
+            detected_city = known_city
+            break
+
+    # 2. Extract optional max budget / price (e.g. "under 500", "below ₹1000")
+    detected_max_price = None
+    budget_match = re.search(
+        r"\b(?:under|below|within|max|upto|up\s*to|less\s*than)\s*(?:₹|rs\.?|inr)?\s*(\d{2,6})\b",
+        lower,
+    )
+    if budget_match:
+        val = int(budget_match.group(1))
+        if 20 <= val <= 500000:
+            detected_max_price = val
+
+    # 3. Extract meaningful non-stopword search keywords
+    stop_words = {
+        "need", "want", "find", "near", "nearby", "me", "for", "my", "the", "and", "with", "in", "at",
+        "to", "of", "a", "an", "is", "are", "please", "urgent", "best", "good", "local", "service",
+        "services", "under", "below", "within", "price", "cheap", "today", "now", "shop", "buy",
+    }
+    raw_tokens = [t for t in tokenize(query) if len(t) >= 2 and t not in stop_words and not t.isdigit()]
+    extracted_keywords = list(dict.fromkeys(raw_tokens))[:10]
+
+    # 4. Score categories using exact domain keyword matching + Naive Bayes classifier
+    matched_categories: List[Dict[str, Any]] = []
+    if explicit_category and explicit_category in categories_pool and not query:
+        matched_categories = [{"category": explicit_category, "confidence": 1.0}]
+    else:
+        kw_scores: Dict[str, float] = {}
+        if query:
+            for cat, kws in keyword_map.items():
+                score = 0.0
+                for kw in kws:
+                    kw_l = kw.lower().strip()
+                    if not kw_l:
+                        continue
+                    if f" {kw_l} " in lower or (len(kw_l) >= 4 and kw_l in lower):
+                        score += 2.6 if " " in kw_l else 1.7
+                # Direct match against category name words
+                for cat_tok in tokenize(cat):
+                    if len(cat_tok) >= 3 and cat_tok in raw_tokens:
+                        score += 1.4
+                if score > 0:
+                    kw_scores[cat] = score
+
+        nb_top: List[Tuple[str, float]] = []
+        if query:
+            _, _, nb_top = classify_text(state, query, categories_pool)
+
+        combined: Dict[str, float] = {}
+        if explicit_category and explicit_category in categories_pool:
+            combined[explicit_category] = combined.get(explicit_category, 0.0) + 3.0
+        for cat, sc in kw_scores.items():
+            combined[cat] = combined.get(cat, 0.0) + sc
+        for cat, prob in nb_top:
+            if prob >= 0.14:
+                combined[cat] = combined.get(cat, 0.0) + (prob * 1.35)
+
+        ranked = sorted(combined.items(), key=lambda kv: kv[1], reverse=True)
+        if ranked:
+            top_score = max(ranked[0][1], 1.0)
+            for cat, sc in ranked[:4]:
+                if sc >= top_score * 0.32 or cat == explicit_category:
+                    conf = round(min(0.99, max(0.38, sc / max(top_score, 1.5))), 2)
+                    matched_categories.append({"category": cat, "confidence": conf})
+
+    primary_category = matched_categories[0]["category"] if matched_categories else (explicit_category or "")
+
+    # 5. Lightweight non-PII training of user search intent
+    if query and primary_category and extracted_keywords:
+        train_nb_document(state, primary_category, " ".join(extracted_keywords[:8]), weight=1)
+        searches = state.setdefault("search_counts", {})
+        clean_q = " ".join(extracted_keywords[:5]).strip()
+        if clean_q:
+            searches[clean_q] = int(searches.get(clean_q, 0)) + 1
+        state["total_events"] = int(state.get("total_events", 0)) + 1
+        state["last_trained_at"] = now_utc_iso()
+        save_state(state)
+
+    if primary_category:
+        summary = (
+            f"Python matched \"{query or primary_category}\" to {primary_category}"
+            + (f" (+{len(matched_categories) - 1} related)" if len(matched_categories) > 1 else "")
+            + (f" under ₹{detected_max_price}" if detected_max_price else "")
+            + "."
+        )
+    else:
+        summary = "Showing all available nearby options."
+
+    return {
+        "ok": True,
+        "mode": mode,
+        "query": query,
+        "primaryCategory": primary_category,
+        "matchedCategories": matched_categories,
+        "extractedKeywords": extracted_keywords,
+        "detectedMaxPrice": detected_max_price,
+        "detectedCity": detected_city,
+        "detectedPostalCode": detected_pin,
+        "summary": summary,
+    }
+
+
 def main() -> None:
     try:
         raw_input = sys.stdin.read()
@@ -2754,6 +2928,8 @@ def main() -> None:
             result = handle_ask(state, prompt, snapshot)
         elif action == "assist_service_apply":
             result = assist_service_apply(state, req)
+        elif action == "smart_search":
+            result = smart_search(state, req)
         else:
             raise ValueError(f"Unsupported action: {action}")
 

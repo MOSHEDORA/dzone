@@ -64,6 +64,10 @@ const pythonScriptPath = path.resolve(
   __dirname,
   readEnvString('PYTHON_MODEL_SCRIPT', path.join('python_model', 'dzone_model.py'))
 );
+const catalogRefresherScriptPath = path.resolve(
+  __dirname,
+  readEnvString('PYTHON_CATALOG_REFRESHER_SCRIPT', path.join('python_model', 'catalog_refresher.py'))
+);
 
 /**
  * Centralized server-side configuration for D-Zone.
@@ -109,6 +113,7 @@ export const serverConfig = {
     dataDir,
     accessRegistryPath: path.resolve(dataDir, 'access_registry.json'),
     pythonScriptPath,
+    catalogRefresherScriptPath,
   },
   smtp: {
     host: readEnvString('SMTP_HOST', ''),

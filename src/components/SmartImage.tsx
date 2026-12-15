@@ -8,24 +8,33 @@ import {
 
 interface SmartImageProps {
   src: string;
+  fallbackSrc?: string;
   alt: string;
   className?: string;
   fallbackLabel?: string;
 }
 
-export function SmartImage({ src, alt, className = '', fallbackLabel }: SmartImageProps) {
+export function SmartImage({
+  src,
+  fallbackSrc,
+  alt,
+  className = '',
+  fallbackLabel,
+}: SmartImageProps) {
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(() =>
-    src ? getCachedFirestoreImage(src) : null
+    src ? getCachedFirestoreImage(src) : fallbackSrc || null
   );
   const [loading, setLoading] = useState<boolean>(() =>
     Boolean(src && isFirestoreImageRef(src) && !getCachedFirestoreImage(src))
   );
+  const [usedFallback, setUsedFallback] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setFailed(false);
+    setUsedFallback(false);
     if (!src) {
-      setResolvedSrc(null);
+      setResolvedSrc(fallbackSrc || null);
       setLoading(false);
       return;
     }
@@ -49,6 +58,9 @@ export function SmartImage({ src, alt, className = '', fallbackLabel }: SmartIma
       if (cancelled) return;
       if (dataUrl) {
         setResolvedSrc(dataUrl);
+      } else if (fallbackSrc) {
+        setResolvedSrc(fallbackSrc);
+        setUsedFallback(true);
       } else {
         setFailed(true);
       }
@@ -58,7 +70,7 @@ export function SmartImage({ src, alt, className = '', fallbackLabel }: SmartIma
     return () => {
       cancelled = true;
     };
-  }, [src]);
+  }, [src, fallbackSrc]);
 
   if (loading) {
     return (
@@ -89,8 +101,16 @@ export function SmartImage({ src, alt, className = '', fallbackLabel }: SmartIma
     <img
       src={resolvedSrc}
       alt={alt}
+      loading="lazy"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => {
+        if (!usedFallback && fallbackSrc && fallbackSrc !== resolvedSrc) {
+          setUsedFallback(true);
+          setResolvedSrc(fallbackSrc);
+        } else {
+          setFailed(true);
+        }
+      }}
       className={className}
     />
   );

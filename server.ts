@@ -6201,6 +6201,148 @@ async function startServer() {
     }
   });
 
+  // 3B. POST /api/pymodel/smart-search (Python natural-language intent + nearby vendor ranking)
+  app.post('/api/pymodel/smart-search', async (req: Request, res: Response) => {
+    try {
+      const body = (req.body || {}) as {
+        query?: string;
+        mode?: 'service' | 'product';
+        category?: string;
+        city?: string;
+        areaName?: string;
+        postalCode?: string;
+        lat?: number;
+        lng?: number;
+        hasCoords?: boolean;
+      };
+
+      const query = typeof body.query === 'string' ? body.query.trim().slice(0, 300) : '';
+      const mode: 'service' | 'product' = body.mode === 'product' ? 'product' : 'service';
+      const category = typeof body.category === 'string' ? body.category.trim().slice(0, 100) : '';
+
+      const pyResult = (await runPythonModel({
+        action: 'smart_search',
+        query,
+        mode,
+        category,
+      })) as {
+        ok?: boolean;
+        mode?: string;
+        query?: string;
+        primaryCategory?: string;
+        matchedCategories?: Array<{ category: string; confidence: number }>;
+        extractedKeywords?: string[];
+        detectedMaxPrice?: number | null;
+        detectedCity?: string;
+        detectedPostalCode?: string;
+        summary?: string;
+      };
+
+      const city =
+        (typeof body.city === 'string' ? body.city.trim().slice(0, 80) : '') ||
+        String(pyResult.detectedCity || '').trim();
+      const areaName = typeof body.areaName === 'string' ? body.areaName.trim().slice(0, 80) : '';
+      const postalCode =
+        (typeof body.postalCode === 'string' ? body.postalCode.trim().slice(0, 16) : '') ||
+        String(pyResult.detectedPostalCode || '').trim();
+
+      let lat = Number(body.lat);
+      let lng = Number(body.lng);
+      let hasCoords =
+        Boolean(body.hasCoords) &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        (Math.abs(lat) > 0.001 || Math.abs(lng) > 0.001);
+      let resolvedCity = city;
+      let resolvedArea = areaName;
+      let resolvedPin = postalCode;
+      let coordsSource = hasCoords ? 'gps' : 'default';
+
+      if (!hasCoords && (postalCode || city || areaName)) {
+        const queryStr = [areaName && areaName !== city ? areaName : '', city, postalCode]
+          .filter(Boolean)
+          .join(', ');
+        const geo = queryStr ? await googleMapsForwardGeocode(queryStr) : null;
+        if (geo && !geo.quotaExceeded && (Math.abs(geo.lat) > 0.001 || Math.abs(geo.lng) > 0.001)) {
+          lat = geo.lat;
+          lng = geo.lng;
+          hasCoords = true;
+          coordsSource = 'google_maps';
+          if (!resolvedCity && geo.city) resolvedCity = geo.city;
+          if (!resolvedArea && (geo.areaName || geo.city)) {
+            resolvedArea = geo.areaName || geo.city;
+          }
+          if (!resolvedPin && geo.postalCode) resolvedPin = geo.postalCode;
+        } else {
+          const fallback = resolveGeoCoordinates({ city, postalCode });
+          if (fallback.coordsSource !== 'default') {
+            lat = fallback.lat;
+            lng = fallback.lng;
+            hasCoords = true;
+            coordsSource = fallback.coordsSource;
+          }
+        }
+      }
+
+      const matchedCatNames = (pyResult.matchedCategories || []).map((m) => m.category);
+      const vendors = readJsonArray<ServerVendorLocation>(VENDOR_LOCATIONS_PATH);
+      let nearbyVendorMatches: Array<{
+        vendorId: string;
+        businessName: string;
+        city: string;
+        areaName: string;
+        postalCode: string;
+        categories: string[];
+        distanceKm: number;
+      }> = [];
+
+      if (hasCoords) {
+        const eligible = findEligibleVendorsWithDistance(vendors, {
+          broadcastType: mode === 'service' ? 'service' : 'order',
+          category: matchedCatNames[0] || category || '',
+          buyerId: '',
+          buyerLat: lat,
+          buyerLng: lng,
+          preferredVendorId: '',
+        });
+        nearbyVendorMatches = eligible.slice(0, 20).map((e) => ({
+          vendorId: e.vendor.vendorId,
+          businessName: e.vendor.businessName,
+          city: e.vendor.city,
+          areaName: e.vendor.areaName,
+          postalCode: e.vendor.postalCode,
+          categories: e.vendor.categories || [],
+          distanceKm: Number(e.distanceKm.toFixed(1)),
+        }));
+      }
+
+      res.json({
+        ok: true,
+        mode,
+        query,
+        primaryCategory: pyResult.primaryCategory || '',
+        matchedCategories: pyResult.matchedCategories || [],
+        extractedKeywords: pyResult.extractedKeywords || [],
+        detectedMaxPrice: pyResult.detectedMaxPrice ?? null,
+        summary: pyResult.summary || 'Showing matching nearby options.',
+        resolvedLocation: {
+          city: resolvedCity,
+          areaName: resolvedArea,
+          postalCode: resolvedPin,
+          lat: hasCoords ? lat : 0,
+          lng: hasCoords ? lng : 0,
+          hasCoords,
+          coordsSource,
+        },
+        nearbyVendorMatches,
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Python smart search failed.',
+      });
+    }
+  });
+
   // 4. POST /api/geo-dispatch/broadcasts (Start an expanding-radius dispatch for an Order or Service Booking)
   app.post('/api/geo-dispatch/broadcasts', async (req: Request, res: Response) => {
     try {
@@ -7020,6 +7162,168 @@ async function startServer() {
     }
   });
 
+  // ==================== LIVE ONLINE PRODUCT CATALOG & PYTHON DAILY AUTO-REFRESH ====================
+
+  const CATALOG_REFRESHER_SCRIPT_PATH = serverConfig.storage.catalogRefresherScriptPath;
+  const LIVE_CATALOG_JSON_PATH = path.resolve(DATA_DIR, 'live_online_catalog.json');
+  let catalogRefreshInFlight: Promise<Record<string, unknown>> | null = null;
+
+  function execPythonCatalogRefresher(
+    payload: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    return new Promise((resolve, reject) => {
+      const child = spawn('python3', [CATALOG_REFRESHER_SCRIPT_PATH], {
+        shell: false,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      let stdout = '';
+      let stderr = '';
+      let settled = false;
+
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          child.kill('SIGKILL');
+          reject(new Error('Python catalog refresher timed out.'));
+        }
+      }, 50000);
+
+      child.stdout.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString('utf8');
+      });
+      child.stderr.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString('utf8');
+      });
+      child.on('error', (err) => {
+        clearTimeout(timer);
+        if (!settled) {
+          settled = true;
+          reject(new Error(`Unable to start Python catalog refresher: ${err.message}`));
+        }
+      });
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        try {
+          const parsed = JSON.parse(stdout.trim() || '{}') as Record<string, unknown>;
+          if (code !== 0 || typeof parsed.error === 'string') {
+            reject(
+              new Error(String(parsed.error || stderr.trim() || 'Python catalog refresh failed.'))
+            );
+            return;
+          }
+          resolve(parsed);
+        } catch {
+          reject(new Error(stderr.trim() || 'Invalid JSON from Python catalog refresher.'));
+        }
+      });
+
+      child.stdin.write(JSON.stringify(payload));
+      child.stdin.end();
+    });
+  }
+
+  async function discoverGroundedBrandLaunches(): Promise<Record<string, unknown>[]> {
+    const apiKey = getGeminiApiKey();
+    if (!apiKey) return [];
+    try {
+      const ai = getGenAIClient();
+      const today = new Date().toISOString().slice(0, 10);
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `As of ${today}, search official brand websites and recent India product launch news to list 10 real, newly launched or latest-generation commercial products currently officially available in India across smartphones, laptops/audio, TVs/appliances, fashion/shoes, beauty/skincare, home/kitchen, and groceries/wellness.
+Return ONLY a raw JSON array (no markdown fences) where each object has exact keys:
+"brand", "title" (official model/pack name), "category" (must be one of: ${PRODUCT_CATEGORIES.join(' | ')}), "subCategory", "mrp" (exact integer official Indian MRP in INR), "description" (1-2 factual sentences with key real specs), "detailLabel" (short spec summary), "sourceName" (official brand website or publication), "sourceUrl" (real https URL).`,
+        config: {
+          tools: [{ googleSearch: {} }],
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        },
+      });
+      const rawText = (response.text || '').trim();
+      const cleaned = rawText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      const startIdx = cleaned.indexOf('[');
+      const endIdx = cleaned.lastIndexOf(']');
+      if (startIdx === -1 || endIdx <= startIdx) return [];
+      const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
+      return Array.isArray(parsed) ? parsed.slice(0, 14) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function runDailyCatalogSync(options: {
+    force?: boolean;
+    useWebGrounding?: boolean;
+  }): Promise<Record<string, unknown>> {
+    if (catalogRefreshInFlight) {
+      return catalogRefreshInFlight;
+    }
+    catalogRefreshInFlight = (async () => {
+      let extraProducts: Record<string, unknown>[] = [];
+      if (options.useWebGrounding) {
+        extraProducts = await discoverGroundedBrandLaunches();
+      }
+      return execPythonCatalogRefresher({
+        action: 'refresh',
+        force: Boolean(options.force),
+        extraProducts,
+      });
+    })();
+    try {
+      return await catalogRefreshInFlight;
+    } finally {
+      catalogRefreshInFlight = null;
+    }
+  }
+
+  // GET /api/catalog/online — returns today's real online brand catalog (auto-refreshes via Python once per day)
+  app.get('/api/catalog/online', async (_req: Request, res: Response) => {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      if (fs.existsSync(LIVE_CATALOG_JSON_PATH)) {
+        const cached = JSON.parse(fs.readFileSync(LIVE_CATALOG_JSON_PATH, 'utf8')) as Record<
+          string,
+          unknown
+        >;
+        if (
+          cached &&
+          Array.isArray(cached.products) &&
+          cached.products.length > 0 &&
+          cached.lastRefreshDate === today
+        ) {
+          res.json(cached);
+          return;
+        }
+      }
+      const fresh = await runDailyCatalogSync({ force: false, useWebGrounding: false });
+      res.json(fresh);
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to load online brand catalog.',
+      });
+    }
+  });
+
+  // POST /api/catalog/refresh — runs live Python crawl of brand websites, India launch news, and optional web search grounding
+  app.post('/api/catalog/refresh', async (req: Request, res: Response) => {
+    try {
+      const body = (req.body || {}) as { useWebGrounding?: boolean };
+      const fresh = await runDailyCatalogSync({
+        force: true,
+        useWebGrounding: body.useWebGrounding !== false,
+      });
+      res.json(fresh);
+    } catch (error) {
+      res.status(500).json({
+        error: error instanceof Error ? error.message : 'Unable to refresh online catalog.',
+      });
+    }
+  });
+
   if (!IS_PROD) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -7046,6 +7350,15 @@ async function startServer() {
     void runPythonModel({ action: 'sync_features', force: false }).catch((err) => {
       console.warn('Initial Python ML feature sync skipped:', err instanceof Error ? err.message : err);
     });
+    // Automatically refresh real online product catalog via Python on boot & once every day
+    void runDailyCatalogSync({ force: false, useWebGrounding: true }).catch((err) => {
+      console.warn('Initial Python online catalog sync skipped:', err instanceof Error ? err.message : err);
+    });
+    setInterval(() => {
+      void runDailyCatalogSync({ force: false, useWebGrounding: true }).catch(() => {
+        // Daily background catalog sync
+      });
+    }, 60 * 60 * 1000);
   });
 }
 

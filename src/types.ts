@@ -154,6 +154,8 @@ export interface CategoryTileMeta {
   orbGradient: string;
   bubbleTint: string;
   accentHex: string;
+  thumbnailUrl: string;
+  thumbnailFallbackUrl: string;
 }
 
 export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
@@ -172,6 +174,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#059669] to-[#34D399]',
     bubbleTint: 'rgba(16, 185, 129, 0.16)',
     accentHex: '#047857',
+    thumbnailUrl: 'https://m.media-amazon.com/images/I/91Lj2AJXfOL.jpg',
+    thumbnailFallbackUrl: 'https://tse1.mm.bing.net/th/id/OIP.2eBSaMmlJNEZWJgkORmTNAHaHa?w=208',
   },
   {
     id: 'Mobiles & Tablets',
@@ -188,6 +192,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#2563EB] to-[#60A5FA]',
     bubbleTint: 'rgba(37, 99, 235, 0.15)',
     accentHex: '#1D4ED8',
+    thumbnailUrl: 'https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/309729_0_mnt0xu.png',
+    thumbnailFallbackUrl: 'https://tse3.mm.bing.net/th/id/OIP.akeoBcBSNrArEpfhbfpzSwHaEL?w=288',
   },
   {
     id: 'Apparel & Fashion',
@@ -204,6 +210,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#9E1B32] to-[#E11D48]',
     bubbleTint: 'rgba(158, 27, 50, 0.14)',
     accentHex: '#9E1B32',
+    thumbnailUrl: 'https://static.nike.com/a/images/t_PDP_1728_v1/f_auto,q_auto:eco/583324fa-7cd9-483c-9b5d-0c9c8d4c4303/revolution-7-road-running-shoes-dC34tK.png',
+    thumbnailFallbackUrl: 'https://tse1.mm.bing.net/th/id/OIP.HTD6KhyGq6VDpITQ1-Xa2wHaJQ?w=157',
   },
   {
     id: 'Electronics & Audio',
@@ -220,6 +228,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#4F46E5] to-[#818CF8]',
     bubbleTint: 'rgba(79, 70, 229, 0.15)',
     accentHex: '#4338CA',
+    thumbnailUrl: 'https://cdsassets.apple.com/live/7WUAS350/images/macbook-air/2024-macbook-air-13in-m3-colors.png',
+    thumbnailFallbackUrl: 'https://tse3.mm.bing.net/th/id/OIP.rpCTMnDpqjyOP1YqT521AQHaE8?w=221',
   },
   {
     id: 'TVs & Appliances',
@@ -236,6 +246,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#0891B2] to-[#38BDF8]',
     bubbleTint: 'rgba(8, 145, 178, 0.15)',
     accentHex: '#0E7490',
+    thumbnailUrl: 'https://rukminim2.flixcart.com/image/480/640/xif0q/television/g/q/t/-original-imahegsc8qn6kzf8.jpeg?q=90',
+    thumbnailFallbackUrl: 'https://tse4.mm.bing.net/th/id/OIP.0p_nWnqvwTnCb7KY3OXMIgHaHW?w=179',
   },
   {
     id: 'Home & Kitchen',
@@ -252,6 +264,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#D97706] to-[#FBBF24]',
     bubbleTint: 'rgba(217, 119, 6, 0.15)',
     accentHex: '#B45309',
+    thumbnailUrl: 'https://m.media-amazon.com/images/I/617t+nvQLcL._SL1500_.jpg',
+    thumbnailFallbackUrl: 'https://tse2.mm.bing.net/th/id/OIP.fdjN3GPH6DTTINRJNBoIGAHaHa?w=180',
   },
   {
     id: 'Beauty & Personal Care',
@@ -268,6 +282,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#BE185D] to-[#F472B6]',
     bubbleTint: 'rgba(190, 24, 93, 0.14)',
     accentHex: '#BE185D',
+    thumbnailUrl: 'https://www.bigbasket.com/media/uploads/p/m/40233801_2-minimalist-multi-vitamin-spf-50-sunscreen-for-complete-sun-protection.jpg',
+    thumbnailFallbackUrl: 'https://tse3.mm.bing.net/th/id/OIP.raDb9vf7lLdTFCTlJkuCZQHaHa?w=190',
   },
   {
     id: 'Furniture & Decor',
@@ -284,6 +300,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#92400E] to-[#D97706]',
     bubbleTint: 'rgba(146, 64, 14, 0.14)',
     accentHex: '#92400E',
+    thumbnailUrl: 'https://rukminim2.flixcart.com/image/960/1280/xif0q/bed-mattress/k/n/q/normal-top-queen-8-58-75-shapesense-orthopedic-classic-memory-original-imahkgawhuafgkhz.jpeg?q=60',
+    thumbnailFallbackUrl: 'https://tse4.mm.bing.net/th/id/OIP.4zkdp0VHlncRzidCE1nDjQHaHa?w=180',
   },
   {
     id: 'Sports & Mobility',
@@ -300,6 +318,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#15803D] to-[#4ADE80]',
     bubbleTint: 'rgba(21, 128, 61, 0.15)',
     accentHex: '#15803D',
+    thumbnailUrl: 'https://m.media-amazon.com/images/I/71vN1wh17jL._SX679_.jpg',
+    thumbnailFallbackUrl: 'https://tse4.mm.bing.net/th/id/OIP.aISJojnmiYSL-l3XYQFJbwHaHa?w=180',
   },
   {
     id: 'Toys & Baby Care',
@@ -316,6 +336,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#0284C7] to-[#38BDF8]',
     bubbleTint: 'rgba(2, 132, 199, 0.15)',
     accentHex: '#0369A1',
+    thumbnailUrl: 'https://m.media-amazon.com/images/I/61kSguqoV6L._AC_.jpg',
+    thumbnailFallbackUrl: 'https://tse1.mm.bing.net/th/id/OIP.huhHQsTtujm4LvzPiiH99wHaHa?w=182',
   },
   {
     id: 'Health & Wellness',
@@ -332,6 +354,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#0F766E] to-[#2DD4BF]',
     bubbleTint: 'rgba(15, 118, 110, 0.15)',
     accentHex: '#0F766E',
+    thumbnailUrl: 'https://m.media-amazon.com/images/I/81eIfnfHiIL._SL1500_.jpg',
+    thumbnailFallbackUrl: 'https://tse2.mm.bing.net/th/id/OIP.UStzkX8HZxaZNzg_aML2vwHaHa?w=180',
   },
   {
     id: 'Books, Stationery & Auto',
@@ -348,6 +372,8 @@ export const CATEGORY_TILES: readonly CategoryTileMeta[] = [
     orbGradient: 'from-[#7C3AED] to-[#A78BFA]',
     bubbleTint: 'rgba(124, 58, 237, 0.15)',
     accentHex: '#6D28D9',
+    thumbnailUrl: 'https://cdn.penguin.co.in/wp-content/uploads/2023/06/9781847941831-scaled.jpg',
+    thumbnailFallbackUrl: 'https://tse4.mm.bing.net/th/id/OIP.-3gSe0RsfEeNI_LLK1kOoAHaLN?w=132',
   },
 ];
 
@@ -989,6 +1015,8 @@ export interface ServiceCategoryTileMeta {
   orbGradient: string;
   bubbleTint: string;
   accentHex: string;
+  thumbnailUrl: string;
+  thumbnailFallbackUrl: string;
 }
 
 export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
@@ -1000,6 +1028,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #2563EB 0%, #60A5FA 100%)',
     bubbleTint: 'rgba(37, 99, 235, 0.14)',
     accentHex: '#1D4ED8',
+    thumbnailUrl: 'https://5.imimg.com/data5/SELLER/Default/2025/9/548748155/XK/SB/FN/4397422/1-1000x1000.png',
+    thumbnailFallbackUrl: 'https://tse2.mm.bing.net/th/id/OIP.qusLJLQFYqgOy4JLuoS9awHaHa?w=190',
   },
   {
     id: 'Laptop & Computer Technician',
@@ -1009,6 +1039,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #0F172A 0%, #334155 100%)',
     bubbleTint: 'rgba(15, 23, 42, 0.14)',
     accentHex: '#0F172A',
+    thumbnailUrl: 'https://5.imimg.com/data5/SELLER/Default/2023/5/306658654/CQ/LB/QL/17712493/laptop-repairing-training-course-500x500.jpg',
+    thumbnailFallbackUrl: 'https://tse1.mm.bing.net/th/id/OIP.Bp6G-i49yBfZpdqhUAocfQHaE7?w=263',
   },
   {
     id: 'Delivery Boy & Local Courier',
@@ -1018,6 +1050,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #EA580C 0%, #FB923C 100%)',
     bubbleTint: 'rgba(234, 88, 12, 0.14)',
     accentHex: '#C2410C',
+    thumbnailUrl: 'https://img.freepik.com/premium-photo/young-indian-delivery-boy-with-parcel-road_1128603-17906.jpg?w=996',
+    thumbnailFallbackUrl: 'https://tse4.mm.bing.net/th/id/OIP.XSK9biVJaJQYW1NWpmeYqAHaEJ?w=317',
   },
   {
     id: 'Kooli, Coolie & Daily Helper',
@@ -1027,6 +1061,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #B45309 0%, #F59E0B 100%)',
     bubbleTint: 'rgba(180, 83, 9, 0.15)',
     accentHex: '#92400E',
+    thumbnailUrl: 'https://5.imimg.com/data5/SELLER/Default/2023/4/301163948/HH/PE/KN/10847016/loading-unloading-service-1000x1000.jpg',
+    thumbnailFallbackUrl: 'https://tse3.mm.bing.net/th/id/OIP.IKefKXqx8e4PLfZFbyCuDAHaHa?w=178',
   },
   {
     id: 'Bike & Two-Wheeler Mechanic',
@@ -1036,6 +1072,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #DC2626 0%, #F87171 100%)',
     bubbleTint: 'rgba(220, 38, 38, 0.14)',
     accentHex: '#B91C1C',
+    thumbnailUrl: 'https://jujobikes.com/assets/hero-workshop-BOHaU154.jpg',
+    thumbnailFallbackUrl: 'https://tse2.mm.bing.net/th/id/OIP.qRczGbE6dIKJZFWldxW8YgHaEK?w=298',
   },
   {
     id: 'Car Mechanic & Breakdown Help',
@@ -1045,6 +1083,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #374151 0%, #6B7280 100%)',
     bubbleTint: 'rgba(55, 65, 81, 0.14)',
     accentHex: '#374151',
+    thumbnailUrl: 'https://img.freepik.com/premium-photo/young-man-is-master-car-mechanic-india-repairing-car-small-business-india-private-car-workshop-car-mechanic-examines-details-vehicle-hood-car_585982-4205.jpg',
+    thumbnailFallbackUrl: 'https://tse4.mm.bing.net/th/id/OIP.KGoCEoy3uCLgRlnTmXOH6AHaE7?w=284',
   },
   {
     id: 'Electrician, Plumber & Carpenter',
@@ -1054,6 +1094,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #D97706 0%, #FBBF24 100%)',
     bubbleTint: 'rgba(217, 119, 6, 0.15)',
     accentHex: '#B45309',
+    thumbnailUrl: 'https://m.media-amazon.com/images/I/51Cw8G0SRtL.jpg',
+    thumbnailFallbackUrl: 'https://tse2.mm.bing.net/th/id/OIP.ttAf5o1WLTmGGybisIfsrAHaHZ?w=176',
   },
   {
     id: 'AC & Appliance Repair',
@@ -1063,6 +1105,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #0284C7 0%, #38BDF8 100%)',
     bubbleTint: 'rgba(2, 132, 199, 0.15)',
     accentHex: '#0369A1',
+    thumbnailUrl: 'https://5.imimg.com/data5/SELLER/Default/2024/5/422971236/IH/ZV/DM/66697248/air-conditioning-system-repair-1000x1000.jpg',
+    thumbnailFallbackUrl: 'https://tse2.mm.bing.net/th/id/OIP.na_DmunrTGzvRk1rr9G8SgHaHa?w=162',
   },
   {
     id: "Women's Salon & Spa",
@@ -1072,6 +1116,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #BE185D 0%, #F472B6 100%)',
     bubbleTint: 'rgba(190, 24, 93, 0.14)',
     accentHex: '#BE185D',
+    thumbnailUrl: 'https://img.freepik.com/premium-photo/relaxing-facial-treatment-indian-woman-highend-beauty-parlor-spa-salon_1257902-2725.jpg?w=2000',
+    thumbnailFallbackUrl: 'https://tse1.mm.bing.net/th/id/OIP.aotoKM8Gku3GfrxTSe1I8AHaEO?w=263',
   },
   {
     id: "Men's Salon & Grooming",
@@ -1081,6 +1127,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #1E293B 0%, #475569 100%)',
     bubbleTint: 'rgba(30, 41, 59, 0.14)',
     accentHex: '#334155',
+    thumbnailUrl: 'https://im.whatshot.in/img/2021/Jul/istock-872361244-cropped-1624514729-1626177802.jpg',
+    thumbnailFallbackUrl: 'https://tse1.mm.bing.net/th/id/OIP.L5FFEt36ABgv9PLOHni_sAHaEo?w=312',
   },
   {
     id: 'Cleaning & Pest Control',
@@ -1090,6 +1138,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #059669 0%, #34D399 100%)',
     bubbleTint: 'rgba(5, 150, 105, 0.15)',
     accentHex: '#047857',
+    thumbnailUrl: 'https://aksfacilities.in/wp-content/uploads/2021/08/deep-house-clean-1024x1024.jpg',
+    thumbnailFallbackUrl: 'https://tse1.mm.bing.net/th/id/OIP.9rFhAIYFGKgJRyw5OOgesQHaHa?w=146',
   },
   {
     id: 'Home Painting & Waterproofing',
@@ -1099,6 +1149,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #9E1B32 0%, #E11D48 100%)',
     bubbleTint: 'rgba(158, 27, 50, 0.14)',
     accentHex: '#9E1B32',
+    thumbnailUrl: 'https://m.media-amazon.com/images/I/71iFm13tQxL._AC_SL1500_.jpg',
+    thumbnailFallbackUrl: 'https://tse4.mm.bing.net/th/id/OIP.HHrGOujXVNUVKLJmx8TOmQHaHy?w=173',
   },
   {
     id: 'RO & Water Purifier Care',
@@ -1108,6 +1160,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #0F766E 0%, #2DD4BF 100%)',
     bubbleTint: 'rgba(15, 118, 110, 0.15)',
     accentHex: '#0F766E',
+    thumbnailUrl: 'https://5.imimg.com/data5/SELLER/Default/2022/9/DK/AS/WE/43613209/domestic-water-purifier-installation-services-1000x1000.png',
+    thumbnailFallbackUrl: 'https://tse1.mm.bing.net/th/id/OIP.dCoj7OGdc89g0HWptyFLFgHaE7?w=243',
   },
   {
     id: 'Smart Locks & CCTV Install',
@@ -1117,6 +1171,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #4F46E5 0%, #818CF8 100%)',
     bubbleTint: 'rgba(79, 70, 229, 0.15)',
     accentHex: '#4338CA',
+    thumbnailUrl: 'https://m.media-amazon.com/images/I/51kbMwlBIKL._SL1200_.jpg',
+    thumbnailFallbackUrl: 'https://tse1.mm.bing.net/th/id/OIP.8LcWfCuZrnig400wyhASMwHaE8?w=295',
   },
   {
     id: 'Driver on Demand & Auto/Cab',
@@ -1126,6 +1182,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #0369A1 0%, #0EA5E9 100%)',
     bubbleTint: 'rgba(3, 105, 161, 0.14)',
     accentHex: '#0369A1',
+    thumbnailUrl: 'https://wallpapercrafter.com/desktop4/1265891-car-automobile-vehicle-transportation-wheel-steering.jpg',
+    thumbnailFallbackUrl: 'https://tse4.mm.bing.net/th/id/OIP.TATsvlCn7QxKu-4PuFjsPgHaE8?w=279',
   },
   {
     id: 'Packers, Movers & Tempo Shifting',
@@ -1135,6 +1193,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #7C2D12 0%, #EA580C 100%)',
     bubbleTint: 'rgba(124, 45, 18, 0.14)',
     accentHex: '#9A3412',
+    thumbnailUrl: 'https://saahilpackersandmovers.com/images/2.png',
+    thumbnailFallbackUrl: 'https://tse4.mm.bing.net/th/id/OIP.pkp7h-gWEX1WZMNhWVssUAHaEI?w=325',
   },
   {
     id: 'Home Maid, Cook & Babysitter',
@@ -1144,6 +1204,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #9333EA 0%, #C084FC 100%)',
     bubbleTint: 'rgba(147, 51, 234, 0.14)',
     accentHex: '#7E22CE',
+    thumbnailUrl: 'https://img.freepik.com/premium-photo/traditional-indian-kitchen-bustling-with-activity-as-chefs-prepare-feast-aromatic-dishes-showcasing-vibrant-culture-culinary-heritage-india_1229213-2791.jpg?w=996',
+    thumbnailFallbackUrl: 'https://tse4.mm.bing.net/th/id/OIP.qWtyBdpTMOWBBVTeWKsWewHaEJ?w=289',
   },
   {
     id: 'Laundry, Ironing & Dry Cleaning',
@@ -1153,6 +1215,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #0891B2 0%, #22D3EE 100%)',
     bubbleTint: 'rgba(8, 145, 178, 0.14)',
     accentHex: '#0E7490',
+    thumbnailUrl: 'https://m.media-amazon.com/images/I/61tDmTsTljL._AC_SX679_.jpg',
+    thumbnailFallbackUrl: 'https://tse1.mm.bing.net/th/id/OIP.JfJDcYcbp7MflMNY2zyswQHaFb?w=213',
   },
   {
     id: 'Tailor & Alteration Specialist',
@@ -1162,6 +1226,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #DB2777 0%, #F472B6 100%)',
     bubbleTint: 'rgba(219, 39, 119, 0.14)',
     accentHex: '#BE185D',
+    thumbnailUrl: 'https://imgstaticcontent.lbb.in/lbbnew/wp-content/uploads/2018/05/13214602/JeebiTailors.jpg',
+    thumbnailFallbackUrl: 'https://tse3.mm.bing.net/th/id/OIP.cpFxnMNUjmmoFPfL1EBvUQHaE8?w=236',
   },
   {
     id: 'Inverter, UPS & Solar Technician',
@@ -1171,6 +1237,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #CA8A04 0%, #FACC15 100%)',
     bubbleTint: 'rgba(202, 138, 4, 0.15)',
     accentHex: '#A16207',
+    thumbnailUrl: 'https://m.media-amazon.com/images/I/61JdoK3owYL._SL1500_.jpg',
+    thumbnailFallbackUrl: 'https://tse3.mm.bing.net/th/id/OIP.gV0hSceodDcz6JyUPBPXSwHaE8?w=265',
   },
   {
     id: 'Welder, Mason & Civil Works',
@@ -1180,6 +1248,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #57534E 0%, #A8A29E 100%)',
     bubbleTint: 'rgba(87, 83, 78, 0.15)',
     accentHex: '#44403C',
+    thumbnailUrl: 'https://static.vecteezy.com/system/resources/thumbnails/010/380/206/small_2x/sparks-flame-and-arc-of-electric-welding-when-welding-a-metal-fence-photo.jpg',
+    thumbnailFallbackUrl: 'https://tse2.mm.bing.net/th/id/OIP.YFu9DKYvdwvP7WA3kqhqKgHaE8?w=234',
   },
   {
     id: 'Gardener, Catering & Event Helper',
@@ -1189,6 +1259,8 @@ export const SERVICE_CATEGORY_TILES: readonly ServiceCategoryTileMeta[] = [
     orbGradient: 'linear-gradient(135deg, #15803D 0%, #4ADE80 100%)',
     bubbleTint: 'rgba(21, 128, 61, 0.14)',
     accentHex: '#15803D',
+    thumbnailUrl: 'https://img.freepik.com/premium-photo/gardener-trimming-garden-plants-using-scissors_1426-4770.jpg',
+    thumbnailFallbackUrl: 'https://tse2.mm.bing.net/th/id/OIP.wH5U7vpebr5-C1JUJbLqxQHaE7?w=252',
   },
 ];
 

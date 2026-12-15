@@ -1,0 +1,658 @@
+{
+  "live_dell_dell_14s": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41lwaIMWBfL._SL500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.YjyfhjsNX6I2pSgF1dSslgAAAA?w=208"
+  },
+  "live_dell_dell_xps_16_creator_edition": {
+    "imageUrl": "https://ngxptech.com/wp-content/uploads/2026/06/Dell_XPS_16_Creator_Edition_Review_Can_NVIDIA_RTX_Spark_Redefine_Creator_Laptops-585x307.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.mihlRhu8JFUa5G7-BooP-AAAAA?w=257"
+  },
+  "live_garmin_garmin_cirqa_smart_band": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/smart-band-tag/a/a/v/-original-imahtpzscqpejhuy.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.zA3aTJSc20ST34eEpdbZJAHaEr?w=236"
+  },
+  "live_dell_dell_14s_laptop_with_120hz_display_intel_se": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71M7TvD9k3L._AC_SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.v7FIqnClgxYZIKzsMW9hVQAAAA?w=208"
+  },
+  "live_hp_hp_omnibook_ultra_16_with_nvidia_rtx_spark_an": {
+    "imageUrl": "https://static.digit.in/HP-RTX-SPark.png",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.1glQxCv9GAgm8YaSCAc4MAHaHa?w=143"
+  },
+  "live_boat_boat_harry_potter_special_edition_collectio": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41C3OItzggL._UX300undefined_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.7r3STkE8w0l4A-04DiMk3AAAAA?w=180"
+  },
+  "live_garmin_garmin_forerunner_55": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/smartwatch/1/m/2/-original-imah8ey9mb2tnw62.jpeg?q=60",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.g3hY-fy73fUw3hJEewg1SQHaEK?w=267"
+  },
+  "live_garmin_garmin_forerunner_165_series": {
+    "imageUrl": "https://beforeyoutake.com/wp-content/uploads/2024/06/Garmin-Forerunner-165-Series-Launched-in-India-with-AMOLED-Display-Advanced-Health-Features-and-Rs-33490-Price-Tag-Before-You-Take.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.WgL-nFRErVoGEZCLDdJcfQHaDt?w=335"
+  },
+  "real_aashirvaad_atta_10kg": {
+    "imageUrl": "https://m.media-amazon.com/images/I/91Lj2AJXfOL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.2eBSaMmlJNEZWJgkORmTNAHaHa?w=208"
+  },
+  "real_fortune_sunlite_1l": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81FbVYZJYyL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.iQGV9ant0nKfNHHdAzxCXwHaHa?w=191"
+  },
+  "live_garmin_garmin_instinct_3_smartwatch_series": {
+    "imageUrl": "https://www.exhibit.tech/wp-content/uploads/2025/04/Garmin-Instinct-3.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.UGaCH8wbYjHzp7yVNNH3IwHaJQ?w=132"
+  },
+  "real_tata_sampann_toor_dal_1kg": {
+    "imageUrl": "https://cdn.grofers.com/da/cms-assets/cms/product/64729800-0e10-489b-bced-9f50c775743b.jpg?ts=1733828007",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.yQDbVcmUDj81rDPPanlWLgHaHa?w=190"
+  },
+  "live_garmin_garmin_enduro_3_series_smartwatches": {
+    "imageUrl": "https://theprevalentindia.com/wp-content/uploads/2025/03/Garmin-Enduro3-2-780x470.jpeg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.KN60MfdZ2H9nt-zpUMBHIQHaEd?w=302"
+  },
+  "live_garmin_garmin_venu_sq_smartwatch": {
+    "imageUrl": "https://i.gadgets360cdn.com/large/garmin_venu_sq_1605095246780.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.YQO5huocd3UU-N79KkQ6WQHaEK?w=326"
+  },
+  "real_daawat_basmati_5kg": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71xqTSRdbML._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.AFhwH0VvPR0uV77CQtEpqwHaHa?w=200"
+  },
+  "real_amul_butter_500g": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/7/530209574/AV/ZY/ZI/65568717/amul-500-g-pasteurized-salted-butter-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.pGItSc55_nsCUwCdiYaUyAHaHa?w=180"
+  },
+  "real_amul_taaza_1l": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/ku79vgw0/milk/p/m/l/12-taaza-homogenised-toned-milk-1-ltrx12-tetrapack-toned-amul-original-imag7dk7tgefnxjb.jpeg?q=60",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.pEKXssBIijLrh3orTnbWsAHaIt?w=158"
+  },
+  "real_tata_tea_gold_500g": {
+    "imageUrl": "https://m.media-amazon.com/images/I/5109sLDpkvL._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.JKEro8dJsgFD3sAhtS6-SwHaHa?w=184"
+  },
+  "real_apple_iphone_16_pro_256": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/309729_0_mnt0xu.png",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.akeoBcBSNrArEpfhbfpzSwHaEL?w=288"
+  },
+  "real_everest_garam_masala_100g": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81NIOpC1nML._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.PVoKgJQVvA6pb61sTfCObwHaL-?w=132"
+  },
+  "real_redmi_note_14_pro_plus": {
+    "imageUrl": "https://cdn.kalvo.com/uploads/img/zoom/68155-xiaomi-redmi-note-14-pro-plus-5g-global.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.KL1WUlmAbQ-CR35BTjmFKAAAAA?w=314"
+  },
+  "real_samsung_s25_ultra_256": {
+    "imageUrl": "https://rukmini1.flixcart.com/image/1500/1500/xif0q/mobile/x/y/7/-resized-original-imahgfmzf5vxhxrv.jpeg?q=90",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.ko4-wbphlbbduDrzJGcUhgHaHa?w=165"
+  },
+  "real_oneplus_13_256": {
+    "imageUrl": "https://media.tatacroma.com/Croma Assets/Communication/Mobiles/Images/312532_0_tdpug6.png",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.lgwPeObs7kfJh-1cYCVi4AHaHa?w=180"
+  },
+  "real_nothing_phone_3a": {
+    "imageUrl": "https://m.media-amazon.com/images/I/812emNTxp-L._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.LP7Q1SQTcT3eLa0evpYHKAHaEl?w=276"
+  },
+  "real_apple_ipad_air_m2": {
+    "imageUrl": "https://www.apple.com/newsroom/images/2024/05/apple-unveils-the-redesigned-11-inch-and-all-new-13-inch-ipad-air-with-m2/article/Apple-iPad-Air-hero-240507_big.jpg.large_2x.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.9kx0u8fAXFwIDbXqYnD7nQHaHa?w=185"
+  },
+  "real_nike_revolution_7": {
+    "imageUrl": "https://static.nike.com/a/images/t_PDP_1728_v1/f_auto,q_auto:eco/583324fa-7cd9-483c-9b5d-0c9c8d4c4303/revolution-7-road-running-shoes-dC34tK.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.HTD6KhyGq6VDpITQ1-Xa2wHaJQ?w=157"
+  },
+  "real_levis_511_slim_jeans": {
+    "imageUrl": "http://levi.in/cdn/shop/files/A77100002_01_Style_Shot_0b1118ce-1729-4748-b3c0-66e6923e60ee.jpg?v=1767769681",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.2VeY7s-IL00hn1zTwfjoIwHaJ2?w=190"
+  },
+  "real_anker_powercore_20000": {
+    "imageUrl": "https://down-id.img.susercontent.com/file/sg-11134201-825zl-mji8r2tsjmdj99",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.b48zqvh9sLBYv6_xP_RIOwHaHa?w=209"
+  },
+  "real_allen_solly_oxford_shirt": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/20459234/2022/10/19/d7667215-5109-4729-ac74-11c8e779b9521666181651282AllenSollyBlueShirt1.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.p17x_OzsyiPFTp5UAYGeZwHaJ4?w=190"
+  },
+  "real_fabindia_cotton_kurta": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/21470848/2023/9/21/d888a7e8-b14a-420c-9500-b95278c443ff1695287243935FabindiaFloralHandBlockPrintedPureCottonStraightKurta1.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.snAoGhcXnFsq5ZYRvOfQ4gHaJ4?w=190"
+  },
+  "real_casio_gshock_ga2100": {
+    "imageUrl": "https://watchesbysjx.com/wp-content/uploads/2019/08/g-shock-ga-2100-carbon-core-guard-3.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.MsRoxA4Z0vZ8Qeyi_0nU-AHaFj?w=288"
+  },
+  "real_nalli_kanchipuram_saree": {
+    "imageUrl": "http://www.nalli.com/cdn/shop/files/NF2958720_M.jpg?v=1772083041",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.wEC9VpYjTFarByPV6pvNOwHaLF?w=190"
+  },
+  "real_boat_airdopes_141_anc": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2024/1/373400106/EK/ZS/YA/141219273/boat-airdopes-141-anc-tws-earbuds-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.KHhRmdEAWUiowZzuEtW7lgHaHa?w=191"
+  },
+  "real_jbl_flip_6": {
+    "imageUrl": "https://www.gizmochina.com/wp-content/uploads/2022/03/JBL-Flip-6.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.XRfbGF0Is2JlCuOWQEV5wgHaEK?w=309"
+  },
+  "real_logitech_mx_master_3s": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51tJ0JISpeL._SL1200_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.gp22LZMr_Jmgq3UVV1OoVAAAAA?w=169"
+  },
+  "real_apple_macbook_air_m3": {
+    "imageUrl": "https://cdsassets.apple.com/live/7WUAS350/images/macbook-air/2024-macbook-air-13in-m3-colors.png",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.rpCTMnDpqjyOP1YqT521AQHaE8?w=221"
+  },
+  "real_sony_bravia_55_4k": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/480/640/xif0q/television/g/q/t/-original-imahegsc8qn6kzf8.jpeg?q=90",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.0p_nWnqvwTnCb7KY3OXMIgHaHW?w=179"
+  },
+  "real_sandisk_extreme_ssd_1tb": {
+    "imageUrl": "https://pisces.bbystatic.com/image2/BestBuy_US/images/products/214034fb-b3c5-488e-bf56-948f15fed008.jpg;maxHeight=1920;maxWidth=900?format=webp",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.yU9OCXPrCrb5vy60f5LZcQHaI7?w=157"
+  },
+  "real_lg_15ton_5star_ac": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51o0H4nFUkL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.esxE36XowWS-_Mz_a5B9VQHaHa?w=177"
+  },
+  "real_sony_wh1000xm5": {
+    "imageUrl": "https://static.toiimg.com/thumb/resizemode-4,msid-97368953,width-1070,imgv-1/97368953.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.bX3RznknGKDZPwSZwhTMJgHaKw?w=132"
+  },
+  "real_samsung_322l_fridge": {
+    "imageUrl": "https://m.media-amazon.com/images/I/614rXgwGILL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.uAbErNNbWA7e5pPTg7ds6QAAAA?w=132"
+  },
+  "real_ifb_7kg_washing_machine": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/washing-machine-new/c/m/u/-original-imagr5zduhzgtgr8.jpeg?q=60",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.MUlcPDtBiZwU4MKLCfWCpQHaHZ?w=194"
+  },
+  "real_dyson_v12_detect_slim": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2026/3/588887809/NX/BN/NL/9688562/dyson-v12-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.jeoC0jaK6dOtwXEEiSvtfAHaHa?w=180"
+  },
+  "real_kent_grand_plus_ro": {
+    "imageUrl": "https://lntsufin.com/storage/mediafiles/catalog/live/16975-296/original/16975-296_image_0.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.m07TY9HtqN4VAxveUoyrbwHaHa?w=197"
+  },
+  "real_preethi_zodiac_750w": {
+    "imageUrl": "https://img-prd-pim.poorvika.com/product/Preethi-zodiac-mg-218-750w-juicer-mixer-grinder-5-jars-black-Front-View.png",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.ver5c3EGHg2GPmwIbagLCwHaHa?w=158"
+  },
+  "real_philips_airfryer_41l": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/air-fryer/n/n/v/-original-imahe33vrhatatds.jpeg?q=60",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.GagCLI7H05emIUzqWLAgxgHaHa?w=180"
+  },
+  "real_philips_smart_led_bulb": {
+    "imageUrl": "https://m.media-amazon.com/images/I/614UfXxiGfL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Il0iZZJfXJwnKlK3f_nDoQHaHa?w=204"
+  },
+  "real_milton_thermosteel_1l": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81p-bO+f1nL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.QsQf9cN2cEWE-UsLT8zWcwHaHa?w=202"
+  },
+  "real_minimalist_spf50": {
+    "imageUrl": "https://www.bigbasket.com/media/uploads/p/m/40233801_2-minimalist-multi-vitamin-spf-50-sunscreen-for-complete-sun-protection.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.raDb9vf7lLdTFCTlJkuCZQHaHa?w=190"
+  },
+  "real_loreal_hyaluron_shampoo": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/312/312/xif0q/conditioner/0/z/e/180-hyaluron-moisture-72h-moisture-sealing-conditioner-180-ml-l-original-imaggdxmeqnwd2us.jpeg?q=70",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.V4Qrz_4vQP1vdVoOyWFYUwAAAA?w=155"
+  },
+  "real_lakme_9to5_primer_matte": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41cBAtR84dL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.7nFcatkMMsvo8OZzDw7lhgHaHa?w=197"
+  },
+  "real_prestige_svachh_5l": {
+    "imageUrl": "https://m.media-amazon.com/images/I/617t+nvQLcL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.fdjN3GPH6DTTINRJNBoIGAHaHa?w=180"
+  },
+  "real_spaces_cotton_bedsheet": {
+    "imageUrl": "https://images-static.nykaa.com/media/catalog/product/a/b/abee8c61062500_2.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.-RNcsRr2Zv53uzQYyhZMGAHaHa?w=173"
+  },
+  "real_wakefit_ortho_mattress_queen": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/bed-mattress/k/n/q/normal-top-queen-8-58-75-shapesense-orthopedic-classic-memory-original-imahkgawhuafgkhz.jpeg?q=60",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.4zkdp0VHlncRzidCE1nDjQHaHa?w=180"
+  },
+  "real_cetaphil_cleanser_250ml": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_480,h_480/a_ignore,w_480,h_480,c_fit,q_auto,f_auto/d797242ff7dc4901b89c09502246a05e.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.pztsQUiVk4LehWmRD-Nn6gAAAA?w=132"
+  },
+  "real_philips_oneblade_qp2724": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71LUdMebTZL._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.AAl6oedqLxXJixC0dGWskQHaHd?w=177"
+  },
+  "real_titan_skinn_raw_100ml": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/perfume/c/g/j/-original-imahea4fnbtzhbxz.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.oEK1ElzFM7dETGnBnc5uwgHaHa?w=192"
+  },
+  "real_ikea_billy_bookcase": {
+    "imageUrl": "https://www.ikea.com/ext/ingkadam/m/3a13b24f76d846d8/original/PH195144.jpg?f=xxl",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.Fri6XVQmuHOxWUbdCXMxAAHaJ3?w=142"
+  },
+  "real_green_soul_jupiter_chair": {
+    "imageUrl": "https://mc.bajajfinserv.in/media/catalog/product/b/0/b0987v51bb1_additional1_1.jpeg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.bDsLb9_18hNYRrIOHltnVgHaEl?w=239"
+  },
+  "real_godrej_interio_sofa": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81UeM3hCANL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.ksffWThOVW3Ux7QUlLRswQHaHa?w=172"
+  },
+  "real_garmin_forerunner_165": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2024/11/466609815/LX/OM/JT/184666670/garmin-forerunner-165-music-aqua-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.npLl_d5FgPrCAd8VRSizhQHaHa?w=161"
+  },
+  "real_kobo_20kg_dumbbell_set": {
+    "imageUrl": "https://contents.mediadecathlon.com/m36109420/k$9064d9c5e48a19b4a2cf318dd1b4f9a1/picture.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.4cTA03N384A3sP1F_9eNlQHaHa?w=184"
+  },
+  "real_decathlon_rockrider_st30": {
+    "imageUrl": "https://www.bikes4sale.in/pictures/default/decathlon-rockrider-st30/decathlon-rockrider-st30-pic-13.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.rs10vAFfL3CeCl_Pp1-OqQHaHa?w=159"
+  },
+  "real_yonex_astrox_lite": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71vN1wh17jL._SX679_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.aISJojnmiYSL-l3XYQFJbwHaHa?w=180"
+  },
+  "real_lego_classic_10698": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61kSguqoV6L._AC_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.huhHQsTtujm4LvzPiiH99wHaHa?w=182"
+  },
+  "real_hotwheels_5pack": {
+    "imageUrl": "https://m.media-amazon.com/images/I/91H9srAXcHL.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.9liDWioSbbsZvAWZ5iEMMAHaGc?w=217"
+  },
+  "real_nilkamal_study_table": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/400/400/jlv70y80/computer-table/h/t/h/mdf-fiwbmigulopdrwld-home-by-nilkamal-brown-original-imaf8wm2t8gxtbbf.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.rQrb53_4ZHo7-yM38E-sPgHaHa?w=180"
+  },
+  "real_sg_kashmir_willow_bat": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2024/4/414128920/XM/DU/AN/220771179/sg-phoenix-xtreme-kashmir-willow-cricket-bat-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.pAhMnSeiq5MxcKeoNH3ReQHaHa?w=184"
+  },
+  "real_himalaya_baby_lotion_400ml": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/24877126/2024/1/5/c39bb434-0f42-40b7-86f8-969a0bd3ad011704456264995-Himalaya-Unisex-Kids-Baby-Lotions-and-Creams-360170445626491-1.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.hWj-M0-wClAI3TBPBL0bwQHaHa?w=203"
+  },
+  "real_pampers_pants_l_62": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71hptq+2beL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.qxWTm642MbVrUWhxVTgMFAHaHa?w=180"
+  },
+  "real_rforrabbit_stroller": {
+    "imageUrl": "https://m.media-amazon.com/images/I/616kFr9lAVL._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.pBHbb1cHULRgb-uBYOfz4AHaEl?w=238"
+  },
+  "real_dabur_chyawanprash_1kg": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_120,h_120/a_ignore,w_120,h_120,c_fit,q_auto,f_auto/72f2cd8169c64678a1c9a80e276157d9.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.PSWGj5a4mIpBAHNun5lwTgHaOR?w=132"
+  },
+  "real_omron_hem7120_bp": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81eIfnfHiIL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.UStzkX8HZxaZNzg_aML2vwHaHa?w=180"
+  },
+  "real_on_gold_standard_whey_2lb": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/10/354999177/NS/LI/BV/79784079/optimum-nutrition-gold-standard-whey-protein-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.oiXcL-c32CxuaAw_X5fP7wHaHa?w=156"
+  },
+  "real_hk_vitals_multivitamin": {
+    "imageUrl": "https://cdn01.pharmeasy.in/dam/products_otc/W39604/healthkart-hk-vitals-multivitamin-with-multimineral-taurine-ginseng-extract-90-tablets-2-1669697274.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.0iFnNVeJGgyhvRQtZQyi1AHaNs?w=132"
+  },
+  "real_casio_fx991cw": {
+    "imageUrl": "https://www.casio.com/content/dam/casio/product-info/locales/in/en/calc/product/scientific/F/FX/FX9/fx-991cw/localassets/FX-991CW_1.PNG",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP._kuVBwt0rQ2HwObBjE2rhgHaHg?w=172"
+  },
+  "real_studds_thunder_helmet": {
+    "imageUrl": "https://sarkkart.com/wp-content/uploads/2023/12/IMG_202304251640182-scaled.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.mnNMn6TlPx1UBdFnZKSiDAHaHa?w=184"
+  },
+  "real_3m_car_care_kit": {
+    "imageUrl": "https://www.team-bhp.com/forum/attachments/bangalore/1333910d1691334541t-interior-exterior-detailing-3m-car-care-basaveshwaranagar-bangalore-basveswarnagar.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.CzzVJCW9m5AjK6FbX_bunwAAAA?w=264"
+  },
+  "real_70mai_m300_dashcam": {
+    "imageUrl": "https://down-my.img.susercontent.com/file/557c3edf379bd7d96194dbdc75130518",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.VXw-3zeb19lhlNvcdRMFGAHaHa?w=188"
+  },
+  "real_book_atomic_habits": {
+    "imageUrl": "https://cdn.penguin.co.in/wp-content/uploads/2023/06/9781847941831-scaled.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.-3gSe0RsfEeNI_LLK1kOoAHaLN?w=132"
+  },
+  "real_saffola_gold_5l": {
+    "imageUrl": "https://5.imimg.com/data5/ECOM/Default/2023/8/332607251/XX/LN/WF/131551725/1677342896090-saffolagoldprohealthylifestylericebranbasedblendedoil1lproductimageso490000057p4900000570202203142035-500x500.jpeg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.LiYrdPiQQlMeKKuwWXJ9qgHaHa?w=184"
+  },
+  "real_amul_pure_ghee_1l": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51ISXHvzCZL._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.8ohPzO2Q6BBg7Tu9xPsfBAHaGD?w=270"
+  },
+  "real_surf_excel_matic_4kg": {
+    "imageUrl": "https://www.indianonshop.com/wp-content/uploads/2020/03/Surf-Excel-Matic-Front-Load-Detergent-Powder-Carton.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.sumyztuwa1PeBgIk5mytNAHaHa?w=184"
+  },
+  "real_nescafe_classic_200g": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71XhRz02fVL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.mbDDmiw50gMvctB7FplDggHaHa?w=184"
+  },
+  "real_dettol_antiseptic_1l": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/10/351117668/UY/WF/DL/19492446/dettol-antiseptic-liquid-550ml-01-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.oM-lc-mZb069kktsiLlQ-AHaHa?w=192"
+  },
+  "real_tata_salt_1kg": {
+    "imageUrl": "https://m.media-amazon.com/images/I/614mm2hYHyL.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.CeDJC6seXTQ_0-cMVGneDQHaHa?w=197"
+  },
+  "real_india_gate_classic_basmati_5kg": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41UWztnGTFL._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.LwTzzLPD1ZsvsVoIKiSpcgHaLG?w=138"
+  },
+  "real_maggi_12pack": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81dpDHc95AL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.A-PvUKfmozh0QIDwuI4isQHaHa?w=190"
+  },
+  "real_haldirams_bhujia_1kg": {
+    "imageUrl": "https://m.media-amazon.com/images/I/7192blIX9AL._SL1223_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.G-YbmXNqlVLwNQp3fY62LQHaHa?w=158"
+  },
+  "real_accu_chek_active_glucometer": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/glucometer/o/9/h/active-glucose-monitor-with-10-strips-active-accu-chek-enriched-transparent-original-imah2ga4d6fuefnu.png?q=20",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.KN487j6Gg4MZpF3jFRjA8QHaHa?w=194"
+  },
+  "real_motorola_edge_50_pro": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71+qXjlsCGL._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.AOler0v8c0GdipziFEmdrgHaJd?w=154"
+  },
+  "real_apple_iphone_16_128": {
+    "imageUrl": "https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/products/pictures/item/free/original/apple/494423013/0/2S90_3KsLR-h97wWDixt2-Apple-iPhone-16-494423013-i-1-1200Wx1200H.jpeg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.mJy_mhv25PlYQB20j5cENgHaEK?w=250"
+  },
+  "real_mdh_kitchen_king_100g": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51qesj2SrML._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.ZzRi9hdnb2Ve6csGmKUjKAHaHa?w=200"
+  },
+  "real_google_pixel_9_256": {
+    "imageUrl": "https://static.toiimg.com/thumb/resizemode-4,msid-114310785,width-1070/114310785.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.lLtBA1DOy7c6DgT62urkGwHaIn?w=144"
+  },
+  "real_poco_x7_pro_5g": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/640/640/xif0q/mobile/a/m/q/-original-imahe395rp8tbhut.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Ea8HFhROnfb5sKWUVv2SUQHaEK?w=310"
+  },
+  "real_iqoo_13_5g": {
+    "imageUrl": "https://in-exstatic-vivofs.vivo.com/gdHFRinHEMrj3yPG/1751606283236/673b354bc871362a8ad88eb74012c95c.png",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.4RLT2FV4fYcf-wqwe3aZJwHaHa?w=162"
+  },
+  "real_vivo_v40_pro_5g": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41QSUrmBUGL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.4D8m0b1OF5q8GxYvALhLNAHaHa?w=168"
+  },
+  "real_realme_gt_6t_5g": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71QQ68jKvUL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.UNUQzwfj9KvG8ZkJgSikKwHaHa?w=166"
+  },
+  "real_samsung_galaxy_m35_5g": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/p6pim/in/sm-m356bdbdins/gallery/in-galaxy-m-sm-m356bdbdins-front-dark-blue-542709451?$650_519_PNG$",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.o2oKHoViCLrqK--Sec7KPQHaF6?w=260"
+  },
+  "real_nike_air_force_1": {
+    "imageUrl": "https://adn-static1.nykaa.com/nykdesignstudio-images/pub/media/catalog/product/5/3/tr:h-400,w-300,cm-pad_resize/5324c8eNike-IH1698-001_1.jpg?rnd=20200526195200",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.tN4-bZ-jQ4lmfL-OmE5pSwAAAA?w=190"
+  },
+  "real_samsung_tab_s9_fe": {
+    "imageUrl": "https://images.samsung.com/is/image/samsung/assets/in/tablets/galaxy-tab-s9-fe/buy/TabS9FE_KV_MO_720x720.jpg?imbypass=true",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.IKELzqo-EdUyrS9IhCV5dQHaHa?w=175"
+  },
+  "real_amazon_kindle_paperwhite": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71Qtt-gW8AL._AC_SL3840_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.c1_KzL-VLmuJVWipR96WcQHaHa?w=157"
+  },
+  "real_puma_velocity_nitro_3": {
+    "imageUrl": "https://images.puma.com/image/upload/f_auto,q_auto,b_rgb:fafafa,w_2000,h_2000/global/379574/01/sv01/fnd/EEA/fmt/png/Velocity-NITRO™-3-Men's-Running-Shoes",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Hr_-o6Zdyo72FmvIPNsK-gHaHa?w=190"
+  },
+  "real_biba_anarkali_kurta_set": {
+    "imageUrl": "https://assets.myntassets.com/assets/images/2025/SEPTEMBER/25/VIWBsBuS_7b63a7d0cb26444d84de3b457b61806d.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.FeYcL_9061uaORKi38OdkwHaJ4?w=190"
+  },
+  "real_roadster_denim_jacket": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_75,w_1080/v1/assets/images/2026/DECEMBER/9/b433922c95cc47a9aadbfe8519ed12dd.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.TJfEtmroz8c6V_Hzdf4tWwHaJ4?w=190"
+  },
+  "real_adidas_ultraboost_light": {
+    "imageUrl": "http://rukmini1.flixcart.com/image/300/300/xif0q/shoe/v/f/0/-original-imahfxtgyjutr5hh.jpeg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.Bpdr3UT5JngefCcog4RdYAAAAA?w=144"
+  },
+  "real_lavie_tote_handbag": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/30668985/2024/10/23/ee5984be-e3a4-4006-9c19-c090d5e858bb1729705393864-Lavie-Textured-Structured-Tote-Bag-with-Cut-Work-12417297053-1.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.O1CDn9-sloly6tkajF70swHaJ4?w=142"
+  },
+  "real_hp_victus_gaming_laptop": {
+    "imageUrl": "https://cdn1.jiomartjcp.com/v2/catalog-cloud/ccprod/original/products/assets/item/free/original/owpO9Y0Uq-slide1.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.qvY4MOSUA9pWx5ZTqpV4WAHaGp?w=244"
+  },
+  "real_us_polo_polo_tshirt": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/23681892/2023/6/19/8fb2b048-4474-48a1-87f8-b088f241c3f61687182107669USPoloAssnMenGreenPoloCollarPureCottonSlimFitT-shirt1.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.T8rHpyP8AmzvTXgQzyTqVwHaJ4?w=190"
+  },
+  "real_lenovo_ideapad_slim_5": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/xif0q/computer/1/d/l/slim-5-thin-and-light-laptop-lenovo-original-imah47y65huragmf.jpeg?q=60",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.5d4RAoqIHYyWqzJsEDSvJAHaHa?w=212"
+  },
+  "real_meesho_jaipur_cotton_kurti_set": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2022/12/CB/AV/JS/63625705/sanganeri-kurti-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.MZW1umxrBKo7Dk02NOxSGAHaLG?w=141"
+  },
+  "real_meesho_banarasi_silk_saree": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_75,w_1080/v1/assets/images/2026/DECEMBER/4/5351399b94a2428094333b29ce6d18c8.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.fXdTtSUgZXvEakFW6Vm1wQHaLG?w=190"
+  },
+  "real_w_for_woman_straight_kurta": {
+    "imageUrl": "https://m.media-amazon.com/images/I/31ncj6xyG3L._SY445_SX342_QL70_ML2_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.JWjViaABQgA0yUGxD7JZUAHaKL?w=190"
+  },
+  "real_meesho_kundan_jewellery_set": {
+    "imageUrl": "https://sukkhi.com/cdn/shop/products/SKR74677_1_600x.jpg?v=1643438670",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.RhGvrxZaSKJ4YSeD6s1UIAHaJ4?w=146"
+  },
+  "real_rayban_aviator_classic": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2020/9/NB/EM/JC/26877817/ray-ban-aviator-classic-rb3025-001-58-polarized-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.MInGaqJ9AD5WqPrCtPUSaQHaE8?w=218"
+  },
+  "real_manyavar_festive_kurta_pyjama": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_100,w_1080/v1/assets/images/13460448/2022/6/30/023f67e3-74a3-4c6a-b6cd-072aff5f15061656571275252-Manyavar-Men-Nehru-Jackets-9171656571274741-1.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.3TBLugN1uGHvFyVq_mn1jwHaJ4?w=190"
+  },
+  "real_amazon_echo_dot_5": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71jly6ywWtL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.WFQgCGoNGikLYi64sel3ZwHaHa?w=152"
+  },
+  "real_hrx_rapid_dry_tshirt": {
+    "imageUrl": "https://assets.myntassets.com/h_200,w_200,c_fill,g_auto/h_1440,q_75,w_1080/v1/assets/images/33200766/2025/7/2/05a36c4e-5697-41d7-8621-25ee7cff46f81751453667410-HRX-by-Hrithik-Roshan-Men-Tshirts-4551751453666607-1.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Y3uXRdr2SB4kZqCqPKHNDwHaJ4?w=190"
+  },
+  "real_apple_airpods_pro_2": {
+    "imageUrl": "https://www.apple.com/newsroom/images/2023/09/apple-introduces-new-airpods-pro-2nd-generation/article/Apple-AirPods-Pro-2nd-generation-USB-C-connection-demo-230912_big.jpg.large_2x.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.hspMHOeytgJpBzewFM-c-AHaIJ?w=130"
+  },
+  "real_oneplus_buds_3": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51RaySTbIVL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.HELfWIrh9hJpounQb03otQHaHa?w=200"
+  },
+  "real_sony_ps5_slim": {
+    "imageUrl": "https://gamekart.in/wp-content/uploads/2026/04/ps5-slim-disc-dual-controller-gamekart-india-800x800.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.JWBTWqvY9n5ZrFU17Pzz_wHaHa?w=206"
+  },
+  "real_daikin_15ton_5star_ac": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/900/900/xif0q/air-conditioner-new/j/6/2/-original-imagzsucqemvqpnx.jpeg?q=90",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.EYWCH-_hBJiGdM7SRfjOuwAAAA?w=179"
+  },
+  "real_ao_smith_15l_geyser": {
+    "imageUrl": "https://rukminim1.flixcart.com/image/1500/1500/xif0q/water-geyser/w/i/q/-original-imagg9sy3kwsv8uj.jpeg?q=90",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.Nq1a6F5z_DZYklyxfLvRpwHaHa?w=183"
+  },
+  "real_canon_eos_r50": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81mP-kjlZOL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.akQkUKT7_pen-bikE7VsNgHaF7?w=244"
+  },
+  "real_bosch_8kg_front_load": {
+    "imageUrl": "https://m.media-amazon.com/images/I/716S0SapjCL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.s1GeDFREdJiupqKa6xEYnwHaHa?w=184"
+  },
+  "real_tp_link_archer_ax23": {
+    "imageUrl": "https://static.tp-link.com/Lifestyle-Images_03_normal_1627435581522j.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.qw8twE2vnERxQ5-KyZcY1gHaHa?w=152"
+  },
+  "real_hawkins_contura_3l": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61Y29E6C7FL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.IKMiHDRLgvizHO8mZVcBrAHaHa?w=184"
+  },
+  "real_meesho_kitchen_storage_jars_16pc": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41oEBwF5r8L._SX300_SY300_QL70_ML2_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.LFUJme1kxT0vV8GuKthECgHaG2?w=193"
+  },
+  "real_amazon_fire_tv_stick_4k": {
+    "imageUrl": "https://www.mobigyaan.com/wp-content/uploads/2024/05/Amazon-Fire-TV-Stick-4K-India-Features.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.34CIHE-sLUco3ZClu8ZrUQHaHa?w=174"
+  },
+  "real_philips_air_purifier_ac1711": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_690,h_700/a_ignore,w_690,h_700,c_pad,q_auto,f_auto/473f1c87c149449999617cd65f475438.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.P_SlSNifyMOph5CIBwBUIAHaHg?w=206"
+  },
+  "real_lg_28l_convection_microwave": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81mGT8bWXlL.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.em_mnHiPSOW7-erDoyoYwQHaHa?w=187"
+  },
+  "real_borosil_lunchbox_3pc": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/612/612/xif0q/lunch-box/8/p/k/400-glass-dish-with-plastic-lid-of-400ml-icytrd2400v-borosil-2-enriched-transparent-original-imah63g7f9rukshf.png?q=70",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.KNpzy20Aq-VJJGqFdnlGhAHaHa?w=180"
+  },
+  "real_samsung_43_crystal_4k_tv": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/7/530121363/QB/CX/JX/202222762/samsung-43-inch-4k-crystal-uhd-smart-led-tv-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.OR93cxxbzHXobCsL85ZSqAHaHa?w=152"
+  },
+  "real_pigeon_induction_1800w": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61DAkNxj9uL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.gpko-f7K7Xr3Wbu64778wgHaHa?w=184"
+  },
+  "real_wipro_garnet_smart_kettle": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2025/4/506044416/YI/BG/WU/97862396/1500w-prestige-pkcs-sku-41596-stainless-steel-electric-kettle-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.MuT6IUyi62rNNdE-8O6gUAHaHa?w=188"
+  },
+  "real_dyson_airwrap_id": {
+    "imageUrl": "https://www.dyson.qa/media/catalog/product/w/e/web_q4_gifting_2026_308f_hs08_t1t2_primary_1.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.gNVHCCb_naa9KLKvPo_p9wHaLH?w=132"
+  },
+  "real_atomberg_renesa_ceiling_fan": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71IRDOhatfL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.agQZRptyK-W511559zruMAHaHa?w=161"
+  },
+  "real_maybelline_fitme_foundation": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71d5EFYkJ0L._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.jfsOigwcbWetBQmcaZjRTAHaHa?w=181"
+  },
+  "real_mamaearth_onion_hair_oil": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2024/5/420620280/RS/ET/TQ/29891919/mamaearth-onion-hair-oil-for-hair-growth-hair-fall-control-with-redensyl-150ml-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.PlQKkBuqKk6uG9ec4RK6OgHaHa?w=180"
+  },
+  "real_dotandkey_vitc_moisturizer": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51OF3xYEUGL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.TmrSxXLkwQAxXJ0cpg68cgHaHa?w=184"
+  },
+  "real_sleepwell_ortho_pro_mattress": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2026/1/579400654/WC/HD/UY/164262375/1000302756-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.IbmibpsDbhQ1trfbzogOPAHaKY?w=132"
+  },
+  "real_wakefit_sheesham_bed": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2021/5/BM/NX/RG/57491891/wakefit-taurus-engineered-wood-bed-with-storage-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.PFOq3l3F92oELt0NkmmMegHaHa?w=180"
+  },
+  "real_meesho_macrame_wall_decor": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2022/7/VJ/PE/UA/127901424/il-794xn-3476225188-s4u3-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.cNl0-URxsvUSfg4jdTafcQHaHa?w=180"
+  },
+  "real_plum_niacinamide_serum": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51Hzsyvg3fL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.8a2jTTUr0oTXPAE7ExCe4gHaHa?w=184"
+  },
+  "real_nivea_body_lotion_600ml": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/960/1280/kzrbiq80/moisturizer-cream/h/r/v/-original-imagbzy4hzgsdrh6.jpeg?q=60",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.nJjjmgSsjAemvmFhjT_xWAHaFj?w=236"
+  },
+  "real_ikea_lack_coffee_table": {
+    "imageUrl": "https://www.ikea.com/kw/en/images/products/lack-coffee-table-white__0702214_pe724347_s5.jpg?f=xl?f=xxs",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.P5DZRNZW5ZJJglQqNpow8gHaHa?w=180"
+  },
+  "real_powermax_tdm98_treadmill": {
+    "imageUrl": "http://5.imimg.com/data5/SELLER/Default/2022/7/DF/KC/MW/28565967/tdm-98-motorised-treadmill-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.V0FIAEhpWZ2m7MvZ5QuECgHaHa?w=162"
+  },
+  "real_noise_colorfit_pro_5": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61IYppaanVL._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.viqG0JFJmFExxg6RdGpnAgHaI2?w=164"
+  },
+  "real_nivia_shining_star_football": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61X5h4gHP2L._SX679_.jpg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.Ig9wmBYHKUGjC7N28KhtqQHaEl?w=267"
+  },
+  "real_boldfit_yoga_mat_6mm": {
+    "imageUrl": "https://m.media-amazon.com/images/I/41Jw4mQmrAL._SL500_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.JloPZkxmZx6EvJvJOlXJuAHaHa?w=184"
+  },
+  "real_barbie_dreamtopia_doll": {
+    "imageUrl": "https://www.funcorp.in/cdn/shop/files/61oNcKdL8jL._AC_SL1500.jpg?v=1691155276",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.wo6uNag3MovhwvQQirA2mQHaVp?w=119"
+  },
+  "real_mamypoko_pants_m_76": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81fmuV65tcL._AC_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.7_xt9SXwM41lwzWENSbqDwHaKB?w=148"
+  },
+  "real_sebamed_baby_wash_400ml": {
+    "imageUrl": "https://m.media-amazon.com/images/I/61PSzGeDpSL._SL1500_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.NNv-JQJhKQxvjKXOBa5-4AHaIj?w=164"
+  },
+  "real_funskool_monopoly_india": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81wOEcrIM1L._SY250_.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.1NksmyEAt8wnCiBVZtqwggHaI-?w=149"
+  },
+  "real_dr_trust_pulse_oximeter": {
+    "imageUrl": "https://5.imimg.com/data5/ANDROID/Default/2021/9/XL/YT/IU/13895612/product-jpeg-500x500.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP._bddJL-uPXYJqCvLi2B38gHaEK?w=292"
+  },
+  "real_book_psychology_of_money": {
+    "imageUrl": "https://www.bbassets.com/media/uploads/p/l/40342374_1-jaico-publishing-house-the-psychology-of-money.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.gOiI3uWkdlBWSE2GgRGlmAHaHa?w=190"
+  },
+  "real_kapiva_himalayan_shilajit": {
+    "imageUrl": "https://m.media-amazon.com/images/I/71ac-msgEtL._AC_.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.drHg17AkoQAczUEYb_394wHaHa?w=223"
+  },
+  "real_book_rich_dad_poor_dad": {
+    "imageUrl": "https://5.imimg.com/data5/SELLER/Default/2023/2/VL/GH/UY/184367395/rich-dad-poor-dad-book-1000x1000.jpg",
+    "fallbackImageUrl": "https://tse4.mm.bing.net/th/id/OIP.Zw7maltDFgfZHUl9_s7mrAHaJ4?w=132"
+  },
+  "real_revital_h_60_capsules": {
+    "imageUrl": "https://m.media-amazon.com/images/I/51MZ-UDF1BL._AC_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.Shs0NTebfCPvTDLJb2CAvwHaHa?w=194"
+  },
+  "real_castrol_activ_4t_1l": {
+    "imageUrl": "https://5.imimg.com/data5/WA_9696/Default/2026/2/587701380/NM/SS/US/42267000/castrol-activ-4t-1ltr-20w40-price-370-litre-moq-100litre-1000x1000.jpeg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.O5UAXDuOtCf6-Wees8dZ6gHaNk?w=132"
+  },
+  "real_classmate_notebooks_6pack": {
+    "imageUrl": "https://rukminim2.flixcart.com/image/300/300/kf2v3ww0/diary-notebook/u/p/y/classmate-02105001-original-imafvm2cfkhhxaqs.jpeg",
+    "fallbackImageUrl": "https://tse1.mm.bing.net/th/id/OIP.oZUmgrh4aoG8fViJ_Un6AAHaHa?w=164"
+  },
+  "real_muscleblaze_biozyme_whey_2kg": {
+    "imageUrl": "https://onemg.gumlet.io/l_watermark_346,w_690,h_700/a_ignore,w_690,h_700,c_pad,q_auto,f_auto/4b37eb409631433a9fd250559db4f274.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.Eh2hL8pKxDnjrdCL8aWdZQHaHa?w=184"
+  },
+  "real_parker_jotter_steel_pen": {
+    "imageUrl": "https://m.media-amazon.com/images/I/81EOz5xaRML.jpg",
+    "fallbackImageUrl": "https://tse3.mm.bing.net/th/id/OIP.pTZ78AzyNTELLdQx33nxvQHaHa?w=190"
+  },
+  "real_qubo_tyre_inflator_pro": {
+    "imageUrl": "https://m.media-amazon.com/images/I/514AN0ukLUL._SL1000_.jpg",
+    "fallbackImageUrl": "https://tse2.mm.bing.net/th/id/OIP.gyyXVwd96qHSR6JJzLKpFAHaHa?w=172"
+  }
+}

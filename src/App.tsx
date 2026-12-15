@@ -10,7 +10,23 @@ import {
   where,
   type DocumentReference,
 } from 'firebase/firestore';
-import { BellRing, X } from 'lucide-react';
+import {
+  BellRing,
+  Bike,
+  Briefcase,
+  ClipboardList,
+  Heart,
+  HeartPulse,
+  LifeBuoy,
+  Package,
+  Search,
+  Settings,
+  ShoppingBag,
+  ShoppingBasket,
+  Sparkles,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -22,14 +38,17 @@ import { CustomerSupportView } from './components/CustomerSupportView';
 import { EmployeePortal } from './components/EmployeePortal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GlossyViewTransition } from './components/GlossySurface';
-import { MobileBottomNav } from './components/MobileBottomNav';
 import { Navbar } from './components/Navbar';
 import { OrderByAttachmentModal } from './components/OrderByAttachmentModal';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { RoleSelectorScreen } from './components/RoleSelectorScreen';
+import { RoleSidebarLayout, type RoleSidebarSection } from './components/RoleSidebarLayout';
 import { SellerDashboard } from './components/SellerDashboard';
-import { ServiceBuyerView } from './components/ServiceBuyerView';
-import { ServiceSupplierDashboard } from './components/ServiceSupplierDashboard';
+import { ServiceBuyerView, type ServiceBuyerSection } from './components/ServiceBuyerView';
+import {
+  ServiceSupplierDashboard,
+  type SupplierTab,
+} from './components/ServiceSupplierDashboard';
 import { PortalAccessDeniedModal, SiteFooter } from './components/SiteFooter';
 import { VendorRapidoAlertOverlay } from './components/VendorRapidoAlertOverlay';
 import { WishlistDrawer } from './components/WishlistDrawer';
@@ -143,6 +162,10 @@ function DivineFashionsApp() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [sessionRole, setSessionRole] = useState<UserRole | null>(null);
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [serviceBuyerSection, setServiceBuyerSection] = useState<ServiceBuyerSection>('find');
+  const [supplierTab, setSupplierTab] = useState<SupplierTab>('alerts');
+  const pendingRoleAfterAuthRef = useRef<UserRole | null>(null);
 
   const [activeView, setActiveView] = useState<AppView>('shop');
   const [activeCategory, setActiveCategory] = useState<'All' | ProductCategory>('All');
@@ -250,14 +273,14 @@ function DivineFashionsApp() {
       setDeniedPortal('employee');
     }
   }, [authReady, isAdmin, isEmployee]);
-  const showRoleChooser = Boolean(firebaseUser && (sessionRole === null || rolePickerOpen));
-  const userRole: UserRole = !firebaseUser
-    ? 'buyer'
-    : sessionRole === 'admin' && isAdmin
+  // Role-First Landing: show categorized Role Selector first for both guests and signed-in users
+  const showRoleChooser = sessionRole === null || rolePickerOpen;
+  const userRole: UserRole =
+    sessionRole === 'admin' && isAdmin
       ? 'admin'
       : sessionRole === 'employee' && isEmployee
         ? 'employee'
-        : sessionRole === 'seller'
+        : sessionRole === 'seller' && firebaseUser
           ? 'seller'
           : sessionRole === 'service_supplier'
             ? 'service_supplier'
@@ -871,9 +894,21 @@ function DivineFashionsApp() {
   };
 
   const handleAfterGoogleSignIn = (user: User) => {
-    writeSessionRole(user.uid, null);
-    setSessionRole(null);
-    setRolePickerOpen(true);
+    const pendingRole = pendingRoleAfterAuthRef.current;
+    pendingRoleAfterAuthRef.current = null;
+    if (pendingRole && pendingRole !== 'admin' && pendingRole !== 'employee') {
+      writeSessionRole(user.uid, pendingRole);
+      setSessionRole(pendingRole);
+      setRolePickerOpen(false);
+      if (pendingRole === 'seller') setActiveView('seller');
+      else if (pendingRole === 'service_buyer') setActiveView('services');
+      else if (pendingRole === 'service_supplier') setActiveView('service_supplier');
+      else setActiveView('shop');
+    } else {
+      writeSessionRole(user.uid, null);
+      setSessionRole(null);
+      setRolePickerOpen(true);
+    }
     setCartOpen(false);
     setWishlistOpen(false);
     setSelectedProduct(null);
@@ -881,7 +916,35 @@ function DivineFashionsApp() {
   };
 
   const handleSelectRole = (role: UserRole) => {
-    if (!firebaseUser) return;
+    setMobileSidebarOpen(false);
+    // Guests can immediately enter Product Buyer or Service Buyer; partner/staff roles prompt sign-in
+    if (!firebaseUser) {
+      if (role === 'admin') {
+        setDeniedPortal('admin');
+        return;
+      }
+      if (role === 'employee') {
+        setDeniedPortal('employee');
+        return;
+      }
+      if (role === 'seller' || role === 'service_supplier') {
+        pendingRoleAfterAuthRef.current = role;
+        openAuthForMode(role === 'seller' ? 'seller' : 'buyer');
+        showToast(
+          role === 'seller'
+            ? 'Sign in with Google to open your Product Seller workspace.'
+            : 'Sign in with Google to register or open Service Supplier Hub.'
+        );
+        return;
+      }
+      setSessionRole(role);
+      setRolePickerOpen(false);
+      setActiveView(role === 'service_buyer' ? 'services' : 'shop');
+      if (role === 'service_buyer') setServiceBuyerSection('find');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     const resolvedRole: UserRole =
       role === 'admin' && !isAdmin
         ? 'buyer'
@@ -902,22 +965,21 @@ function DivineFashionsApp() {
       showToast('Opened D-Zone Seller Hub.');
     } else if (resolvedRole === 'service_buyer') {
       setActiveView('services');
-      showToast('Opened D-Zone Home Services (Service Buyer).');
+      setServiceBuyerSection('find');
+      showToast('Opened Service Buyer.');
     } else if (resolvedRole === 'service_supplier') {
       setActiveView('service_supplier');
-      showToast('Opened D-Zone Service Supplier Partner Hub.');
+      setSupplierTab('alerts');
+      showToast('Opened Service Supplier Hub.');
     } else {
       setActiveView('shop');
-      showToast('Opened D-Zone Buyer Storefront.');
+      showToast('Opened Product Buyer.');
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleOpenRolePicker = () => {
-    if (!firebaseUser) {
-      openAuthForMode('buyer');
-      return;
-    }
+    setMobileSidebarOpen(false);
     setCartOpen(false);
     setWishlistOpen(false);
     setSelectedProduct(null);
@@ -1063,14 +1125,238 @@ function DivineFashionsApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Build focused Left Sidebar Navigation exclusively for the active marketplace role
+  const marketplaceSidebarConfig = useMemo<{
+    roleTitle: string;
+    roleCategory: string;
+    sections: RoleSidebarSection[];
+  }>(() => {
+    if (userRole === 'service_buyer') {
+      const liveBookingsCount = buyerServiceBookings.filter(
+        (b) => b.status !== 'completed' && b.status !== 'cancelled'
+      ).length;
+      return {
+        roleTitle: 'Service Buyer',
+        roleCategory: 'Shop & Book',
+        sections: [
+          {
+            title: 'Local Services',
+            items: [
+              {
+                id: 'svc-find',
+                label: 'Find & Book Service',
+                icon: Search,
+                active: activeView === 'services' && serviceBuyerSection === 'find',
+                onClick: () => {
+                  setActiveView('services');
+                  setServiceBuyerSection('find');
+                },
+              },
+              {
+                id: 'svc-bookings',
+                label: 'My Service Bookings',
+                icon: Sparkles,
+                badge: liveBookingsCount,
+                active: activeView === 'services' && serviceBuyerSection === 'bookings',
+                onClick: () => {
+                  setActiveView('services');
+                  setServiceBuyerSection('bookings');
+                },
+              },
+            ],
+          },
+          {
+            title: 'Help',
+            items: [
+              {
+                id: 'svc-support',
+                label: 'Support & Tickets',
+                icon: LifeBuoy,
+                active: activeView === 'support',
+                onClick: () => setActiveView('support'),
+              },
+            ],
+          },
+        ],
+      };
+    }
+
+    if (userRole === 'service_supplier') {
+      return {
+        roleTitle: 'Service Supplier',
+        roleCategory: 'Partner & Earn',
+        sections: [
+          {
+            title: 'Partner Operations',
+            items: [
+              {
+                id: 'sup-alerts',
+                label: 'Nearby Job Alerts',
+                icon: BellRing,
+                badge: newServiceAlertCount,
+                active: activeView === 'service_supplier' && supplierTab === 'alerts',
+                onClick: () => {
+                  setActiveView('service_supplier');
+                  setSupplierTab('alerts');
+                },
+              },
+              {
+                id: 'sup-delivery',
+                label: 'Delivery Boy Desk',
+                icon: Bike,
+                active: activeView === 'service_supplier' && supplierTab === 'delivery',
+                onClick: () => {
+                  setActiveView('service_supplier');
+                  setSupplierTab('delivery');
+                },
+              },
+              {
+                id: 'sup-jobs',
+                label: 'Assigned Jobs',
+                icon: Briefcase,
+                badge: assignedServiceBookings.filter(
+                  (b) => b.status !== 'completed' && b.status !== 'cancelled'
+                ).length,
+                active: activeView === 'service_supplier' && supplierTab === 'jobs',
+                onClick: () => {
+                  setActiveView('service_supplier');
+                  setSupplierTab('jobs');
+                },
+              },
+              {
+                id: 'sup-menu',
+                label: 'My Service Menu',
+                icon: ClipboardList,
+                active: activeView === 'service_supplier' && supplierTab === 'menu',
+                onClick: () => {
+                  setActiveView('service_supplier');
+                  setSupplierTab('menu');
+                },
+              },
+              {
+                id: 'sup-profile',
+                label: 'Coverage & Gov KYC',
+                icon: Settings,
+                active: activeView === 'service_supplier' && supplierTab === 'profile',
+                onClick: () => {
+                  setActiveView('service_supplier');
+                  setSupplierTab('profile');
+                },
+              },
+            ],
+          },
+          {
+            title: 'Help',
+            items: [
+              {
+                id: 'sup-support',
+                label: 'Partner Support',
+                icon: LifeBuoy,
+                active: activeView === 'support',
+                onClick: () => setActiveView('support'),
+              },
+            ],
+          },
+        ],
+      };
+    }
+
+    // Default: Product Buyer
+    return {
+      roleTitle: 'Product Buyer',
+      roleCategory: 'Shop & Book',
+      sections: [
+        {
+          title: 'Shopping',
+          items: [
+            {
+              id: 'buyer-shop',
+              label: 'Storefront & Search',
+              icon: Search,
+              active: activeView === 'shop',
+              onClick: () => {
+                setActiveView('shop');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              },
+            },
+            {
+              id: 'buyer-bag',
+              label: 'Shopping Bag',
+              icon: ShoppingBag,
+              badge: bagCount,
+              active: cartOpen,
+              onClick: () => setCartOpen(true),
+            },
+            {
+              id: 'buyer-wishlist',
+              label: 'Wishlist',
+              icon: Heart,
+              badge: wishlistItems.length,
+              active: wishlistOpen,
+              onClick: () => {
+                if (!firebaseUser) openAuthForMode('buyer');
+                else setWishlistOpen(true);
+              },
+            },
+          ],
+        },
+        {
+          title: 'Quick Assisted Orders',
+          items: [
+            {
+              id: 'buyer-kirana',
+              label: 'Upload Kirana List',
+              icon: ShoppingBasket,
+              active: false,
+              onClick: () => handleOpenAttachmentOrder('kirana'),
+            },
+            {
+              id: 'buyer-meds',
+              label: 'Medicine Prescription',
+              icon: HeartPulse,
+              active: false,
+              onClick: () => handleOpenAttachmentOrder('medicines'),
+            },
+          ],
+        },
+        {
+          title: 'Account & Help',
+          items: [
+            {
+              id: 'buyer-orders',
+              label: 'My Orders & Profile',
+              icon: firebaseUser ? Package : UserIcon,
+              active: activeView === 'orders',
+              onClick: () => setActiveView('orders'),
+            },
+            {
+              id: 'buyer-support',
+              label: 'Customer Support',
+              icon: LifeBuoy,
+              active: activeView === 'support',
+              onClick: () => setActiveView('support'),
+            },
+          ],
+        },
+      ],
+    };
+  }, [
+    userRole,
+    activeView,
+    serviceBuyerSection,
+    supplierTab,
+    buyerServiceBookings,
+    newServiceAlertCount,
+    assignedServiceBookings,
+    bagCount,
+    wishlistItems.length,
+    cartOpen,
+    wishlistOpen,
+    firebaseUser,
+  ]);
+
   return (
-    <div
-      className={`min-h-screen bg-[#FAF9F7] text-[#171514] ${
-        isMarketplaceUser
-          ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
-          : 'pb-6'
-      }`}
-    >
+    <div className="min-h-screen bg-[#FAF9F7] text-[#171514]">
       {gmpQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -1090,46 +1376,18 @@ function DivineFashionsApp() {
       <Navbar
         userRole={userRole}
         activeView={activeView}
-        activeCategory={activeCategory}
         bagCount={bagCount}
-        newServiceAlertCount={newServiceAlertCount}
         isSignedIn={Boolean(firebaseUser)}
-        canAccessAdmin={isAdmin}
-        canAccessEmployee={isEmployee}
         choosingRole={showRoleChooser}
-        onNavigateView={handleNavigateMarketplaceView}
-        onQuickCategory={(cat) => {
-          setActiveCategory(cat);
-          if (cat !== 'All') {
-            void logUserTrainingSignal({
-              eventType: 'activity',
-              action: 'category_browse',
-              category: cat,
-              text: cat,
-              userLabel: firebaseUser?.email || 'guest',
-            });
-          }
-          if (!showRoleChooser && isMarketplaceUser) {
-            setActiveView('shop');
-            window.setTimeout(() => {
-              if (cat === 'All') {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              } else {
-                const el = document.getElementById('dzone-catalog');
-                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }
-            }, 60);
-          }
-        }}
+        showSidebarToggle={isMarketplaceUser}
+        onToggleSidebar={() => setMobileSidebarOpen((v) => !v)}
         onOpenBag={() => setCartOpen(true)}
         onOpenAuth={() => openAuthForMode('buyer')}
         onOpenRolePicker={handleOpenRolePicker}
-        onSwitchAccount={() => void handleGlobalSwitchAccount()}
-        onSignOut={() => void handleGlobalSignOut()}
       />
 
       <AnimatePresence mode="wait">
-        {showRoleChooser && firebaseUser ? (
+        {showRoleChooser ? (
           <GlossyViewTransition key="view-role-chooser">
             <RoleSelectorScreen
               firebaseUser={firebaseUser}
@@ -1144,6 +1402,7 @@ function DivineFashionsApp() {
               canDismiss={sessionRole !== null}
               onSelectRole={handleSelectRole}
               onDismiss={() => setRolePickerOpen(false)}
+              onOpenAuth={() => openAuthForMode('buyer')}
               onSwitchAccount={handleGlobalSwitchAccount}
               onSignOut={handleGlobalSignOut}
             />
@@ -1209,121 +1468,159 @@ function DivineFashionsApp() {
               </GlossyViewTransition>
             )}
 
-            {isMarketplaceUser && activeView === 'shop' && (
-              <GlossyViewTransition key="view-shop">
-                <BuyerStorefront
-                  products={liveProducts}
-                  loadingProducts={loadingProducts}
-                  activeCategory={activeCategory}
-                  wishlist={wishlistItems}
-                  userProfile={userProfile}
-                  isSignedIn={Boolean(firebaseUser)}
-                  onCategoryChange={(cat) => {
-                    setActiveCategory(cat);
-                    if (cat !== 'All') {
-                      void logUserTrainingSignal({
-                        eventType: 'activity',
-                        action: 'category_filter',
-                        category: cat,
-                        text: cat,
-                        userLabel: firebaseUser?.email || 'guest',
-                      });
-                    }
-                  }}
-                  onSelectProduct={(prod) => {
-                    setSelectedProduct(prod);
-                    void logUserTrainingSignal({
-                      eventType: 'activity',
-                      action: 'product_view',
-                      category: prod.category,
-                      text: `${prod.title} ${prod.brand}`,
-                      userLabel: firebaseUser?.email || 'guest',
-                    });
-                  }}
-                  onQuickAdd={handleAddToBag}
-                  onToggleWishlist={handleToggleWishlist}
-                  onOpenWishlist={() => {
-                    if (!firebaseUser) {
-                      openAuthForMode('buyer');
-                    } else {
-                      setWishlistOpen(true);
-                    }
-                  }}
-                  onOpenAccount={() => {
-                    if (!firebaseUser) {
-                      openAuthForMode('buyer');
-                    } else {
-                      setActiveView('orders');
-                    }
-                  }}
-                  onOpenAttachmentOrder={handleOpenAttachmentOrder}
-                />
-              </GlossyViewTransition>
-            )}
-
-            {isMarketplaceUser && activeView === 'services' && (
-              <GlossyViewTransition key="view-services">
-                <ServiceBuyerView
-                  firebaseUser={firebaseUser}
-                  userProfile={userProfile}
-                  onlineProviders={onlineServiceProviders}
-                  liveOfferings={liveServiceOfferings}
-                  loadingServices={loadingServices}
-                  buyerBookings={buyerServiceBookings}
-                  onOpenAuth={() => openAuthForMode('buyer')}
-                  onOpenSupplierTab={() => handleNavigateMarketplaceView('service_supplier')}
-                  onNotify={showToast}
-                />
-              </GlossyViewTransition>
-            )}
-
-            {isMarketplaceUser && activeView === 'service_supplier' && (
-              <GlossyViewTransition key="view-service-supplier">
-                <ServiceSupplierDashboard
-                  firebaseUser={firebaseUser}
-                  userProfile={userProfile}
-                  providerProfile={serviceProvider}
-                  incomingAlerts={incomingServiceAlerts}
-                  assignedBookings={assignedServiceBookings}
-                  providerOfferings={supplierServiceOfferings}
-                  soundEnabled={alertSoundEnabled}
-                  onToggleSound={() => setAlertSoundEnabled((v) => !v)}
-                  onOpenAuth={() => openAuthForMode('buyer')}
-                  onOpenRolePicker={handleOpenRolePicker}
-                  onSignOut={handleGlobalSignOut}
-                  onNotify={showToast}
-                />
-              </GlossyViewTransition>
-            )}
-
-            {isMarketplaceUser && activeView === 'orders' && (
-              <GlossyViewTransition key="view-orders">
-                <BuyerAccountView
-                  firebaseUser={firebaseUser}
-                  userProfile={userProfile}
-                  orders={buyerOrders}
-                  onOpenAuth={() => openAuthForMode('buyer')}
-                  onOpenRolePicker={handleOpenRolePicker}
-                  onSwitchAccount={handleGlobalSwitchAccount}
-                  onSignOut={handleGlobalSignOut}
-                  onNotify={showToast}
-                />
-              </GlossyViewTransition>
-            )}
-
-            {(isMarketplaceUser || userRole === 'seller') && activeView === 'support' && (
-              <GlossyViewTransition key="view-support">
+            {userRole === 'seller' && activeView === 'support' && (
+              <GlossyViewTransition key="view-seller-support">
                 <CustomerSupportView
                   key={supportRefreshKey}
                   firebaseUser={firebaseUser}
                   userProfile={userProfile}
-                  orders={userRole === 'seller' ? sellerOrders : buyerOrders}
+                  orders={sellerOrders}
                   serviceBookings={buyerServiceBookings}
-                  onOpenAuth={() => openAuthForMode(userRole === 'seller' ? 'seller' : 'buyer')}
+                  onOpenAuth={() => openAuthForMode('seller')}
                   onOpenAttachmentOrder={handleOpenAttachmentOrder}
                   onNotify={showToast}
                 />
               </GlossyViewTransition>
+            )}
+
+            {isMarketplaceUser && (
+              <RoleSidebarLayout
+                roleTitle={marketplaceSidebarConfig.roleTitle}
+                roleCategory={marketplaceSidebarConfig.roleCategory}
+                accountLabel={
+                  firebaseUser?.email ||
+                  userProfile?.displayName ||
+                  'Guest browsing'
+                }
+                isSignedIn={Boolean(firebaseUser)}
+                sections={marketplaceSidebarConfig.sections}
+                mobileOpen={mobileSidebarOpen}
+                onCloseMobile={() => setMobileSidebarOpen(false)}
+                onSwitchRole={handleOpenRolePicker}
+                onSignIn={() => openAuthForMode('buyer')}
+                onSignOut={() => void handleGlobalSignOut()}
+              >
+                {activeView === 'shop' && (
+                  <GlossyViewTransition key="view-shop">
+                    <BuyerStorefront
+                      products={liveProducts}
+                      loadingProducts={loadingProducts}
+                      activeCategory={activeCategory}
+                      wishlist={wishlistItems}
+                      userProfile={userProfile}
+                      isSignedIn={Boolean(firebaseUser)}
+                      onCategoryChange={(cat) => {
+                        setActiveCategory(cat);
+                        if (cat !== 'All') {
+                          void logUserTrainingSignal({
+                            eventType: 'activity',
+                            action: 'category_filter',
+                            category: cat,
+                            text: cat,
+                            userLabel: firebaseUser?.email || 'guest',
+                          });
+                        }
+                      }}
+                      onSelectProduct={(prod) => {
+                        setSelectedProduct(prod);
+                        void logUserTrainingSignal({
+                          eventType: 'activity',
+                          action: 'product_view',
+                          category: prod.category,
+                          text: `${prod.title} ${prod.brand}`,
+                          userLabel: firebaseUser?.email || 'guest',
+                        });
+                      }}
+                      onQuickAdd={handleAddToBag}
+                      onToggleWishlist={handleToggleWishlist}
+                      onOpenWishlist={() => {
+                        if (!firebaseUser) {
+                          openAuthForMode('buyer');
+                        } else {
+                          setWishlistOpen(true);
+                        }
+                      }}
+                      onOpenAccount={() => {
+                        if (!firebaseUser) {
+                          openAuthForMode('buyer');
+                        } else {
+                          setActiveView('orders');
+                        }
+                      }}
+                      onOpenAttachmentOrder={handleOpenAttachmentOrder}
+                    />
+                  </GlossyViewTransition>
+                )}
+
+                {activeView === 'services' && (
+                  <GlossyViewTransition key="view-services">
+                    <ServiceBuyerView
+                      firebaseUser={firebaseUser}
+                      userProfile={userProfile}
+                      onlineProviders={onlineServiceProviders}
+                      liveOfferings={liveServiceOfferings}
+                      loadingServices={loadingServices}
+                      buyerBookings={buyerServiceBookings}
+                      activeSection={serviceBuyerSection}
+                      onSectionChange={setServiceBuyerSection}
+                      onOpenAuth={() => openAuthForMode('buyer')}
+                      onOpenSupplierTab={() => handleSelectRole('service_supplier')}
+                      onNotify={showToast}
+                    />
+                  </GlossyViewTransition>
+                )}
+
+                {activeView === 'service_supplier' && (
+                  <GlossyViewTransition key="view-service-supplier">
+                    <ServiceSupplierDashboard
+                      firebaseUser={firebaseUser}
+                      userProfile={userProfile}
+                      providerProfile={serviceProvider}
+                      incomingAlerts={incomingServiceAlerts}
+                      assignedBookings={assignedServiceBookings}
+                      providerOfferings={supplierServiceOfferings}
+                      soundEnabled={alertSoundEnabled}
+                      controlledTab={supplierTab}
+                      onTabChange={setSupplierTab}
+                      onToggleSound={() => setAlertSoundEnabled((v) => !v)}
+                      onOpenAuth={() => openAuthForMode('buyer')}
+                      onOpenRolePicker={handleOpenRolePicker}
+                      onSignOut={handleGlobalSignOut}
+                      onNotify={showToast}
+                    />
+                  </GlossyViewTransition>
+                )}
+
+                {activeView === 'orders' && (
+                  <GlossyViewTransition key="view-orders">
+                    <BuyerAccountView
+                      firebaseUser={firebaseUser}
+                      userProfile={userProfile}
+                      orders={buyerOrders}
+                      onOpenAuth={() => openAuthForMode('buyer')}
+                      onOpenRolePicker={handleOpenRolePicker}
+                      onSwitchAccount={handleGlobalSwitchAccount}
+                      onSignOut={handleGlobalSignOut}
+                      onNotify={showToast}
+                    />
+                  </GlossyViewTransition>
+                )}
+
+                {activeView === 'support' && (
+                  <GlossyViewTransition key="view-support">
+                    <CustomerSupportView
+                      key={supportRefreshKey}
+                      firebaseUser={firebaseUser}
+                      userProfile={userProfile}
+                      orders={buyerOrders}
+                      serviceBookings={buyerServiceBookings}
+                      onOpenAuth={() => openAuthForMode('buyer')}
+                      onOpenAttachmentOrder={handleOpenAttachmentOrder}
+                      onNotify={showToast}
+                    />
+                  </GlossyViewTransition>
+                )}
+              </RoleSidebarLayout>
             )}
           </>
         )}
@@ -1351,21 +1648,13 @@ function DivineFashionsApp() {
             return;
           }
           if (portal === 'service_supplier') {
-            if (!firebaseUser) {
-              openAuthForMode('buyer');
-              showToast('Sign in to open the Service Supplier & Delivery Boy Hub.');
-              return;
-            }
             handleSelectRole('service_supplier');
-            return;
-          }
-          if (!firebaseUser) {
-            openAuthForMode('seller');
             return;
           }
           handleSelectRole('seller');
         }}
         onOpenSupport={() => {
+          if (sessionRole === null) setSessionRole('buyer');
           setRolePickerOpen(false);
           setActiveView('support');
           window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1387,19 +1676,6 @@ function DivineFashionsApp() {
         }}
         onNotify={showToast}
       />
-
-      {!showRoleChooser && (
-        <MobileBottomNav
-          userRole={userRole}
-          activeView={activeView}
-          bagCount={bagCount}
-          newServiceAlertCount={newServiceAlertCount}
-          isSignedIn={Boolean(firebaseUser)}
-          onNavigateView={handleNavigateMarketplaceView}
-          onOpenBag={() => setCartOpen(true)}
-          onOpenAuth={() => openAuthForMode('buyer')}
-        />
-      )}
 
       {!showRoleChooser && isMarketplaceUser && (
         <>
