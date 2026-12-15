@@ -29,6 +29,16 @@ service cloud.firestore {
         );
     }
 
+    function isApprovedSeller(uid) {
+      return exists(/databases/$(database)/documents/vendorKyc/$(uid + '_seller'))
+        && get(/databases/$(database)/documents/vendorKyc/$(uid + '_seller')).data.status == 'verified';
+    }
+
+    function isApprovedServiceProvider(uid) {
+      return exists(/databases/$(database)/documents/vendorKyc/$(uid + '_service_supplier'))
+        && get(/databases/$(database)/documents/vendorKyc/$(uid + '_service_supplier')).data.status == 'verified';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -290,7 +300,8 @@ service cloud.firestore {
         && 'sizeStock' in d
         && 'imageUrls' in d
         && isValidProduct(d)
-        && exists(/databases/$(database)/documents/sellers/$(request.auth.uid));
+        && exists(/databases/$(database)/documents/sellers/$(request.auth.uid))
+        && (isApprovedSeller(request.auth.uid) || isAdmin());
     }
 
     function matchesOrderAfter(productId, d, prev, delta) {
@@ -342,7 +353,7 @@ service cloud.firestore {
         && d.updatedAt == request.time
         && (
           (
-            (prev.sellerId == request.auth.uid || isAdmin())
+            ((prev.sellerId == request.auth.uid && isApprovedSeller(request.auth.uid)) || isAdmin())
             && isValidProduct(d)
             && d.soldCount == prev.soldCount
             && d.lastOrderId == prev.lastOrderId
@@ -703,7 +714,8 @@ service cloud.firestore {
         && incoming().status == 'requested'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/sellers/$(request.auth.uid));
+        && exists(/databases/$(database)/documents/sellers/$(request.auth.uid))
+        && (isApprovedSeller(request.auth.uid) || isAdmin());
       allow update: if isVerifiedUser()
         && isValidId(payoutId)
         && isValidPayout(incoming())
@@ -742,7 +754,8 @@ service cloud.firestore {
         && incoming().imageId == imageId
         && incoming().sellerId == request.auth.uid
         && incoming().createdAt == request.time
-        && exists(/databases/$(database)/documents/sellers/$(request.auth.uid));
+        && exists(/databases/$(database)/documents/sellers/$(request.auth.uid))
+        && (isApprovedSeller(request.auth.uid) || isAdmin());
       allow update: if false;
       allow delete: if isVerifiedUser()
         && isValidId(imageId)
@@ -930,7 +943,7 @@ service cloud.firestore {
         && d.updatedAt == request.time
         && (
           (
-            prev.providerId == request.auth.uid
+            ((prev.providerId == request.auth.uid && isApprovedServiceProvider(request.auth.uid)) || isAdmin())
             && (!('lastBookingId' in prev) || d.lastBookingId == prev.lastBookingId)
             && d.diff(prev).affectedKeys().hasOnly([
               'businessName', 'category', 'title', 'description', 'durationMins',
@@ -1046,6 +1059,7 @@ service cloud.firestore {
             && d.assignedBusinessName.size() >= 2
             && d.diff(prev).affectedKeys().hasOnly(['status', 'assignedProviderId', 'assignedBusinessName', 'updatedAt'])
             && exists(/databases/$(database)/documents/serviceProviders/$(request.auth.uid))
+            && (isApprovedServiceProvider(request.auth.uid) || isAdmin())
           )
           ||
           (
@@ -1079,6 +1093,7 @@ service cloud.firestore {
         && isValidServiceProvider(incoming())
         && incoming().providerId == providerId
         && incoming().completedJobs == 0
+        && (incoming().isOnline == false || isApprovedServiceProvider(providerId) || isAdmin())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isVerifiedUser()
@@ -1088,6 +1103,7 @@ service cloud.firestore {
         && incoming().providerId == existing().providerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && (incoming().isOnline == false || isApprovedServiceProvider(providerId) || isAdmin())
         && incoming().completedJobs >= existing().completedJobs
         && incoming().completedJobs <= existing().completedJobs + 1
         && incoming().diff(existing()).affectedKeys().hasOnly([
@@ -1114,12 +1130,13 @@ service cloud.firestore {
         && 'lastBookingId' in incoming() && incoming().lastBookingId == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/serviceProviders/$(request.auth.uid));
+        && exists(/databases/$(database)/documents/serviceProviders/$(request.auth.uid))
+        && (isApprovedServiceProvider(request.auth.uid) || isAdmin());
       allow update: if canUpdateServiceOffering(offeringId);
       allow delete: if false;
     }
 
-    // 12. Home Service Bookings (Buyer, Assigned Provider, Admin, or Registered Provider claiming searching job)
+    // 12. Home Service Bookings (Buyer, Assigned Provider, Admin, or Approved Provider claiming searching job)
     match /serviceBookings/{bookingId} {
       allow get: if isSignedIn()
         && isValidId(bookingId)
@@ -1127,7 +1144,11 @@ service cloud.firestore {
           existing().buyerId == request.auth.uid
           || existing().assignedProviderId == request.auth.uid
           || isAdmin()
-          || (existing().status == 'searching' && exists(/databases/$(database)/documents/serviceProviders/$(request.auth.uid)))
+          || (
+            existing().status == 'searching'
+            && exists(/databases/$(database)/documents/serviceProviders/$(request.auth.uid))
+            && isApprovedServiceProvider(request.auth.uid)
+          )
         );
       allow list: if isSignedIn()
         && (existing().buyerId == request.auth.uid || existing().assignedProviderId == request.auth.uid || isAdmin());

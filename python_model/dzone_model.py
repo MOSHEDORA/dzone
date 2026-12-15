@@ -2898,6 +2898,1385 @@ def smart_search(state: Dict[str, Any], req: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+# ==================== INTERNAL PYTHON CONVERSATIONAL INTAKE AGENT ====================
+
+INTAKE_PRODUCT_SIZES = [
+    "XS", "S", "M", "L", "XL", "XXL",
+    "Free Size", "Standard",
+    "250g", "500g", "1 kg", "5 kg",
+    "500 ml", "1 L",
+    "Pack of 2", "Pack of 4",
+    "64 GB", "128 GB", "256 GB", "512 GB",
+]
+
+INTAKE_EMPLOYEE_DEPARTMENTS = [
+    "Operations",
+    "Finance",
+    "Logistics",
+    "Customer Support",
+    "Catalog & QA",
+    "Marketing",
+]
+
+INTAKE_FINANCE_TYPES = ["income", "expense", "loss", "refund", "salary"]
+
+INTAKE_FINANCE_CATEGORIES = [
+    "Platform Adjustment",
+    "Refund / Return Loss",
+    "Damaged Goods Loss",
+    "Shipping Subsidy",
+    "Marketing & Ads",
+    "Employee Payroll",
+    "Office & Operations",
+    "Tax / GST",
+    "Other",
+]
+
+INTAKE_FINANCE_ACCOUNTS = ["Bank", "UPI", "Cash", "Escrow"]
+
+KNOWN_PRODUCT_BRANDS = [
+    "Apple", "Samsung", "OnePlus", "Xiaomi", "Redmi", "Realme", "Vivo", "Oppo", "Motorola", "Nothing",
+    "Google", "iQOO", "Poco", "Nokia", "HP", "Dell", "Lenovo", "Asus", "Acer", "MSI", "Sony", "JBL",
+    "boAt", "Noise", "Fire-Boltt", "Bose", "Sennheiser", "Canon", "Nikon", "LG", "Whirlpool", "Godrej",
+    "Voltas", "Daikin", "Haier", "Bosch", "IFB", "Philips", "Bajaj", "Havells", "Crompton", "Orient",
+    "Prestige", "Hawkins", "Milton", "Cello", "Pigeon", "Borosil", "Butterfly", "Tata", "Tata Sampann",
+    "Aashirvaad", "Fortune", "India Gate", "Daawat", "Amul", "Mother Dairy", "Nestle", "Britannia",
+    "ITC", "Dabur", "Patanjali", "Himalaya", "Organic India", "24 Mantra", "Saffola", "Maggi",
+    "Lakme", "Maybelline", "L'Oreal", "Mamaearth", "Minimalist", "Cetaphil", "Nivea", "Dove", "Biotique",
+    "Nike", "Adidas", "Puma", "Reebok", "Woodland", "Bata", "Campus", "Zara", "H&M", "Levi's",
+    "Allen Solly", "Peter England", "Van Heusen", "Louis Philippe", "Fabindia", "Biba", "W", "Manyavar",
+    "Raymond", "U.S. Polo Assn.", "Jockey", "Titan", "Fastrack", "Casio", "Ray-Ban", "Wildcraft",
+    "Skybags", "American Tourister", "Cipla", "Sun Pharma", "Dr. Reddy's", "Abbott", "GSK", "Pfizer",
+    "Mankind", "Alkem", "Lupin", "Cadila", "Micro Labs", "MuscleBlaze", "Optimum Nutrition", "Omron",
+    "Dr Trust", "Accu-Chek", "Pampers", "Huggies", "MamyPoko", "Johnson's", "Mee Mee", "Chicco",
+    "Lego", "Hot Wheels", "Barbie", "Cosco", "Yonex", "Nivia", "Decathlon", "Hero", "Firefox",
+    "Classmate", "Camlin", "Parker", "Castrol", "Shell", "Motul", "MRF", "CEAT", "IKEA", "Wakefit",
+    "Sleepwell", "Nilkamal", "Urban Ladder", "Pepperfry",
+]
+
+KNOWN_COLORS = [
+    "Navy Blue", "Royal Blue", "Sky Blue", "Dark Green", "Olive Green", "Emerald Green", "Mint Green",
+    "Rose Gold", "Space Grey", "Midnight Black", "Jet Black", "Matte Black", "Off White", "Pearl White",
+    "Wine Red", "Crimson Red", "Mustard Yellow", "Baby Pink", "Hot Pink", "Light Grey", "Charcoal Grey",
+    "Black", "White", "Navy", "Blue", "Red", "Maroon", "Green", "Emerald", "Yellow", "Gold", "Golden",
+    "Pink", "Rose", "Purple", "Lavender", "Violet", "Beige", "Cream", "Ivory", "Grey", "Gray", "Silver",
+    "Brown", "Tan", "Khaki", "Orange", "Peach", "Coral", "Teal", "Turquoise", "Magenta", "Copper",
+    "Bronze", "Multicolor", "Assorted", "Transparent", "Natural",
+]
+
+KNOWN_MATERIALS_SPECS = [
+    ("kanjeevaram silk", "Kanjeevaram Pure Silk"),
+    ("banarasi silk", "Banarasi Silk"),
+    ("pure silk", "Pure Silk"),
+    ("art silk", "Art Silk"),
+    ("silk", "Silk"),
+    ("organic cotton", "Organic Cotton"),
+    ("pure cotton", "100% Cotton"),
+    ("cotton blend", "Cotton Blend"),
+    ("cotton", "Cotton"),
+    ("linen", "Linen"),
+    ("rayon", "Rayon"),
+    ("georgette", "Georgette"),
+    ("chiffon", "Chiffon"),
+    ("velvet", "Velvet"),
+    ("denim", "Denim"),
+    ("polyester", "Polyester"),
+    ("wool", "Wool"),
+    ("leather", "Leather"),
+    ("stainless steel", "Stainless Steel"),
+    ("cast iron", "Cast Iron"),
+    ("aluminium", "Aluminium"),
+    ("aluminum", "Aluminium"),
+    ("copper", "Copper"),
+    ("brass", "Brass"),
+    ("ceramic", "Ceramic"),
+    ("borosilicate glass", "Borosilicate Glass"),
+    ("tempered glass", "Tempered Glass"),
+    ("glass", "Glass"),
+    ("solid wood", "Solid Wood"),
+    ("teak wood", "Teak Wood"),
+    ("engineered wood", "Engineered Wood"),
+    ("wood", "Wood"),
+    ("bamboo", "Bamboo"),
+    ("silicone", "Food-Grade Silicone"),
+    ("plastic", "BPA-Free Polymer"),
+    ("organic", "100% Organic"),
+    ("whole grain", "Whole Grain"),
+    ("cold pressed", "Cold Pressed"),
+    ("herbal", "Herbal / Ayurvedic"),
+    ("ayurvedic", "Ayurvedic"),
+]
+
+PRODUCT_SUBCATEGORY_PATTERNS: List[Tuple[str, str]] = [
+    (r"\bsarees?\b|\bsari\b", "Saree"),
+    (r"\bkurt[ai]s?\b", "Kurta"),
+    (r"\blehengas?\b", "Lehenga"),
+    (r"\bdupattas?\b", "Dupatta"),
+    (r"\bshawls?\b|\bstoles?\b", "Shawl & Stole"),
+    (r"\bt-?shirts?\b|\btees?\b", "T-Shirt"),
+    (r"\bshirts?\b", "Shirt"),
+    (r"\bjeans?\b|\bdenims?\b", "Jeans"),
+    (r"\btrousers?\b|\bpants?\b|\bchinos?\b", "Trousers"),
+    (r"\bdress(?:es)?\b|\bgowns?\b", "Dress"),
+    (r"\bjackets?\b|\bhoodies?\b|\bsweatshirts?\b", "Outerwear"),
+    (r"\bsneakers?\b|\bshoes?\b|\bsandals?\b|\bheels?\b|\bloafers?\b", "Footwear"),
+    (r"\bhandbags?\b|\btote\b|\bsling\b|\bclutch\b|\bwallet\b|\bpurse\b", "Bags & Wallets"),
+    (r"\bsmartwatch(?:es)?\b", "Smartwatch"),
+    (r"\bwatch(?:es)?\b", "Watch"),
+    (r"\blaptops?\b|\bmacbook\b|\bnotebook\b", "Laptop"),
+    (r"\bmonitors?\b", "Monitor"),
+    (r"\bheadphones?\b|\bearphones?\b|\bearbuds?\b|\bairpods?\b|\btws\b", "Audio & Earbuds"),
+    (r"\bspeakers?\b|\bsoundbar\b", "Speaker"),
+    (r"\bcameras?\b|\bdslr\b", "Camera"),
+    (r"\bkeyboards?\b|\bmice\b|\bmouse\b", "Computer Accessories"),
+    (r"\bprinters?\b|\brouters?\b|\bssd\b|\bpendrive\b", "Peripherals & Storage"),
+    (r"\biphone\b|\bsmartphones?\b|\b5g\b|\bmobile\b|\bphone\b", "5G Smartphone"),
+    (r"\btablets?\b|\bipad\b", "Tablet"),
+    (r"\bcharger\b|\bpower\s*bank\b|\bcable\b|\bcover\b|\bcase\b|\bscreen\s*guard\b", "Mobile Accessory"),
+    (r"\bsmart\s*tv\b|\btelevision\b|\btv\b|\boled\b|\bqled\b", "Smart TV"),
+    (r"\bair\s*conditioner\b|\bsplit\s*ac\b|\bwindow\s*ac\b|\bac\b", "Air Conditioner"),
+    (r"\brefrigerator\b|\bfridge\b", "Refrigerator"),
+    (r"\bwashing\s*machine\b", "Washing Machine"),
+    (r"\bmicrowave\b|\boven\b|\botg\b", "Kitchen Appliance"),
+    (r"\bwater\s*purifier\b|\bro\b|\bgeyser\b|\bfan\b|\bcooler\b", "Home Appliance"),
+    (r"\bbasmati\b|\brice\b", "Rice & Grains"),
+    (r"\batta\b|\bflour\b|\bdal\b|\bpulses?\b", "Staples & Flours"),
+    (r"\boil\b|\bghee\b|\bbutter\b", "Cooking Oils & Ghee"),
+    (r"\btea\b|\bcoffee\b|\bmasala\b|\bspices?\b|\bhoney\b|\bsugar\b", "Pantry & Beverages"),
+    (r"\bserum\b|\bmoisturizer\b|\bsunscreen\b|\bface\s*wash\b|\bcream\b|\blotion\b", "Skincare"),
+    (r"\bshampoo\b|\bconditioner\b|\bhair\s*oil\b", "Haircare"),
+    (r"\bperfume\b|\bfragrance\b|\bdeo\b", "Fragrance"),
+    (r"\blipstick\b|\bmakeup\b|\bfoundation\b|\bkajal\b", "Makeup"),
+    (r"\btablets?\b|\bcapsules?\b|\bsyrup\b|\bmedicine\b|\bointment\b|\bparacetamol\b|\bdolo\b", "Pharmacy & Medicine"),
+    (r"\bwhey\b|\bprotein\b|\bvitamin\b|\bsupplement\b|\bashwagandha\b|\bchyawanprash\b", "Nutrition & Supplements"),
+    (r"\bthermometer\b|\boximeter\b|\bbp\s*monitor\b|\bglucometer\b", "Health Device"),
+    (r"\bpressure\s*cooker\b|\bcookware\b|\bpan\b|\bkadai\b|\btawa\b", "Cookware"),
+    (r"\bbottle\b|\bflask\b|\bcontainer\b|\bdinner\s*set\b|\bbedsheet\b|\bcurtain\b|\bpillow\b", "Home & Kitchen"),
+    (r"\bsofa\b|\bmattress\b|\bbed\b|\bchair\b|\bdesk\b|\btable\b|\bwardrobe\b|\blamp\b", "Furniture & Decor"),
+    (r"\bcricket\b|\bbat\b|\bbadminton\b|\bdumbbell\b|\byoga\b|\bcycle\b|\bbicycle\b|\bhelmet\b", "Sports & Fitness"),
+    (r"\bdiapers?\b|\bstroller\b|\btoys?\b|\blego\b|\bpuzzle\b|\bbaby\b", "Toys & Baby Care"),
+    (r"\bbooks?\b|\bnovel\b|\bnotebook\b|\bpen\b|\bstationery\b", "Books & Stationery"),
+    (r"\bengine\s*oil\b|\bdashcam\b|\btyre\b|\bcar\b|\bbike\b", "Auto Accessories"),
+]
+
+
+def _infer_intake_default_variant(category: str, title: str, sub_category: str) -> Dict[str, Any]:
+    text = f"{title} {sub_category}".lower()
+    free_size_apparel = re.compile(
+        r"\b(saree|sari|dupatta|shawl|stole|scarf|scarves|dhoti|lungi|mundu|gamcha|unstitched|dress\s*material|fabric\s*piece|"
+        r"handbag|tote|clutch|sling\s*bag|wallet|purse|backpack|bag|luggage|suitcase|belt|sunglass|sunglasses|eyewear|goggles|"
+        r"watch|watches|jewellery|jewelry|necklace|earring|bangle|bracelet|ring|pendant|anklet|mangalsutra|hair\s*clip|scrunchie|"
+        r"cap|hat|beanie|tie|necktie|bow\s*tie|cufflink|umbrella|handkerchief|kerchief|socks)\b",
+        re.I,
+    )
+    storage_electronics = re.compile(
+        r"\b(ssd|hard\s*disk|hard\s*drive|hdd|pendrive|pen\s*drive|flash\s*drive|sd\s*card|memory\s*card|microsd)\b",
+        re.I,
+    )
+    mobile_accessory = re.compile(
+        r"\b(case|cover|back\s*cover|tempered|screen\s*guard|protector|charger|cable|adapter|stand|holder|mount|stylus|pencil|"
+        r"ring\s*light|pop\s*socket|selfie|power\s*bank|powerbank|skin|pouch)\b",
+        re.I,
+    )
+    sized_sports = re.compile(
+        r"\b(jersey|t-?shirt|tee|tracksuit|track\s*pant|shorts|legging|activewear|sportswear|shoe|shoes|sneaker|boot|cleat|"
+        r"glove|gloves|helmet|guard|pad|vest|hoodie)\b",
+        re.I,
+    )
+    sized_baby = re.compile(
+        r"\b(diaper|diapers|pampers|pull-?up|romper|onesie|frock|dress|t-?shirt|shirt|pant|shorts|bootie|shoe|shoes|kurta|set|wear|clothing)\b",
+        re.I,
+    )
+    weighted_health = re.compile(
+        r"\b(protein|whey|mass\s*gainer|creatine|powder|syrup|juice|oil|honey|chyawanprash|ashwagandha|capsule|tablet|gummies|"
+        r"supplement|shilajit|electrolyte|drink)\b",
+        re.I,
+    )
+    free_size_health = re.compile(
+        r"\b(belt|brace|support|band|knee\s*cap|wrist\s*wrap|posture|mask|eye\s*mask)\b",
+        re.I,
+    )
+
+    if category == "Apparel & Fashion":
+        return (
+            {"singleVariant": True, "defaultOption": "Free Size"}
+            if free_size_apparel.search(text)
+            else {"singleVariant": False, "defaultOption": "M"}
+        )
+    if category == "Electronics & Audio":
+        return (
+            {"singleVariant": False, "defaultOption": "256 GB"}
+            if storage_electronics.search(text)
+            else {"singleVariant": True, "defaultOption": "Standard"}
+        )
+    if category == "Mobiles & Tablets":
+        return (
+            {"singleVariant": True, "defaultOption": "Standard"}
+            if mobile_accessory.search(text)
+            else {"singleVariant": False, "defaultOption": "128 GB"}
+        )
+    if category in (
+        "TVs & Appliances",
+        "Home & Kitchen",
+        "Beauty & Personal Care",
+        "Furniture & Decor",
+        "Books, Stationery & Auto",
+    ):
+        return {"singleVariant": True, "defaultOption": "Standard"}
+    if category == "Sports & Mobility":
+        return (
+            {"singleVariant": False, "defaultOption": "M"}
+            if sized_sports.search(text)
+            else {"singleVariant": True, "defaultOption": "Standard"}
+        )
+    if category == "Toys & Baby Care":
+        return (
+            {"singleVariant": False, "defaultOption": "M"}
+            if sized_baby.search(text)
+            else {"singleVariant": True, "defaultOption": "Standard"}
+        )
+    if category == "Health & Wellness":
+        if free_size_health.search(text):
+            return {"singleVariant": True, "defaultOption": "Free Size"}
+        if weighted_health.search(text):
+            return {"singleVariant": False, "defaultOption": "500g"}
+        return {"singleVariant": True, "defaultOption": "Standard"}
+    # Groceries & Essentials
+    return {"singleVariant": False, "defaultOption": "1 kg"}
+
+
+def _parse_money_token(num_str: str, suffix: str = "") -> Optional[int]:
+    try:
+        val = float(num_str.replace(",", "").strip())
+    except ValueError:
+        return None
+    suf = (suffix or "").strip().lower()
+    if suf == "k":
+        val *= 1000
+    elif suf in ("l", "lac", "lakh", "lakhs"):
+        val *= 100000
+    rounded = int(round(val))
+    return rounded if rounded > 0 else None
+
+
+def _extract_prices_and_mrp(text: str, expect_price: bool = False) -> Tuple[Optional[int], Optional[int]]:
+    mrp_val: Optional[int] = None
+    price_val: Optional[int] = None
+
+    # Explicit MRP pattern
+    mrp_m = re.search(
+        r"\bmrp\s*(?:is|of|:|=)?\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lac|lakh|lakhs)?\b",
+        text,
+        re.I,
+    )
+    if mrp_m:
+        mrp_val = _parse_money_token(mrp_m.group(1), mrp_m.group(2) or "")
+
+    # Explicit selling price / salary / amount pattern
+    sp_m = re.search(
+        r"\b(?:selling\s*price|sale\s*price|offer\s*price|price|rate|cost|salary|amount|paid|received|refund|loss|fee|charge)\s*"
+        r"(?:is|of|:|=)?\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lac|lakh|lakhs)?\b",
+        text,
+        re.I,
+    )
+    if sp_m:
+        price_val = _parse_money_token(sp_m.group(1), sp_m.group(2) or "")
+
+    # Currency-prefixed amounts (₹3,499 / Rs. 599 / INR 12000)
+    if price_val is None:
+        curr_matches = list(
+            re.finditer(
+                r"(?:₹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lac|lakh|lakhs)?\b",
+                text,
+                re.I,
+            )
+        )
+        for m in curr_matches:
+            # Skip if this exact span was the MRP match
+            if mrp_m and m.start() >= mrp_m.start() and m.end() <= mrp_m.end():
+                continue
+            cand = _parse_money_token(m.group(1), m.group(2) or "")
+            if cand is not None:
+                price_val = cand
+                break
+
+    # Shorthand like "65k" or "42000/month" or "1200/-"
+    if price_val is None:
+        sh_m = re.search(
+            r"\b(\d[\d,]*(?:\.\d+)?)\s*(k|lac|lakh|lakhs)\b|\b(\d[\d,]{2,7})\s*(?:/-|per\s*month|/month|/mo)\b",
+            text,
+            re.I,
+        )
+        if sh_m:
+            if sh_m.group(1):
+                price_val = _parse_money_token(sh_m.group(1), sh_m.group(2) or "")
+            elif sh_m.group(3):
+                price_val = _parse_money_token(sh_m.group(3))
+
+    # Plain numeric reply when assistant asked for price / amount / salary
+    if price_val is None and expect_price:
+        cleaned = re.sub(r"\b\d+\s*(?:mins?|minutes?|hrs?|hours?|days?|slots?|pcs?|units?|kg|g|ml|gb)\b", "", text, flags=re.I)
+        nums = re.findall(r"\b(\d[\d,]{1,7})\b", cleaned)
+        if nums:
+            cand = _parse_money_token(nums[0])
+            if cand is not None:
+                price_val = cand
+            if len(nums) >= 2 and mrp_val is None:
+                cand2 = _parse_money_token(nums[1])
+                if cand2 is not None and cand2 >= (price_val or 0):
+                    mrp_val = cand2
+
+    if price_val is not None and mrp_val is not None and mrp_val < price_val:
+        # User probably wrote "MRP 1999, 1499" in reverse or similar
+        if not sp_m:
+            price_val, mrp_val = mrp_val, price_val
+        else:
+            mrp_val = price_val
+
+    return price_val, mrp_val
+
+
+def _normalize_size_token(raw: str) -> Optional[str]:
+    s = raw.strip().lower()
+    mapping = {
+        "xs": "XS", "s": "S", "small": "S", "m": "M", "medium": "M", "l": "L", "large": "L",
+        "xl": "XL", "xxl": "XXL", "2xl": "XXL",
+        "free size": "Free Size", "freesize": "Free Size", "free": "Free Size",
+        "standard": "Standard", "std": "Standard",
+        "250g": "250g", "250 g": "250g", "250gm": "250g", "250 gm": "250g",
+        "500g": "500g", "500 g": "500g", "500gm": "500g", "500 gm": "500g",
+        "1kg": "1 kg", "1 kg": "1 kg",
+        "5kg": "5 kg", "5 kg": "5 kg",
+        "500ml": "500 ml", "500 ml": "500 ml",
+        "1l": "1 L", "1 l": "1 L", "1 litre": "1 L", "1 liter": "1 L",
+        "pack of 2": "Pack of 2", "pack 2": "Pack of 2", "2 pack": "Pack of 2",
+        "pack of 4": "Pack of 4", "pack 4": "Pack of 4", "4 pack": "Pack of 4",
+        "64gb": "64 GB", "64 gb": "64 GB",
+        "128gb": "128 GB", "128 gb": "128 GB",
+        "256gb": "256 GB", "256 gb": "256 GB",
+        "512gb": "512 GB", "512 gb": "512 GB",
+    }
+    return mapping.get(s)
+
+
+def _extract_product_variants_and_stock(
+    text: str,
+    variant_hint: Dict[str, Any],
+    title_text: str = "",
+    expect_stock: bool = False,
+) -> List[Dict[str, Any]]:
+    variants: Dict[str, int] = {}
+
+    size_pat = (
+        r"(?:free\s*size|standard|pack\s*of\s*[24]|(?:64|128|256|512)\s*gb|"
+        r"(?:250|500)\s*g(?:m|ms)?|500\s*ml|[15]\s*kg|1\s*(?:l|litre|liter)|xxl|2xl|xs|xl|s|m|l)"
+    )
+
+    # Pattern 1: "M: 10, L: 15", "XL - 8", "128 GB = 5", "1 kg: 40"
+    for m in re.finditer(rf"\b({size_pat})\b\s*(?:[:=\-x×]|\b(?:qty|stock|units?)\b)?\s*(\d{{1,5}})\b", text, re.I):
+        prefix = text[max(0, m.start() - 4):m.start()]
+        if "₹" in prefix or "rs" in prefix.lower():
+            continue
+        norm = _normalize_size_token(m.group(1))
+        qty = int(m.group(2))
+        if variant_hint.get("singleVariant") and norm in ("XS", "S", "M", "L", "XL", "XXL"):
+            continue
+        if norm and qty > 0 and (
+            norm not in ("1 kg", "5 kg", "500g", "250g", "500 ml", "1 L")
+            or re.search(r"[:=\-]|qty|stock|units?|pcs?", m.group(0), re.I)
+        ):
+            variants[norm] = min(100000, qty)
+
+    # Pattern 2: "10 in M", "15 pcs L", "20 units of 1 kg"
+    for m in re.finditer(rf"\b(\d{{1,5}})\s+(?:(?:pcs?|pieces?|units?|qty)\s+)?(?:(?:in|of|for)\s+)?({size_pat})\b", text, re.I):
+        norm = _normalize_size_token(m.group(2))
+        qty = int(m.group(1))
+        if variant_hint.get("singleVariant") and norm in ("XS", "S", "M", "L", "XL", "XXL"):
+            continue
+        if norm and qty > 0:
+            if norm.lower().startswith(str(qty)):
+                continue
+            variants[norm] = min(100000, qty)
+
+    if variants:
+        return [{"size": k, "quantity": v} for k, v in list(variants.items())[:10]]
+
+    # Detect single stock quantity: "stock 25", "25 units", "qty 12", "available 30", "20 pcs"
+    qty_val: Optional[int] = None
+    qty_m = re.search(
+        r"\b(?:stock|qty|quantity|inventory|available|units?|pcs?|pieces?|in\s*stock)\s*(?:is|of|:|=)?\s*(\d{1,5})\b"
+        r"|\b(\d{1,5})\s*(?:units?|pcs?|pieces?|in\s*stock|available|items?|packs?|boxes?|bottles?|sets?)\b",
+        text,
+        re.I,
+    )
+    if qty_m:
+        raw_q = qty_m.group(1) or qty_m.group(2)
+        if raw_q:
+            q_int = int(raw_q)
+            if 1 <= q_int <= 100000:
+                qty_val = q_int
+
+    if qty_val is None and expect_stock:
+        # Ignore money numbers like ₹1499 and sizes like 128 GB
+        stripped = re.sub(r"(?:₹|rs\.?|inr)\s*\d[\d,]*", "", text, flags=re.I)
+        stripped = re.sub(r"\b(?:64|128|256|512)\s*gb\b|\b(?:250|500)\s*(?:g|ml)\b|\b[15]\s*(?:kg|l)\b", "", stripped, flags=re.I)
+        nums = re.findall(r"\b(\d{1,5})\b", stripped)
+        if nums:
+            q_int = int(nums[0])
+            if 1 <= q_int <= 100000:
+                qty_val = q_int
+
+    if qty_val is not None:
+        # Check if a specific valid size/pack was mentioned in the title or message (e.g. "1 kg organic basmati rice", "256 GB")
+        combined_hint = f"{text} {title_text}"
+        detected_sizes: List[str] = []
+        for sm in re.finditer(rf"\b({size_pat})\b", combined_hint, re.I):
+            norm = _normalize_size_token(sm.group(1))
+            if norm and norm not in detected_sizes:
+                # Ignore single-letter S/M/L from random words unless clearly isolated size list
+                if norm in ("XS", "S", "M", "L", "XL", "XXL") and variant_hint.get("singleVariant"):
+                    continue
+                if norm in ("S", "M", "L") and not re.search(rf"(?:size|sizes?|,|/)\s*{re.escape(sm.group(1))}\b|\b{re.escape(sm.group(1))}\s*(?:,|/|size)", combined_hint, re.I):
+                    continue
+                detected_sizes.append(norm)
+
+        if variant_hint.get("singleVariant"):
+            return [{"size": variant_hint["defaultOption"], "quantity": qty_val}]
+        if detected_sizes:
+            per_size = max(1, qty_val)
+            return [{"size": s, "quantity": per_size} for s in detected_sizes[:6]]
+        return [{"size": variant_hint["defaultOption"], "quantity": qty_val}]
+
+    return []
+
+
+def _classify_product_category(state: Dict[str, Any], text: str) -> str:
+    lower = f" {text.lower()} "
+    scores: Dict[str, float] = {}
+    for cat, kws in PRODUCT_SEARCH_KEYWORDS.items():
+        sc = 0.0
+        for kw in kws:
+            kw_l = kw.lower().strip()
+            if not kw_l:
+                continue
+            if f" {kw_l} " in lower or (len(kw_l) >= 4 and kw_l in lower):
+                sc += 2.8 if " " in kw_l else 1.8
+        if sc > 0:
+            scores[cat] = sc
+
+    # Brand-to-category hints
+    brand_cat_hints = [
+        (r"\b(hp|dell|lenovo|asus|acer|msi|sony|jbl|boat|noise|bose|canon|nikon)\b", "Electronics & Audio"),
+        (r"\b(iphone|oneplus|redmi|realme|vivo|oppo|iqoo|poco|nothing|ipad)\b", "Mobiles & Tablets"),
+        (r"\b(kanjeevaram|banarasi|fabindia|biba|manyavar|zara|nike|adidas|puma|levi|allen solly|peter england|raymond)\b", "Apparel & Fashion"),
+        (r"\b(aashirvaad|fortune|india gate|daawat|amul|tata sampann|24 mantra|saffola|maggi)\b", "Groceries & Essentials"),
+        (r"\b(cipla|sun pharma|dolo|paracetamol|muscleblaze|optimum nutrition|omron|dr trust|himalaya)\b", "Health & Wellness"),
+        (r"\b(lakme|maybelline|mamaearth|minimalist|cetaphil|nivea|dove|biotique)\b", "Beauty & Personal Care"),
+        (r"\b(voltas|daikin|whirlpool|ifb|haier|lg|godrej|bosch)\b", "TVs & Appliances"),
+        (r"\b(prestige|hawkins|milton|cello|pigeon|borosil)\b", "Home & Kitchen"),
+        (r"\b(wakefit|sleepwell|nilkamal|pepperfry|ikea|urban ladder)\b", "Furniture & Decor"),
+        (r"\b(pampers|huggies|mamypoko|chicco|lego|hot wheels)\b", "Toys & Baby Care"),
+        (r"\b(yonex|cosco|nivia|decathlon|firefox|hero cycle)\b", "Sports & Mobility"),
+        (r"\b(classmate|camlin|parker|castrol|motul|mrf|ceat)\b", "Books, Stationery & Auto"),
+    ]
+    for pat, cat in brand_cat_hints:
+        if re.search(pat, lower, re.I):
+            scores[cat] = scores.get(cat, 0.0) + 3.2
+
+    _, _, nb_top = classify_text(state, text, PRODUCT_CATEGORIES)
+    for cat, prob in nb_top:
+        if prob >= 0.16:
+            scores[cat] = scores.get(cat, 0.0) + (prob * 1.4)
+
+    if scores:
+        return max(scores.items(), key=lambda kv: kv[1])[0]
+    return "Home & Kitchen"
+
+
+def _infer_product_subcategory(text: str, category: str) -> str:
+    for pat, label in PRODUCT_SUBCATEGORY_PATTERNS:
+        if re.search(pat, text, re.I):
+            return label
+    fallback = {
+        "Groceries & Essentials": "Daily Essentials",
+        "Mobiles & Tablets": "Smartphone",
+        "Apparel & Fashion": "Fashion Wear",
+        "Electronics & Audio": "Electronics",
+        "TVs & Appliances": "Home Appliance",
+        "Home & Kitchen": "Kitchen & Home",
+        "Beauty & Personal Care": "Personal Care",
+        "Furniture & Decor": "Home Furniture",
+        "Sports & Mobility": "Sports Gear",
+        "Toys & Baby Care": "Baby & Kids",
+        "Health & Wellness": "Health & Care",
+        "Books, Stationery & Auto": "Books & Auto",
+    }
+    return fallback.get(category, "General")
+
+
+def _extract_product_brand(text: str, expect_brand: bool = False) -> Optional[str]:
+    explicit = re.search(
+        r"\b(?:brand|make|manufacturer|label)\s*(?:is|:|=)\s*([A-Za-z0-9&'.\-\s]{2,40}?)(?:,|\.|\band\b|\bprice\b|\bmrp\b|\bstock\b|$)",
+        text,
+        re.I,
+    )
+    if explicit:
+        cand = explicit.group(1).strip(" .,-")
+        if len(cand) >= 2:
+            return cand[:60]
+
+    for b in sorted(KNOWN_PRODUCT_BRANDS, key=len, reverse=True):
+        if re.search(rf"\b{re.escape(b)}\b", text, re.I):
+            return b
+
+    if expect_brand:
+        cleaned = re.sub(r"\b(?:brand|is|the|it's|its|name)\b", "", text, flags=re.I).strip(" :,-.")
+        cleaned = re.split(r"[,;\n]|\b(?:price|mrp|stock|qty|color|colour|material|size)\b", cleaned, flags=re.I)[0].strip(" :,-.")
+        if 2 <= len(cleaned) <= 45 and not cleaned.isdigit() and not re.search(r"^(?:₹|rs\.?)\s*\d", cleaned, re.I):
+            return cleaned
+    return None
+
+
+def _extract_color(text: str, expect_color: bool = False) -> Optional[str]:
+    explicit = re.search(
+        r"\b(?:colou?r|finish|shade)\s*(?:is|:|=)\s*([A-Za-z\s/&\-]{2,30}?)(?:,|\.|\band\b|\bmaterial\b|\bfabric\b|\bprice\b|\bstock\b|$)",
+        text,
+        re.I,
+    )
+    if explicit:
+        cand = explicit.group(1).strip(" .,-")
+        if len(cand) >= 2:
+            return cand.title()[:40]
+
+    for col in sorted(KNOWN_COLORS, key=len, reverse=True):
+        if re.search(rf"\b{re.escape(col)}\b", text, re.I):
+            return col
+
+    if expect_color:
+        cleaned = re.split(r"[,;\n]|\b(?:material|fabric|specs?|stock|qty|price)\b", text, flags=re.I)[0].strip(" :,-.")
+        if 2 <= len(cleaned) <= 30 and not cleaned.isdigit():
+            return cleaned.title()
+    return None
+
+
+def _extract_material_or_specs(text: str, category: str, expect_material: bool = False) -> Optional[str]:
+    explicit = re.search(
+        r"\b(?:material|fabric|specs?|specification|composition|salt|ram|processor)\s*(?:is|:|=)\s*([A-Za-z0-9+%/\s&.\-]{2,55}?)(?:,|\.|\bprice\b|\bmrp\b|\bstock\b|$)",
+        text,
+        re.I,
+    )
+    if explicit:
+        cand = explicit.group(1).strip(" .,-")
+        if len(cand) >= 2:
+            return cand[:60]
+
+    # Tech specs shorthand (e.g., "16GB RAM 512GB SSD", "i5 12th Gen", "5G AMOLED")
+    tech_parts = re.findall(
+        r"\b(?:\d+\s*gb\s*(?:ram|ssd|rom|storage)|core\s*i[3579]|ryzen\s*[3579]|m[1234]\s*chip|amoled|oled|qled|4k\s*uhd|5g|bluetooth\s*5\.\d|anc|\d+\s*mah|\d+\s*mp|\d+\s*ton|\d+\s*star)\b",
+        text,
+        re.I,
+    )
+    if tech_parts:
+        dedup = list(dict.fromkeys(p.strip() for p in tech_parts))
+        return ", ".join(dedup)[:60]
+
+    lower = text.lower()
+    for needle, label in KNOWN_MATERIALS_SPECS:
+        if re.search(rf"\b{re.escape(needle)}\b", lower):
+            return label
+
+    if expect_material:
+        cleaned = re.split(r"[,;\n]|\b(?:stock|qty|price|mrp|brand)\b", text, flags=re.I)[0].strip(" :,-.")
+        if 2 <= len(cleaned) <= 55 and not cleaned.isdigit():
+            return cleaned
+
+    # Sensible default specs for electronics/groceries/health when clearly implied
+    if category == "Groceries & Essentials" and re.search(r"\b(?:basmati|rice|atta|dal|oil|spices?|masala|tea|coffee)\b", lower):
+        return "Fresh Sealed Grade-A Pack"
+    return None
+
+
+def _clean_product_title(raw_text: str) -> str:
+    # Remove URLs
+    t = re.sub(r"https?://\S+", "", raw_text).strip()
+    # Remove leading conversational fillers
+    t = re.sub(
+        r"^(?:i\s+want\s+to\s+(?:add|sell|list|restock)|add|sell|list|restock|new\s+product|product\s*:?)\s+",
+        "",
+        t,
+        flags=re.I,
+    ).strip()
+    # Strip trailing price/MRP/stock clauses
+    t = re.split(
+        r"(?:,\s*(?:₹|rs\.?|inr|\d|\bprice\b|\bmrp\b|\bstock\b|\bqty\b|\bsizes?\b)|\s+(?:for|at|@)\s*(?:₹|rs\.?|inr)\s*\d|\s+price\s*\d|\s+mrp\s*\d|\s+stock\s*\d)",
+        t,
+        maxsplit=1,
+        flags=re.I,
+    )[0].strip(" ,.-:")
+    # Strip standalone currency fragments
+    t = re.sub(r"(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\s*(?:k|lakh))?", "", t, flags=re.I).strip(" ,.-:")
+    if len(t) > 100:
+        t = t[:100].rsplit(" ", 1)[0]
+    return t
+
+
+def _intake_product(
+    state: Dict[str, Any],
+    messages: List[Dict[str, str]],
+    current_draft: Dict[str, Any],
+    context: Dict[str, Any],
+    fetched_url_data: Optional[Dict[str, Any]],
+    url_fetch_error: str,
+) -> Dict[str, Any]:
+    draft: Dict[str, Any] = dict(current_draft or {})
+    user_msgs = [m["content"] for m in messages if m.get("role") == "user"]
+    latest_user = user_msgs[-1] if user_msgs else ""
+    last_assistant = ""
+    for m in reversed(messages[:-1]):
+        if m.get("role") == "assistant":
+            last_assistant = m.get("content", "").lower()
+            break
+
+    url_note = ""
+    if fetched_url_data and not fetched_url_data.get("loginWall"):
+        for field in ("title", "brand", "category", "subCategory", "description", "color", "fabric"):
+            val = fetched_url_data.get(field)
+            if isinstance(val, str) and val.strip() and not draft.get(field):
+                draft[field] = val.strip()
+        if isinstance(fetched_url_data.get("price"), (int, float)) and fetched_url_data["price"] > 0 and not draft.get("price"):
+            draft["price"] = int(round(fetched_url_data["price"]))
+        if isinstance(fetched_url_data.get("mrp"), (int, float)) and fetched_url_data["mrp"] > 0 and not draft.get("mrp"):
+            draft["mrp"] = int(round(fetched_url_data["mrp"]))
+        photo_msg = " and auto-attached the product photo" if fetched_url_data.get("photoAutoFetched") else ""
+        url_note = f"I pulled the details from the link{photo_msg}. "
+    elif fetched_url_data and fetched_url_data.get("loginWall"):
+        url_note = (
+            "That link appears private or login-gated (public Instagram /p/ or /reel/ post links work directly). "
+            "Please share a public post link or paste the product details here. "
+        )
+    elif url_fetch_error:
+        url_note = f"I couldn't fetch that link ({url_fetch_error}), so let's capture the details directly here. "
+
+    # Detect what assistant just asked so short replies map cleanly
+    asked_brand = ("brand" in last_assistant) and not draft.get("brand")
+    asked_price = any(k in last_assistant for k in ("price", "mrp", "₹")) and not draft.get("price")
+    asked_stock = any(k in last_assistant for k in ("stock", "quantity", "units", "sizes", "variants", "pack")) and not draft.get("variants") and not draft.get("sizeStock")
+    asked_color = any(k in last_assistant for k in ("colour", "color", "finish", "shade")) and not draft.get("color")
+    asked_material = any(k in last_assistant for k in ("material", "fabric", "specs", "specification")) and not draft.get("fabric")
+
+    combined_text = " ".join(user_msgs)
+
+    # 1. Title (extract from first descriptive message if missing)
+    if not draft.get("title"):
+        cand_title = _clean_product_title(latest_user)
+        if len(cand_title) >= 3 and not cand_title.isdigit():
+            draft["title"] = cand_title
+
+    # 2. Category & Sub-Category
+    if not draft.get("category") and (draft.get("title") or combined_text):
+        draft["category"] = _classify_product_category(state, f"{draft.get('title', '')} {combined_text}")
+    if draft.get("category") and not draft.get("subCategory"):
+        draft["subCategory"] = _infer_product_subcategory(
+            f"{draft.get('title', '')} {combined_text}", str(draft["category"])
+        )
+
+    # 3. Brand
+    brand = _extract_product_brand(latest_user, expect_brand=asked_brand)
+    if not brand and not draft.get("brand"):
+        brand = _extract_product_brand(combined_text, expect_brand=False)
+    if brand:
+        draft["brand"] = brand
+
+    # 4. Price & MRP
+    price_val, mrp_val = _extract_prices_and_mrp(latest_user, expect_price=asked_price)
+    if price_val is not None:
+        draft["price"] = price_val
+    if mrp_val is not None:
+        draft["mrp"] = mrp_val
+    elif draft.get("price") and not draft.get("mrp"):
+        draft["mrp"] = draft["price"]
+
+    # 5. Color & Material/Specs
+    color = _extract_color(latest_user, expect_color=asked_color)
+    if not color and not draft.get("color"):
+        color = _extract_color(combined_text, expect_color=False)
+    if color:
+        draft["color"] = color
+    elif draft.get("category") in ("Groceries & Essentials", "Health & Wellness") and not draft.get("color"):
+        draft["color"] = "Standard Pack"
+
+    material = _extract_material_or_specs(
+        latest_user, str(draft.get("category") or ""), expect_material=asked_material
+    )
+    if not material and not draft.get("fabric"):
+        material = _extract_material_or_specs(combined_text, str(draft.get("category") or ""), expect_material=False)
+    if material:
+        draft["fabric"] = material
+
+    # 6. Smart Variants & Stock
+    variant_hint = _infer_intake_default_variant(
+        str(draft.get("category") or ""),
+        str(draft.get("title") or ""),
+        str(draft.get("subCategory") or ""),
+    )
+    new_variants = _extract_product_variants_and_stock(
+        latest_user,
+        variant_hint,
+        title_text=str(draft.get("title") or ""),
+        expect_stock=asked_stock,
+    )
+    if new_variants:
+        draft["variants"] = new_variants
+    elif isinstance(draft.get("sizeStock"), dict) and draft["sizeStock"] and not draft.get("variants"):
+        draft["variants"] = [
+            {"size": k, "quantity": int(v)}
+            for k, v in draft["sizeStock"].items()
+            if isinstance(v, (int, float)) and int(v) > 0
+        ]
+
+    # 7. Auto-draft factual description once core details exist
+    if draft.get("title") and draft.get("category"):
+        current_desc = str(draft.get("description") or "").strip()
+        if len(current_desc) < 15:
+            parts = [str(draft["title"])]
+            if draft.get("brand"):
+                parts.append(f"by {draft['brand']}")
+            if draft.get("fabric"):
+                parts.append(f"crafted with {draft['fabric']}")
+            if draft.get("color") and draft["color"] != "Standard Pack":
+                parts.append(f"in {draft['color']} finish")
+            parts.append(f"listed under {draft['category']} ({draft.get('subCategory') or 'Verified Quality'})")
+            draft["description"] = " ".join(parts) + ". Ready for dispatch on D-Zone."
+
+    # 8. Check missing fields (mirrors server.ts computeMissingFields)
+    photo_count = int(context.get("photoCount") or 0)
+    missing: List[str] = []
+    if len(str(draft.get("title") or "").strip()) < 2:
+        missing.append("Product Title")
+    if len(str(draft.get("brand") or "").strip()) < 2:
+        missing.append("Brand")
+    if not draft.get("category"):
+        missing.append("Category")
+    if len(str(draft.get("subCategory") or "").strip()) < 2:
+        missing.append("Sub-Category")
+    if not isinstance(draft.get("price"), (int, float)) or draft["price"] <= 0:
+        missing.append("Selling Price")
+    variants_list = draft.get("variants") if isinstance(draft.get("variants"), list) else []
+    total_stock = sum(int(v.get("quantity") or 0) for v in variants_list if isinstance(v, dict))
+    if not variants_list or total_stock <= 0:
+        missing.append("Stock Quantity" if variant_hint["singleVariant"] else "Sizes & Stock Quantity")
+    if len(str(draft.get("color") or "").strip()) < 1:
+        missing.append("Colour / Variant")
+    if len(str(draft.get("fabric") or "").strip()) < 2:
+        missing.append("Material / Specs")
+    if len(str(draft.get("description") or "").strip()) < 10:
+        missing.append("Description")
+    if photo_count < 1:
+        missing.append("Product Photo")
+
+    ready = len(missing) == 0
+    store_name = str(context.get("storeName") or "").strip()
+    quick_replies: List[str] = []
+
+    # 9. Craft concise conversational response asking 1-2 missing items
+    if ready:
+        assistant_msg = (
+            f"{url_note}Everything for \"{draft.get('title')}\" ({draft.get('category')}, ₹{draft.get('price')}) "
+            f"is ready! Click \"Publish Product Now\" below to make it live."
+        )
+    elif missing == ["Product Photo"]:
+        assistant_msg = (
+            f"{url_note}All details for \"{draft.get('title')}\" (₹{draft.get('price')}, {total_stock} in stock) are saved! "
+            f"Last step — tap the Attach Photo button below to upload at least 1 product photo so we can publish it right away."
+        )
+    else:
+        ask_items = [m for m in missing if m != "Product Photo"][:2]
+        prompts: List[str] = []
+        for field in ask_items:
+            if field == "Product Title":
+                prompts.append("the product name")
+            elif field == "Brand":
+                prompts.append("the brand or label name")
+                if store_name:
+                    quick_replies.append(f"Brand: {store_name}")
+                quick_replies.append("Brand: Unbranded / Local Craft")
+            elif field == "Selling Price":
+                prompts.append("your selling price (and MRP if higher)")
+                quick_replies.extend(["Price ₹999, MRP ₹1,499", "Price ₹499"])
+            elif field == "Stock Quantity":
+                prompts.append(f"how many units are in stock ({variant_hint['defaultOption']})")
+                quick_replies.extend(["Stock 15 units", "Stock 50 units"])
+            elif field == "Sizes & Stock Quantity":
+                if draft.get("category") == "Mobiles & Tablets":
+                    prompts.append("available storage variants and stock (e.g. 128 GB: 8, 256 GB: 5)")
+                    quick_replies.extend(["128 GB: 10, 256 GB: 6", "Standard: 15 units"])
+                elif draft.get("category") in ("Groceries & Essentials", "Health & Wellness"):
+                    prompts.append("pack size and stock quantity (e.g. 1 kg: 40)")
+                    quick_replies.extend(["500g: 30, 1 kg: 25", "1 kg: 50"])
+                else:
+                    prompts.append("available sizes and stock per size (e.g. M: 10, L: 15, XL: 8)")
+                    quick_replies.extend(["S: 8, M: 12, L: 12, XL: 8", "M: 10, L: 10"])
+            elif field == "Colour / Variant":
+                prompts.append("the colour or finish")
+                quick_replies.extend(["Colour: Black", "Colour: Blue", "Colour: Multicolor"])
+            elif field == "Material / Specs":
+                prompts.append("the material or key specs")
+                if draft.get("category") == "Apparel & Fashion":
+                    quick_replies.extend(["Material: Pure Cotton", "Material: Pure Silk"])
+                elif draft.get("category") in ("Electronics & Audio", "Mobiles & Tablets"):
+                    quick_replies.extend(["Specs: 16GB RAM, 512GB SSD", "Specs: 5G AMOLED, 5000mAh"])
+                else:
+                    quick_replies.extend(["Material: Stainless Steel", "Material: Premium Quality"])
+
+        summary_prefix = ""
+        if draft.get("title") and draft.get("category"):
+            summary_prefix = f"Got \"{draft['title']}\" under {draft['category']}. "
+        joined = " and ".join(prompts) if prompts else "the remaining details"
+        assistant_msg = f"{url_note}{summary_prefix}Please share {joined}."
+
+    # Online PII-free training on product categorization
+    if draft.get("category") and draft.get("title"):
+        safe_toks = [t for t in tokenize(f"{draft['title']} {draft.get('subCategory', '')}") if not t.isdigit() and len(t) >= 3][:10]
+        if safe_toks:
+            train_nb_document(state, str(draft["category"]), " ".join(safe_toks), weight=1)
+            state["total_events"] = int(state.get("total_events", 0)) + 1
+            state["last_trained_at"] = now_utc_iso()
+            save_state(state)
+
+    return {
+        "assistantMessage": assistant_msg.strip(),
+        "quickReplies": list(dict.fromkeys(quick_replies))[:4],
+        "draft": draft,
+        "missingFields": missing,
+        "readyToApply": ready,
+    }
+
+
+def _classify_service_category(state: Dict[str, Any], text: str, provider_cats: List[str]) -> str:
+    lower = f" {text.lower()} "
+    scores: Dict[str, float] = {}
+    for cat, kws in SERVICE_APPLY_KEYWORDS.items():
+        sc = 0.0
+        for kw in kws:
+            kw_l = kw.lower().strip()
+            if not kw_l:
+                continue
+            if f" {kw_l} " in lower or (len(kw_l) >= 4 and kw_l in lower):
+                sc += 2.8 if " " in kw_l else 1.8
+        if sc > 0:
+            scores[cat] = sc
+
+    _, _, nb_top = classify_text(state, text, SERVICE_CATEGORIES)
+    for cat, prob in nb_top:
+        if prob >= 0.14:
+            scores[cat] = scores.get(cat, 0.0) + (prob * 1.4)
+
+    for pcat in provider_cats:
+        if pcat in scores:
+            scores[pcat] += 0.6
+
+    if scores:
+        return max(scores.items(), key=lambda kv: kv[1])[0]
+    if provider_cats and provider_cats[0] in SERVICE_CATEGORIES:
+        return provider_cats[0]
+    return "Electrician, Plumber & Carpenter"
+
+
+def _intake_service(
+    state: Dict[str, Any],
+    messages: List[Dict[str, str]],
+    current_draft: Dict[str, Any],
+    context: Dict[str, Any],
+    fetched_url_data: Optional[Dict[str, Any]],
+    url_fetch_error: str,
+) -> Dict[str, Any]:
+    draft: Dict[str, Any] = dict(current_draft or {})
+    user_msgs = [m["content"] for m in messages if m.get("role") == "user"]
+    latest_user = user_msgs[-1] if user_msgs else ""
+    last_assistant = ""
+    for m in reversed(messages[:-1]):
+        if m.get("role") == "assistant":
+            last_assistant = m.get("content", "").lower()
+            break
+
+    provider_cats = [str(c) for c in (context.get("categories") or []) if isinstance(c, str)]
+    url_note = ""
+    if fetched_url_data and not fetched_url_data.get("loginWall"):
+        for field in ("title", "category", "description"):
+            val = fetched_url_data.get(field)
+            if isinstance(val, str) and val.strip() and not draft.get(field):
+                if field == "category" and val.strip() not in SERVICE_CATEGORIES:
+                    continue
+                draft[field] = val.strip()
+        if isinstance(fetched_url_data.get("price"), (int, float)) and fetched_url_data["price"] > 0 and not draft.get("price"):
+            draft["price"] = int(round(fetched_url_data["price"]))
+        url_note = "I pulled the service details from that link. "
+    elif fetched_url_data and fetched_url_data.get("loginWall"):
+        url_note = "That link appears login-gated. Please share your service details directly here. "
+    elif url_fetch_error:
+        url_note = f"I couldn't fetch that link ({url_fetch_error}), so let's fill it in here. "
+
+    combined = " ".join(user_msgs)
+    asked_price = any(k in last_assistant for k in ("price", "mrp", "₹")) and not draft.get("price")
+    asked_duration = any(k in last_assistant for k in ("duration", "minute", "mins", "how long")) and not draft.get("durationMins")
+    asked_stock = any(k in last_assistant for k in ("slots", "stock", "bookings")) and not draft.get("stock")
+
+    if not draft.get("title"):
+        cand = _clean_product_title(latest_user)
+        if len(cand) >= 3 and not cand.isdigit():
+            draft["title"] = cand
+
+    if not draft.get("category") and (draft.get("title") or combined):
+        draft["category"] = _classify_service_category(state, f"{draft.get('title', '')} {combined}", provider_cats)
+
+    price_val, mrp_val = _extract_prices_and_mrp(latest_user, expect_price=asked_price)
+    if price_val is not None:
+        draft["price"] = price_val
+    if mrp_val is not None:
+        draft["mrp"] = mrp_val
+    elif draft.get("price") and not draft.get("mrp"):
+        draft["mrp"] = draft["price"]
+
+    # Duration in minutes (15-480)
+    dur_m = re.search(r"\b(\d+(?:\.\d+)?)\s*(?:hrs?|hours?)\b", latest_user, re.I)
+    if dur_m:
+        mins = int(round(float(dur_m.group(1)) * 60))
+        if 15 <= mins <= 480:
+            draft["durationMins"] = mins
+    else:
+        min_m = re.search(r"\b(\d{2,3})\s*(?:mins?|minutes?)\b", latest_user, re.I)
+        if min_m:
+            mins = int(min_m.group(1))
+            if 15 <= mins <= 480:
+                draft["durationMins"] = mins
+        elif asked_duration:
+            nums = re.findall(r"\b(\d{2,3})\b", latest_user)
+            for n_s in nums:
+                mins = int(n_s)
+                if 15 <= mins <= 480:
+                    draft["durationMins"] = mins
+                    break
+
+    # Warranty days (0-365)
+    if re.search(r"\bno\s*warranty\b|\b0\s*days?\s*warranty\b", latest_user, re.I):
+        draft["warrantyDays"] = 0
+    else:
+        war_m = re.search(r"\b(\d{1,3})\s*(?:days?|day)\s*(?:service\s*)?warranty\b|\bwarranty\s*(?:of|:)?\s*(\d{1,3})\s*(?:days?|day)?\b", latest_user, re.I)
+        if war_m:
+            w_val = int(war_m.group(1) or war_m.group(2))
+            if 0 <= w_val <= 365:
+                draft["warrantyDays"] = w_val
+        elif "warrantyDays" not in draft:
+            draft["warrantyDays"] = 30
+
+    # Slots / stock
+    slot_m = re.search(
+        r"\b(\d{1,5})\s*(?:slots?|bookings?|visits?|appointments?|stock|available)\b"
+        r"|\b(?:slots?|stock|available)\s*(?:is|of|:|=)?\s*(\d{1,5})\b",
+        latest_user,
+        re.I,
+    )
+    if slot_m:
+        s_val = int(slot_m.group(1) or slot_m.group(2))
+        if s_val >= 1:
+            draft["stock"] = min(100000, s_val)
+    elif asked_stock:
+        stripped = re.sub(r"\b\d+\s*(?:mins?|minutes?|days?|hrs?|hours?)\b|(?:₹|rs\.?)\s*\d[\d,]*", "", latest_user, flags=re.I)
+        nums = re.findall(r"\b(\d{1,4})\b", stripped)
+        if nums and int(nums[0]) >= 1:
+            draft["stock"] = int(nums[0])
+
+    # Auto-draft description
+    if draft.get("title") and draft.get("category") and len(str(draft.get("description") or "").strip()) < 15:
+        war_txt = f"Includes {draft.get('warrantyDays', 30)}-day service warranty." if int(draft.get("warrantyDays") or 0) > 0 else "Verified professional doorstep service."
+        draft["description"] = (
+            f"Professional {draft['title']} under {draft['category']} by trained D-Zone technicians with quality tools and inspection. {war_txt}"
+        )
+
+    missing: List[str] = []
+    if not draft.get("category"):
+        missing.append("Service Category")
+    if len(str(draft.get("title") or "").strip()) < 3:
+        missing.append("Service Title")
+    if len(str(draft.get("description") or "").strip()) < 10:
+        missing.append("Description")
+    if not isinstance(draft.get("price"), (int, float)) or draft["price"] <= 0:
+        missing.append("Price")
+    if not isinstance(draft.get("durationMins"), (int, float)) or not (15 <= draft["durationMins"] <= 480):
+        missing.append("Duration (mins)")
+    if not isinstance(draft.get("stock"), (int, float)) or draft["stock"] < 1:
+        missing.append("Stock / Slots")
+
+    ready = len(missing) == 0
+    quick_replies: List[str] = []
+    if ready:
+        assistant_msg = (
+            f"{url_note}All set! \"{draft['title']}\" ({draft['category']}, ₹{draft['price']}, "
+            f"{draft['durationMins']} mins, {draft['stock']} slots) is ready — click \"Publish Service Now\" below."
+        )
+    else:
+        ask = missing[:2]
+        prompts: List[str] = []
+        for field in ask:
+            if field == "Service Title":
+                prompts.append("the service title")
+            elif field == "Price":
+                prompts.append("your service price")
+                quick_replies.extend(["Price ₹499", "Price ₹799", "Price ₹1,199"])
+            elif field == "Duration (mins)":
+                prompts.append("the service duration in minutes")
+                quick_replies.extend(["60 mins, 30 days warranty, 15 slots", "45 mins, 10 slots", "90 mins, 20 slots"])
+            elif field == "Stock / Slots":
+                prompts.append("how many booking slots are available")
+                quick_replies.extend(["10 slots", "20 slots", "30 slots"])
+        prefix = f"Got \"{draft['title']}\" under {draft['category']}. " if draft.get("title") and draft.get("category") else ""
+        assistant_msg = f"{url_note}{prefix}Please share {' and '.join(prompts)}."
+
+    if draft.get("category") and draft.get("title"):
+        safe_toks = [t for t in tokenize(str(draft["title"])) if not t.isdigit() and len(t) >= 3][:10]
+        if safe_toks:
+            train_nb_document(state, str(draft["category"]), " ".join(safe_toks), weight=1)
+            state["total_events"] = int(state.get("total_events", 0)) + 1
+            state["last_trained_at"] = now_utc_iso()
+            save_state(state)
+
+    return {
+        "assistantMessage": assistant_msg.strip(),
+        "quickReplies": list(dict.fromkeys(quick_replies))[:4],
+        "draft": draft,
+        "missingFields": missing,
+        "readyToApply": ready,
+    }
+
+
+def _classify_employee_department(text: str) -> str:
+    lower = text.lower()
+    rules = [
+        (r"\b(finance|account|accountant|audit|payroll|billing|tax|gst|ledger|treasury)\b", "Finance"),
+        (r"\b(warehouse|logistics|delivery|rider|dispatch|supply|fleet|driver|inventory|hub|packer)\b", "Logistics"),
+        (r"\b(support|customer|care|helpdesk|ticket|escalation|grievance|telecaller|crm)\b", "Customer Support"),
+        (r"\b(catalog|catalogue|qa|quality|merchandis|listing|content|product\s*ops)\b", "Catalog & QA"),
+        (r"\b(marketing|growth|seo|ads|social\s*media|brand|campaign|sales|digital)\b", "Marketing"),
+        (r"\b(operations|ops|manager|admin|hr|coordinator|supervisor|executive)\b", "Operations"),
+    ]
+    for pat, dept in rules:
+        if re.search(pat, lower):
+            return dept
+    return "Operations"
+
+
+def _intake_employee(
+    state: Dict[str, Any],
+    messages: List[Dict[str, str]],
+    current_draft: Dict[str, Any],
+) -> Dict[str, Any]:
+    draft: Dict[str, Any] = dict(current_draft or {})
+    user_msgs = [m["content"] for m in messages if m.get("role") == "user"]
+    latest_user = user_msgs[-1] if user_msgs else ""
+    last_assistant = ""
+    for m in reversed(messages[:-1]):
+        if m.get("role") == "assistant":
+            last_assistant = m.get("content", "").lower()
+            break
+
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    combined = " ".join(user_msgs)
+
+    asked_name = "full name" in last_assistant or "name" in last_assistant
+    asked_email = "email" in last_assistant
+    asked_role = "role" in last_assistant or "job title" in last_assistant
+    asked_salary = "salary" in last_assistant
+
+    # Email
+    email_m = re.search(r"([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})", latest_user)
+    if email_m:
+        draft["email"] = email_m.group(1).strip().lower()
+
+    # Phone
+    phone_m = re.search(r"((?:\+91[\-\s]?)?[6-9]\d{9})\b", latest_user)
+    if phone_m:
+        draft["phone"] = phone_m.group(1).strip()
+
+    # Joined date
+    date_m = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", latest_user)
+    if date_m:
+        draft["joinedDate"] = date_m.group(1)
+    elif not draft.get("joinedDate"):
+        draft["joinedDate"] = today
+
+    # Status
+    if re.search(r"\bon[_\s-]?leave\b", latest_user, re.I):
+        draft["status"] = "on_leave"
+    elif re.search(r"\binactive\b", latest_user, re.I):
+        draft["status"] = "inactive"
+    elif not draft.get("status"):
+        draft["status"] = "active"
+
+    # Salary
+    sal_val, _ = _extract_prices_and_mrp(latest_user, expect_price=asked_salary and not draft.get("monthlySalary"))
+    if sal_val is not None:
+        draft["monthlySalary"] = sal_val
+
+    # Role title
+    role_patterns = [
+        r"\b((?:senior|junior|lead|assistant|head|chief)?\s*(?:operations|warehouse|logistics|customer\s*support|support|finance|marketing|catalog|qa|quality|delivery|hr|sales|product|store|dispatch)\s*(?:manager|lead|executive|specialist|analyst|coordinator|officer|associate|supervisor|head|engineer|boy|rider|representative|accountant))\b",
+        r"\b(accountant|delivery\s*boy|delivery\s*rider|packer|picker|cashier|dispatcher|recruiter|developer)\b",
+    ]
+    if not draft.get("roleTitle"):
+        for rp in role_patterns:
+            rm = re.search(rp, latest_user, re.I)
+            if rm:
+                draft["roleTitle"] = re.sub(r"\s+", " ", rm.group(1)).strip().title()
+                break
+    if not draft.get("roleTitle") and asked_role:
+        cleaned = re.split(r"[,;\n]|(?:₹|rs\.?)\s*\d", latest_user, flags=re.I)[0].strip(" :,-.")
+        if 2 <= len(cleaned) <= 60 and "@" not in cleaned and not cleaned.isdigit():
+            draft["roleTitle"] = cleaned.title()
+
+    # Department
+    for dept in INTAKE_EMPLOYEE_DEPARTMENTS:
+        if re.search(rf"\b{re.escape(dept)}\b", latest_user, re.I):
+            draft["department"] = dept
+            break
+    if not draft.get("department") and (draft.get("roleTitle") or combined):
+        draft["department"] = _classify_employee_department(f"{draft.get('roleTitle', '')} {combined}")
+
+    # Full name
+    if not draft.get("fullName"):
+        name_m = re.search(
+            r"\b(?:name\s*(?:is|:)|employee\s*(?:is|:)|add)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})\b",
+            latest_user,
+        )
+        if name_m:
+            cand = name_m.group(1).strip()
+            if cand.lower() not in ("operations", "warehouse", "customer", "marketing", "finance", "logistics"):
+                draft["fullName"] = cand
+    if not draft.get("fullName"):
+        # Check remaining capitalized 2-3 word human name after stripping role, email, phone, and salary
+        rem = latest_user
+        if draft.get("roleTitle"):
+            rem = re.sub(re.escape(str(draft["roleTitle"])), " ", rem, flags=re.I)
+        rem = re.sub(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", " ", rem)
+        rem = re.sub(r"(?:\+91[\-\s]?)?[6-9]\d{9}", " ", rem)
+        rem = re.sub(r"(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\s*(?:k|lakh|\/month|per\s*month))?", " ", rem, flags=re.I)
+        rem = re.sub(r"\b(?:in|at|for|from|dept|department|operations|finance|logistics|customer\s*support|catalog|marketing)\b", " ", rem, flags=re.I)
+        cap_m = re.search(r"\b([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){1,2})\b", rem)
+        if cap_m:
+            draft["fullName"] = cap_m.group(1).strip()
+    if not draft.get("fullName") and asked_name:
+        cleaned = re.sub(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", "", latest_user)
+        cleaned = re.sub(r"(?:\+91[\-\s]?)?[6-9]\d{9}", "", cleaned)
+        cleaned = re.sub(r"(?:₹|rs\.?|inr)\s*\d[\d,]*(?:\s*k)?", "", cleaned, flags=re.I)
+        cleaned = re.split(r"[,;\n]|\b(?:email|phone|salary|role|dept|department)\b", cleaned, flags=re.I)[0].strip(" :,-.")
+        cleaned = re.sub(r"^(?:name\s*(?:is|:)?)\s*", "", cleaned, flags=re.I).strip()
+        if 2 <= len(cleaned) <= 60 and not cleaned.isdigit():
+            draft["fullName"] = cleaned.title()
+
+    missing: List[str] = []
+    if len(str(draft.get("fullName") or "").strip()) < 2:
+        missing.append("Full Name")
+    if "@" not in str(draft.get("email") or ""):
+        missing.append("Work Email")
+    if len(str(draft.get("roleTitle") or "").strip()) < 2:
+        missing.append("Role Title")
+    if not draft.get("department"):
+        missing.append("Department")
+    if not isinstance(draft.get("monthlySalary"), (int, float)) or draft["monthlySalary"] < 0:
+        missing.append("Monthly Salary")
+
+    ready = len(missing) == 0
+    quick_replies: List[str] = []
+    if ready:
+        assistant_msg = (
+            f"Employee profile for {draft['fullName']} ({draft['roleTitle']}, {draft['department']}, "
+            f"₹{draft['monthlySalary']}/month, {draft['email']}) is complete — click \"Add Employee Now\" below."
+        )
+    else:
+        ask = missing[:2]
+        prompts: List[str] = []
+        for f in ask:
+            if f == "Full Name":
+                prompts.append("their full name")
+            elif f == "Work Email":
+                prompts.append("their work email address")
+            elif f == "Role Title":
+                prompts.append("their job title / role")
+                quick_replies.extend(["Operations Manager", "Customer Support Executive", "Delivery Rider"])
+            elif f == "Monthly Salary":
+                prompts.append("their monthly salary in INR")
+                quick_replies.extend(["₹30,000/month", "₹45,000/month", "₹65,000/month"])
+        prefix = f"Got {draft.get('roleTitle') or draft.get('fullName')} ({draft.get('department')}). " if (draft.get("roleTitle") or draft.get("fullName")) else ""
+        assistant_msg = f"{prefix}Please share {' and '.join(prompts)}."
+
+    return {
+        "assistantMessage": assistant_msg.strip(),
+        "quickReplies": list(dict.fromkeys(quick_replies))[:4],
+        "draft": draft,
+        "missingFields": missing,
+        "readyToApply": ready,
+    }
+
+
+def _intake_finance(
+    state: Dict[str, Any],
+    messages: List[Dict[str, str]],
+    current_draft: Dict[str, Any],
+) -> Dict[str, Any]:
+    draft: Dict[str, Any] = dict(current_draft or {})
+    user_msgs = [m["content"] for m in messages if m.get("role") == "user"]
+    latest_user = user_msgs[-1] if user_msgs else ""
+    last_assistant = ""
+    for m in reversed(messages[:-1]):
+        if m.get("role") == "assistant":
+            last_assistant = m.get("content", "").lower()
+            break
+
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    combined = " ".join(user_msgs)
+    lower = combined.lower()
+
+    asked_amount = "amount" in last_assistant and not draft.get("amount")
+    asked_account = any(k in last_assistant for k in ("account", "upi", "bank", "cash", "escrow", "payment"))
+
+    # Type
+    if not draft.get("type"):
+        if re.search(r"\b(refund|chargeback|returned)\b", lower):
+            draft["type"] = "refund"
+        elif re.search(r"\b(salary|payroll|wages|stipend)\b", lower):
+            draft["type"] = "salary"
+        elif re.search(r"\b(damage|damaged|loss|lost|spoilage|shrinkage|write[\s-]?off|broken)\b", lower):
+            draft["type"] = "loss"
+        elif re.search(r"\b(income|received|revenue|commission|settlement\s*in|credit|deposit)\b", lower):
+            draft["type"] = "income"
+        elif re.search(r"\b(paid|expense|ads|marketing|subsidy|rent|bill|electricity|office|gst|tax|shipping|payout|fee)\b", lower):
+            draft["type"] = "expense"
+
+    # Category
+    if not draft.get("category"):
+        if re.search(r"\b(damage|damaged|broken|transit\s*damage)\b", lower):
+            draft["category"] = "Damaged Goods Loss"
+        elif re.search(r"\b(refund|return\s*loss)\b", lower):
+            draft["category"] = "Refund / Return Loss"
+        elif re.search(r"\b(shipping|courier|delivery|freight|subsidy)\b", lower):
+            draft["category"] = "Shipping Subsidy"
+        elif re.search(r"\b(marketing|ads|meta|google\s*ads|instagram\s*ads|promotion|campaign)\b", lower):
+            draft["category"] = "Marketing & Ads"
+        elif re.search(r"\b(salary|payroll|wages|staff\s*pay)\b", lower):
+            draft["category"] = "Employee Payroll"
+        elif re.search(r"\b(tax|gst|tds|filing|challan)\b", lower):
+            draft["category"] = "Tax / GST"
+        elif re.search(r"\b(office|rent|internet|electricity|utility|operations|software|server)\b", lower):
+            draft["category"] = "Office & Operations"
+        elif re.search(r"\b(adjustment|reconciliation|platform)\b", lower):
+            draft["category"] = "Platform Adjustment"
+        elif draft.get("type"):
+            draft["category"] = "Other"
+
+    # Amount
+    amt_val, _ = _extract_prices_and_mrp(latest_user, expect_price=asked_amount)
+    if amt_val is not None:
+        draft["amount"] = amt_val
+
+    # Account rail
+    acc_map = [
+        (r"\bupi\b|\bgpay\b|\bphonepe\b|\bpaytm\b", "UPI"),
+        (r"\bbank\b|\bneft\b|\bimps\b|\brtgs\b|\bwire\b|\bcard\b", "Bank"),
+        (r"\bcash\b|\bpetty\b|\bcod\b", "Cash"),
+        (r"\bescrow\b|\bsettlement\b", "Escrow"),
+    ]
+    for pat, acc in acc_map:
+        if re.search(pat, latest_user, re.I):
+            draft["accountName"] = acc
+            break
+    if not draft.get("accountName") and asked_account:
+        for pat, acc in acc_map:
+            if re.search(pat, combined, re.I):
+                draft["accountName"] = acc
+                break
+
+    # Counterparty
+    cp_m = re.search(r"\b(?:to|from|vendor|customer|counterparty|party|for)\s+([A-Z][A-Za-z0-9&.\-\s]{1,40}?)(?:,|\.|\bvia\b|\bfrom\b|\bon\b|$)", latest_user)
+    if cp_m and not draft.get("counterparty"):
+        cand_cp = cp_m.group(1).strip(" .,-")
+        if cand_cp.lower() not in ("bank", "upi", "cash", "escrow", "marketing", "ads"):
+            draft["counterparty"] = cand_cp[:100]
+
+    # Entry Date & Notes
+    date_m = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", latest_user)
+    if date_m:
+        draft["entryDate"] = date_m.group(1)
+    elif not draft.get("entryDate"):
+        draft["entryDate"] = today
+
+    if not draft.get("notes") and combined.strip():
+        draft["notes"] = combined.strip()[:220]
+
+    missing: List[str] = []
+    if not draft.get("type"):
+        missing.append("Entry Type")
+    if not draft.get("category"):
+        missing.append("Category")
+    if not isinstance(draft.get("amount"), (int, float)) or draft["amount"] <= 0:
+        missing.append("Amount")
+    if not draft.get("accountName"):
+        missing.append("Account Rail")
+
+    ready = len(missing) == 0
+    quick_replies: List[str] = []
+    if ready:
+        assistant_msg = (
+            f"Ledger entry ready: {str(draft['type']).title()} of ₹{draft['amount']} under {draft['category']} "
+            f"via {draft['accountName']} ({draft['entryDate']}). Click \"Save to Ledger Now\" below."
+        )
+    else:
+        ask = missing[:2]
+        prompts: List[str] = []
+        for f in ask:
+            if f == "Entry Type":
+                prompts.append("whether this is an expense, income, refund, loss, or salary")
+                quick_replies.extend(["Expense", "Refund", "Loss", "Income"])
+            elif f == "Amount":
+                prompts.append("the exact amount in INR")
+            elif f == "Account Rail":
+                prompts.append("the payment account (Bank, UPI, Cash, or Escrow)")
+                quick_replies.extend(["Via UPI", "Via Bank", "Via Cash", "Via Escrow"])
+            elif f == "Category":
+                prompts.append("the accounting category")
+        assistant_msg = f"Got it. Please share {' and '.join(prompts)}."
+
+    return {
+        "assistantMessage": assistant_msg.strip(),
+        "quickReplies": list(dict.fromkeys(quick_replies))[:4],
+        "draft": draft,
+        "missingFields": missing,
+        "readyToApply": ready,
+    }
+
+
+def intake_agent(state: Dict[str, Any], req: Dict[str, Any]) -> Dict[str, Any]:
+    mode = str(req.get("mode") or "product").strip().lower()
+    messages = req.get("messages") if isinstance(req.get("messages"), list) else []
+    clean_msgs = [
+        {"role": str(m.get("role") or "user"), "content": str(m.get("content") or "").strip()}
+        for m in messages
+        if isinstance(m, dict) and str(m.get("content") or "").strip()
+    ][-20:]
+    current_draft = req.get("currentDraft") if isinstance(req.get("currentDraft"), dict) else {}
+    context = req.get("context") if isinstance(req.get("context"), dict) else {}
+    fetched_url_data = req.get("fetchedUrlData") if isinstance(req.get("fetchedUrlData"), dict) else None
+    url_fetch_error = str(req.get("urlFetchError") or "").strip()
+
+    if mode == "product":
+        return _intake_product(state, clean_msgs, current_draft, context, fetched_url_data, url_fetch_error)
+    if mode == "service":
+        return _intake_service(state, clean_msgs, current_draft, context, fetched_url_data, url_fetch_error)
+    if mode == "employee":
+        return _intake_employee(state, clean_msgs, current_draft)
+    if mode == "finance":
+        return _intake_finance(state, clean_msgs, current_draft)
+    raise ValueError(f"Unsupported intake mode: {mode}")
+
+
 def handle_payload(req: Dict[str, Any]) -> Dict[str, Any]:
     action = str((req or {}).get("action") or "status").strip().lower()
     state = load_state()
@@ -2934,6 +4313,8 @@ def handle_payload(req: Dict[str, Any]) -> Dict[str, Any]:
         return assist_service_apply(state, req)
     if action == "smart_search":
         return smart_search(state, req)
+    if action == "intake_agent":
+        return intake_agent(state, req)
     raise ValueError(f"Unsupported action: {action}")
 
 

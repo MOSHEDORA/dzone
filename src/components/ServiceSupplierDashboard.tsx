@@ -44,7 +44,12 @@ import {
   geocodeLocationInput,
   upsertVendorLocation,
 } from '../lib/geoDispatchClient';
-import { fetchMyVendorKyc, readFileAsBase64, submitVendorKyc } from '../lib/kycClient';
+import {
+  fetchMyVendorKyc,
+  readFileAsBase64,
+  submitVendorKyc,
+  subscribeVendorKycByRole,
+} from '../lib/kycClient';
 import {
   acceptServiceBookingAtomic,
   advanceServiceBookingStatus,
@@ -78,6 +83,7 @@ import { AddWithAgentModal } from './AddWithAgentModal';
 import { AutocompleteInput } from './AutocompleteInput';
 import { EmployeeDeliveryDesk } from './EmployeeDeliveryDesk';
 import { GovernmentProofSection } from './GovernmentProofSection';
+import { PartnerApprovalGate } from './PartnerApprovalGate';
 import { PythonServiceApplyCard } from './PythonServiceApplyCard';
 import { SmartImage } from './SmartImage';
 import { VendorNearbyAlertsPanel } from './VendorNearbyAlertsPanel';
@@ -190,7 +196,7 @@ export function ServiceSupplierDashboard({
 
   // Mandatory Government Proof (KYC) & Delivery Boy Desk state
   const [supplierKyc, setSupplierKyc] = useState<VendorKycRecord | null>(null);
-  const [loadingKyc, setLoadingKyc] = useState(false);
+  const [loadingKyc, setLoadingKyc] = useState(true);
   const [kycProofType, setKycProofType] = useState<KycProofType>('Aadhaar Card');
   const [kycProofNumber, setKycProofNumber] = useState('');
   const [kycSecondaryType, setKycSecondaryType] = useState<KycProofType | ''>('Driving Licence');
@@ -199,7 +205,8 @@ export function ServiceSupplierDashboard({
   const [deliveryDispatches, setDeliveryDispatches] = useState<DeliveryDispatchRecord[]>([]);
   const [loadingDeliveries, setLoadingDeliveries] = useState(false);
 
-  const hasValidSupplierKyc = Boolean(supplierKyc && supplierKyc.status !== 'rejected');
+  const isSupplierApproved = supplierKyc?.status === 'verified';
+  const hasValidSupplierKyc = isSupplierApproved;
 
   const loadDeliveryDispatches = useCallback(async () => {
     if (!firebaseUser || !hasValidSupplierKyc) return;
@@ -208,7 +215,7 @@ export function ServiceSupplierDashboard({
       const list = await fetchDeliveryDispatches('all');
       setDeliveryDispatches(list);
     } catch {
-      // Access gated until KYC is submitted
+      // Access gated until Admin approves KYC
     } finally {
       setLoadingDeliveries(false);
     }
@@ -217,13 +224,17 @@ export function ServiceSupplierDashboard({
   useEffect(() => {
     if (!firebaseUser) {
       setSupplierKyc(null);
+      setLoadingKyc(false);
       return;
     }
     setLoadingKyc(true);
-    void fetchMyVendorKyc()
-      .then((res) => setSupplierKyc(res.serviceSupplier))
-      .catch(() => {})
-      .finally(() => setLoadingKyc(false));
+    const unsub = subscribeVendorKycByRole(
+      firebaseUser.uid,
+      'service_supplier',
+      (rec) => setSupplierKyc(rec),
+      () => setLoadingKyc(false)
+    );
+    return unsub;
   }, [firebaseUser]);
 
   useEffect(() => {
@@ -234,7 +245,7 @@ export function ServiceSupplierDashboard({
 
   // Auto-sync Service Supplier coordinates & online state to the Geo-Dispatch expanding-radius registry
   useEffect(() => {
-    if (!firebaseUser || !providerProfile) return;
+    if (!firebaseUser || !providerProfile || !isSupplierApproved) return;
     void upsertVendorLocation({
       vendorType: 'service_provider',
       businessName: providerProfile.businessName,
@@ -249,7 +260,7 @@ export function ServiceSupplierDashboard({
       baseRadiusKm: providerProfile.radiusKm,
       isOnline: providerProfile.isOnline,
     }).catch(() => {});
-  }, [firebaseUser, providerProfile]);
+  }, [firebaseUser, providerProfile, isSupplierApproved]);
 
   useEffect(() => {
     if (providerProfile) {
@@ -474,6 +485,8 @@ export function ServiceSupplierDashboard({
         }
       }
 
+      const effectiveOnline = Boolean(isSupplierApproved && providerProfile?.isOnline);
+
       await saveServiceProviderProfile(firebaseUser.uid, providerProfile, {
         businessName,
         ownerName,
@@ -486,7 +499,7 @@ export function ServiceSupplierDashboard({
         hasCoords: finalHasCoords,
         radiusKm,
         experienceYears,
-        isOnline: providerProfile ? providerProfile.isOnline : true,
+        isOnline: effectiveOnline,
       });
 
       void upsertVendorLocation({
@@ -501,11 +514,11 @@ export function ServiceSupplierDashboard({
         lng: finalLng,
         hasCoords: finalHasCoords,
         baseRadiusKm: radiusKm,
-        isOnline: providerProfile ? providerProfile.isOnline : true,
+        isOnline: effectiveOnline,
       }).catch(() => {});
 
       let publishedStarterTitle = '';
-      if (!providerProfile && autoPublishStarter && pendingStarterPackage) {
+      if (isSupplierApproved && !providerProfile && autoPublishStarter && pendingStarterPackage) {
         try {
           const nowTs = Timestamp.now();
           const syntheticProfile: ServiceProviderProfile = {
@@ -523,7 +536,7 @@ export function ServiceSupplierDashboard({
             hasCoords: finalHasCoords,
             radiusKm,
             experienceYears,
-            isOnline: true,
+            isOnline: effectiveOnline,
             completedJobs: 0,
             createdAt: nowTs,
             updatedAt: nowTs,
@@ -537,11 +550,11 @@ export function ServiceSupplierDashboard({
       }
 
       onNotify(
-        providerProfile
+        providerProfile && isSupplierApproved
           ? 'Service coverage profile & live map coordinates updated.'
           : publishedStarterTitle
             ? `Partner profile activated & starter service "${publishedStarterTitle}" published live!`
-            : 'Government Proof submitted and partner profile activated! Nearby service & delivery alerts are live.'
+            : 'Details & Government Proof sent to Admin for approval. Access is waiting until Admin approves.'
       );
       setActiveTab('alerts');
     } catch (err) {
@@ -1286,14 +1299,49 @@ export function ServiceSupplierDashboard({
                   className="h-11 px-6 rounded-lg bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium disabled:opacity-60"
                 >
                   {savingProfile
-                    ? 'Submitting KYC & Going Online...'
-                    : 'Submit & Go Online'}
+                    ? 'Submitting Request for Admin Approval...'
+                    : 'Submit Details for Admin Approval'}
                 </button>
               </div>
             </div>
           )}
         </form>
       </main>
+    );
+  }
+
+  if (loadingKyc || !isSupplierApproved) {
+    return (
+      <PartnerApprovalGate
+        role="service_supplier"
+        businessName={providerProfile.businessName}
+        legalName={
+          providerProfile.ownerName ||
+          userProfile?.displayName ||
+          firebaseUser.displayName ||
+          ''
+        }
+        city={[providerProfile.areaName, providerProfile.city, providerProfile.postalCode]
+          .filter(Boolean)
+          .join(', ')}
+        categoriesLabel={providerProfile.categories.join(', ')}
+        accountEmail={firebaseUser.email || userProfile?.email || ''}
+        kycRecord={supplierKyc}
+        loading={loadingKyc}
+        onRefresh={async () => {
+          const res = await fetchMyVendorKyc();
+          setSupplierKyc(res.serviceSupplier);
+          if (res.serviceSupplier?.status === 'verified') {
+            onNotify('Admin approved your Service Partner request! Hub access unlocked.');
+          } else {
+            onNotify('Still waiting for Admin approval. Access will unlock automatically once approved.');
+          }
+        }}
+        onKycUpdated={(rec) => setSupplierKyc(rec)}
+        onOpenRolePicker={onOpenRolePicker}
+        onSignOut={() => void onSignOut()}
+        onNotify={onNotify}
+      />
     );
   }
 

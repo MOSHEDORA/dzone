@@ -37,6 +37,7 @@ import {
 } from 'recharts';
 import { formatAuthError } from '../lib/firebase';
 import { downloadCsv, formatINR, formatShortDate, formatTimestamp } from '../lib/format';
+import { subscribePendingKycCount } from '../lib/kycClient';
 import {
   advancePayoutStatusByAdmin,
   createEmployee,
@@ -164,6 +165,12 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [switchingAccount, setSwitchingAccount] = useState(false);
+  const [pendingKycCount, setPendingKycCount] = useState(0);
+
+  useEffect(() => {
+    const unsub = subscribePendingKycCount((count) => setPendingKycCount(count));
+    return unsub;
+  }, []);
 
   // Admin email access grant state
   const [newAdminEmail, setNewAdminEmail] = useState('');
@@ -902,7 +909,12 @@ export function AdminDashboard({
       count: financeLedger.length + analytics.pendingPayoutCount,
     },
     { id: 'users', label: 'Users & Sellers', icon: Users, count: allUsers.length },
-    { id: 'kyc', label: 'Gov Proofs (KYC)', icon: ShieldCheck },
+    {
+      id: 'kyc',
+      label: 'Partner Approvals (KYC)',
+      icon: ShieldCheck,
+      count: pendingKycCount,
+    },
     {
       id: 'employees',
       label: 'Employees & Payroll',

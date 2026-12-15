@@ -15,6 +15,7 @@ import {
   Bike,
   Briefcase,
   ClipboardList,
+  Clock,
   Heart,
   HeartPulse,
   LifeBuoy,
@@ -67,6 +68,7 @@ import {
   signInWithGoogle,
   signOutAccount,
 } from './lib/firebase';
+import { subscribeVendorKycByRole } from './lib/kycClient';
 import {
   dispatchBrowserAlertNotification,
   playServiceAlertChime,
@@ -210,6 +212,8 @@ function DivineFashionsApp() {
   const [incomingServiceAlerts, setIncomingServiceAlerts] = useState<ServiceAlert[]>([]);
   const [alertSoundEnabled, setAlertSoundEnabled] = useState(true);
   const [liveAlertBanner, setLiveAlertBanner] = useState<ServiceAlert | null>(null);
+  const [sellerApproved, setSellerApproved] = useState(false);
+  const [serviceSupplierApproved, setServiceSupplierApproved] = useState(false);
 
   // Admin-only live Firestore state
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
@@ -358,6 +362,8 @@ function DivineFashionsApp() {
         setBuyerServiceBookings([]);
         setAssignedServiceBookings([]);
         setIncomingServiceAlerts([]);
+        setSellerApproved(false);
+        setServiceSupplierApproved(false);
         setSupplierServiceOfferings([]);
         setAllUsers([]);
         setAllSellers([]);
@@ -564,10 +570,30 @@ function DivineFashionsApp() {
     };
   }, [authReady, uid]);
 
-  // Real-time Surrounding Job Alerts listener (stays active across tabs whenever user is a registered Service Supplier!)
+  // Live Admin approval listeners for Seller & Service Supplier roles
   useEffect(() => {
-    if (!authReady || !uid || !serviceProvider) {
+    if (!authReady || !uid) {
+      setSellerApproved(false);
+      setServiceSupplierApproved(false);
+      return;
+    }
+    const unsubSellerKyc = subscribeVendorKycByRole(uid, 'seller', (rec) => {
+      setSellerApproved(rec?.status === 'verified');
+    });
+    const unsubSupplierKyc = subscribeVendorKycByRole(uid, 'service_supplier', (rec) => {
+      setServiceSupplierApproved(rec?.status === 'verified');
+    });
+    return () => {
+      unsubSellerKyc();
+      unsubSupplierKyc();
+    };
+  }, [authReady, uid]);
+
+  // Real-time Surrounding Job Alerts listener (only active once Service Supplier is approved by Admin!)
+  useEffect(() => {
+    if (!authReady || !uid || !serviceProvider || !serviceSupplierApproved) {
       setIncomingServiceAlerts([]);
+      setLiveAlertBanner(null);
       alertsInitializedRef.current = false;
       return;
     }
@@ -608,7 +634,7 @@ function DivineFashionsApp() {
     );
 
     return unsubAlerts;
-  }, [authReady, uid, serviceProvider]);
+  }, [authReady, uid, serviceProvider, serviceSupplierApproved]);
 
   // Service Buyer live discovery & bookings listeners
   useEffect(() => {
@@ -1259,6 +1285,39 @@ function DivineFashionsApp() {
     }
 
     if (userRole === 'service_supplier') {
+      if (!serviceSupplierApproved) {
+        return {
+          roleTitle: 'Service Supplier',
+          roleCategory: serviceProvider ? 'Waiting for Approval' : 'Partner Registration',
+          sections: [
+            {
+              title: 'Partner Access',
+              items: [
+                {
+                  id: 'sup-approval',
+                  label: serviceProvider ? 'Approval Status' : 'Partner Registration',
+                  icon: Clock,
+                  active: activeView === 'service_supplier',
+                  onClick: () => setActiveView('service_supplier'),
+                },
+              ],
+            },
+            {
+              title: 'Help',
+              items: [
+                {
+                  id: 'sup-support',
+                  label: 'Partner Support',
+                  icon: LifeBuoy,
+                  active: activeView === 'support',
+                  onClick: () => setActiveView('support'),
+                },
+              ],
+            },
+          ],
+        };
+      }
+
       return {
         roleTitle: 'Service Supplier',
         roleCategory: 'Partner & Earn',
@@ -1430,6 +1489,8 @@ function DivineFashionsApp() {
     cartOpen,
     wishlistOpen,
     firebaseUser,
+    serviceSupplierApproved,
+    serviceProvider,
   ]);
 
   return (
@@ -1843,12 +1904,13 @@ function DivineFashionsApp() {
         }}
       />
 
-      {/* Rapido/Ola-style First-Come Live Vendor Order & Service Popup */}
+      {/* Rapido/Ola-style First-Come Live Vendor Order & Service Popup (only for Admin-approved partners) */}
       <VendorRapidoAlertOverlay
         enabled={Boolean(
           firebaseUser &&
             !showRoleChooser &&
-            (userRole === 'seller' || userRole === 'service_supplier')
+            ((userRole === 'seller' && sellerApproved) ||
+              (userRole === 'service_supplier' && serviceSupplierApproved))
         )}
         vendorUid={uid}
         soundEnabled={alertSoundEnabled}

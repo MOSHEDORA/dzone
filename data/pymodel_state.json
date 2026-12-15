@@ -1,24 +1,24 @@
 {
   "version": 2,
-  "trained_epochs": 13,
-  "total_events": 6,
-  "last_trained_at": "2026-12-14T13:46:46Z",
+  "trained_epochs": 36,
+  "total_events": 24,
+  "last_trained_at": "2026-12-15T13:30:39Z",
   "doc_counts": {
     "Groceries & Essentials": 1,
     "Mobiles & Tablets": 1,
-    "Apparel & Fashion": 2,
-    "Electronics & Audio": 1,
+    "Apparel & Fashion": 9,
+    "Electronics & Audio": 2,
     "TVs & Appliances": 1,
     "Home & Kitchen": 1,
     "Beauty & Personal Care": 1,
     "Furniture & Decor": 1,
     "Sports & Mobility": 1,
     "Toys & Baby Care": 1,
-    "Health & Wellness": 2,
+    "Health & Wellness": 11,
     "Books, Stationery & Auto": 1,
     "Women's Salon & Spa": 1,
     "Men's Salon & Grooming": 1,
-    "AC & Appliance Repair": 1,
+    "AC & Appliance Repair": 2,
     "Cleaning & Pest Control": 1,
     "Electrician, Plumber & Carpenter": 1,
     "Home Painting & Waterproofing": 1,
@@ -72,8 +72,8 @@
       "charger": 1
     },
     "Apparel & Fashion": {
-      "kurta": 1,
-      "saree": 1,
+      "kurta": 3,
+      "saree": 11,
       "shirt": 1,
       "tshirt": 1,
       "jeans": 1,
@@ -82,24 +82,38 @@
       "blazer": 1,
       "trouser": 1,
       "denim": 1,
-      "cotton": 2,
-      "silk": 1,
+      "cotton": 5,
+      "silk": 6,
       "linen": 1,
       "wear": 1,
       "clothing": 1,
       "fashion": 1,
-      "men": 1,
+      "men": 2,
       "women": 1,
       "ethnic": 1,
       "kurti": 1,
-      "hyderabad": 1
+      "hyderabad": 1,
+      "brick": 2,
+      "red": 4,
+      "terracotta": 2,
+      "at": 2,
+      "just": 2,
+      "rs": 2,
+      "1299": 2,
+      "call": 1,
+      "7730037774": 1,
+      "grab": 1,
+      "deal": 1,
+      "kanjeevaram": 5,
+      "navy": 1,
+      "fabindia": 1
     },
     "Electronics & Audio": {
       "earbuds": 1,
       "headphones": 1,
       "speaker": 1,
       "bluetooth": 1,
-      "laptop": 1,
+      "laptop": 3,
       "smartwatch": 1,
       "powerbank": 1,
       "keyboard": 1,
@@ -109,7 +123,8 @@
       "anc": 1,
       "audio": 1,
       "electronics": 1,
-      "usb": 1
+      "usb": 1,
+      "pavilion": 1
     },
     "TVs & Appliances": {
       "smart": 1,
@@ -240,7 +255,7 @@
       "together": 2,
       "most": 2,
       "liked": 2,
-      "post": 2,
+      "post": 11,
       "on": 2,
       "instagram": 2,
       "beating": 1,
@@ -255,7 +270,13 @@
       "got": 1,
       "liketheegg": 1,
       "eggsoldiers": 1,
-      "egggang": 1
+      "egggang": 1,
+      "api": 9,
+      "id": 12,
+      "agent": 3,
+      "intake": 3,
+      "mode": 3,
+      "product": 3
     },
     "Books, Stationery & Auto": {
       "book": 1,
@@ -304,11 +325,11 @@
     "AC & Appliance Repair": {
       "ac": 1,
       "service": 1,
-      "foam": 1,
-      "jet": 1,
+      "foam": 2,
+      "jet": 2,
       "gas": 1,
       "refill": 1,
-      "split": 1,
+      "split": 2,
       "window": 1,
       "refrigerator": 1,
       "washing": 1,
@@ -316,7 +337,8 @@
       "microwave": 1,
       "chimney": 1,
       "appliance": 1,
-      "repair": 1
+      "repair": 1,
+      "cleaning": 1
     },
     "Cleaning & Pest Control": {
       "deep": 1,
@@ -460,8 +482,8 @@
     "dual": 1,
     "sim": 1,
     "charger": 1,
-    "kurta": 1,
-    "saree": 1,
+    "kurta": 3,
+    "saree": 11,
     "shirt": 1,
     "tshirt": 1,
     "jeans": 1,
@@ -470,20 +492,20 @@
     "blazer": 1,
     "trouser": 1,
     "denim": 1,
-    "cotton": 2,
-    "silk": 1,
+    "cotton": 5,
+    "silk": 6,
     "linen": 1,
     "wear": 1,
     "clothing": 1,
     "fashion": 1,
-    "men": 2,
+    "men": 3,
     "women": 2,
     "ethnic": 1,
     "earbuds": 1,
     "headphones": 1,
     "speaker": 1,
     "bluetooth": 1,
-    "laptop": 3,
+    "laptop": 5,
     "smartwatch": 1,
     "powerbank": 1,
     "keyboard": 1,
@@ -633,17 +655,17 @@
     "massage": 1,
     "detan": 1,
     "service": 2,
-    "foam": 1,
-    "jet": 1,
+    "foam": 2,
+    "jet": 2,
     "gas": 1,
     "refill": 1,
-    "split": 1,
+    "split": 2,
     "window": 1,
     "chimney": 1,
     "appliance": 1,
     "repair": 3,
     "deep": 1,
-    "cleaning": 1,
+    "cleaning": 2,
     "bathroom": 1,
     "carpet": 1,
     "cockroach": 1,
@@ -696,7 +718,7 @@
     "together": 2,
     "most": 2,
     "liked": 2,
-    "post": 2,
+    "post": 11,
     "on": 2,
     "instagram": 2,
     "beating": 1,
@@ -734,13 +756,37 @@
     "broken": 1,
     "screen": 1,
     "puncture": 1,
-    "kurti": 1
+    "kurti": 1,
+    "api": 9,
+    "id": 12,
+    "agent": 3,
+    "intake": 3,
+    "mode": 3,
+    "product": 3,
+    "brick": 2,
+    "red": 4,
+    "terracotta": 2,
+    "at": 2,
+    "just": 2,
+    "rs": 2,
+    "1299": 2,
+    "call": 1,
+    "7730037774": 1,
+    "grab": 1,
+    "deal": 1,
+    "kanjeevaram": 5,
+    "pavilion": 1,
+    "navy": 1,
+    "fabindia": 1
   },
   "search_counts": {
     "broken phone screen bike puncture": 1,
     "cotton kurti hyderabad": 1
   },
-  "activity_counts": {},
+  "activity_counts": {
+    "geo_vendor_dispatch:post": 6,
+    "conversational_agent:post": 3
+  },
   "category_interest": {},
   "suggestions": [],
   "feedback": [],
@@ -753,6 +799,14 @@
       "category": "Health & Wellness",
       "price": null,
       "at": "2026-12-13T16:52:53Z"
+    },
+    {
+      "url": "https://www.instagram.com/p/Damgl7jE3rK/",
+      "domain": "www.instagram.com",
+      "title": "Brick Red / Terracotta Red Cotton at just Rs.1299/",
+      "category": "Apparel & Fashion",
+      "price": 1299,
+      "at": "2026-12-15T13:09:37Z"
     }
   ],
   "sentiment_totals": {
@@ -763,7 +817,7 @@
   "feature_doc_counts": {
     "storefront_catalog": 3,
     "home_services": 3,
-    "conversational_agent": 3,
+    "conversational_agent": 6,
     "seller_hub": 3,
     "assisted_medicines_kirana": 3,
     "customer_support_sla": 3,
@@ -774,17 +828,26 @@
     "admin_employee_rbac": 3,
     "internal_python_ml": 3,
     "ui_adminkycreviewpanel": 2,
+    "ui_autocompleteinput": 2,
     "ui_employeeappteamdispatchpanel": 2,
     "ui_geobroadcastradarcard": 2,
     "ui_governmentproofsection": 2,
     "ui_pythonserviceapplycard": 2,
+    "ui_registersellercategorymodal": 2,
+    "ui_rolesidebarlayout": 2,
     "ui_serviceprovidersrapidomap": 2,
     "ui_sitefooter": 2,
     "ui_vendornearbyalertspanel": 2,
     "ui_vendorrapidoalertoverlay": 2,
+    "api_health": 2,
     "api_geo_dispatch": 2,
     "api_kyc": 2,
-    "data_vendor_locations": 3
+    "api_catalog": 2,
+    "api_payments": 2,
+    "data_live_online_catalog": 3,
+    "data_product_image_cache": 2,
+    "data_vendor_locations": 3,
+    "geo_vendor_dispatch": 6
   },
   "feature_word_counts": {
     "storefront_catalog": {
@@ -955,7 +1018,7 @@
     },
     "conversational_agent": {
       "add": 6,
-      "agent": 6,
+      "agent": 9,
       "public": 6,
       "url": 9,
       "extractor": 3,
@@ -982,8 +1045,8 @@
       "variant": 3,
       "inference": 3,
       "assistant": 3,
-      "intake": 3,
-      "product": 3,
+      "intake": 6,
+      "product": 6,
       "service": 3,
       "employee": 3,
       "onboarding": 3,
@@ -996,7 +1059,10 @@
       "auto": 3,
       "categorize": 3,
       "fill": 3,
-      "fields": 3
+      "fields": 3,
+      "post": 3,
+      "api": 3,
+      "mode": 3
     },
     "seller_hub": {
       "seller": 12,
@@ -1382,10 +1448,17 @@
       "seller": 4,
       "service": 4,
       "supplier": 4,
+      "requests": 4,
       "government": 4,
       "proofs": 4,
       "kyc": 4,
       "adminkycreviewpanel": 2,
+      "tsx": 2
+    },
+    "ui_autocompleteinput": {
+      "autocomplete": 2,
+      "input": 2,
+      "autocompleteinput": 2,
       "tsx": 2
     },
     "ui_employeeappteamdispatchpanel": {
@@ -1420,6 +1493,20 @@
       "pythonserviceapplycard": 2,
       "tsx": 2
     },
+    "ui_registersellercategorymodal": {
+      "register": 4,
+      "another": 4,
+      "category": 4,
+      "registersellercategorymodal": 2,
+      "tsx": 2
+    },
+    "ui_rolesidebarlayout": {
+      "role": 2,
+      "sidebar": 2,
+      "layout": 2,
+      "rolesidebarlayout": 2,
+      "tsx": 2
+    },
     "ui_serviceprovidersrapidomap": {
       "see": 4,
       "available": 4,
@@ -1451,6 +1538,11 @@
       "overlay": 2,
       "vendorrapidoalertoverlay": 2,
       "tsx": 2
+    },
+    "api_health": {
+      "health": 4,
+      "service": 2,
+      "api": 4
     },
     "api_geo_dispatch": {
       "geo": 26,
@@ -1490,6 +1582,69 @@
       "kycid": 2,
       "review": 2
     },
+    "api_catalog": {
+      "catalog": 12,
+      "service": 2,
+      "api": 12,
+      "online": 2,
+      "post": 6,
+      "refresh": 2,
+      "auto": 2,
+      "discover": 2,
+      "resolve": 2,
+      "images": 2,
+      "health": 2
+    },
+    "api_payments": {
+      "payments": 14,
+      "service": 2,
+      "api": 14,
+      "config": 2,
+      "post": 8,
+      "create": 2,
+      "order": 2,
+      "verify": 2,
+      "attach": 2,
+      "orders": 2,
+      "my": 2,
+      "webhook": 2
+    },
+    "data_live_online_catalog": {
+      "live": 4,
+      "online": 5,
+      "catalog": 5,
+      "data": 2,
+      "feature": 2,
+      "json": 2,
+      "2026": 2,
+      "12": 2,
+      "15t09": 1,
+      "56": 1,
+      "27": 1,
+      "952555": 1,
+      "00": 2,
+      "15": 1,
+      "daily": 1,
+      "automatic": 1,
+      "every": 1,
+      "24": 1,
+      "hours": 1,
+      "on": 1,
+      "demand": 1,
+      "auto": 1,
+      "add": 1,
+      "python": 1,
+      "brand": 1,
+      "engine": 1
+    },
+    "data_product_image_cache": {
+      "product": 4,
+      "image": 4,
+      "cache": 4,
+      "data": 2,
+      "feature": 2,
+      "json": 2
+    },
     "data_vendor_locations": {
       "vendor": 4,
       "locations": 4,
@@ -1497,32 +1652,36 @@
       "feature": 2,
       "json": 2,
       "pb6i4k4uzdumbxc4dr3goyr5drb2": 1,
-      "service": 1,
-      "provider": 1,
-      "dora": 1,
-      "garu": 1,
+      "seller": 1,
+      "asdasaasd": 1,
       "moshe": 1,
       "ravikampadu": 1,
-      "kakinada": 2,
-      "gps": 1,
+      "kakinada": 1,
+      "google": 1,
+      "maps": 1,
       "2026": 1,
       "12": 1,
-      "14t13": 1,
-      "38": 1,
-      "17": 1,
-      "367z": 1
+      "15t13": 1,
+      "24": 1,
+      "53": 1,
+      "539z": 1
+    },
+    "geo_vendor_dispatch": {
+      "post": 6,
+      "api": 6,
+      "id": 12
     }
   },
   "feature_vocab": {
-    "12": 10,
+    "12": 12,
     "department": 6,
     "storefront": 6,
-    "catalog": 12,
+    "catalog": 29,
     "commerce": 9,
     "flagship": 3,
-    "product": 9,
+    "product": 16,
     "departments": 6,
-    "live": 12,
+    "live": 16,
     "search": 9,
     "filtering": 3,
     "sorting": 3,
@@ -1559,7 +1718,7 @@
     "furniture": 3,
     "sports": 3,
     "toys": 3,
-    "health": 3,
+    "health": 9,
     "books": 3,
     "saree": 3,
     "dupatta": 3,
@@ -1567,12 +1726,12 @@
     "inventory": 3,
     "services": 15,
     "marketplace": 6,
-    "provider": 10,
+    "provider": 9,
     "hub": 12,
     "22": 3,
     "verified": 9,
     "local": 6,
-    "service": 30,
+    "service": 35,
     "categories": 3,
     "mobile": 6,
     "tech": 3,
@@ -1591,10 +1750,10 @@
     "ac": 6,
     "electrician": 6,
     "more": 3,
-    "python": 14,
+    "python": 15,
     "quick": 6,
     "apply": 8,
-    "agent": 15,
+    "agent": 18,
     "instant": 3,
     "partner": 6,
     "onboarding": 12,
@@ -1622,7 +1781,7 @@
     "rider": 9,
     "courier": 3,
     "cooli": 3,
-    "daily": 3,
+    "daily": 4,
     "helper": 6,
     "labor": 3,
     "loading": 3,
@@ -1633,7 +1792,7 @@
     "puncture": 3,
     "breakdown": 6,
     "driver": 3,
-    "auto": 39,
+    "auto": 42,
     "cab": 3,
     "packers": 3,
     "tempo": 3,
@@ -1672,7 +1831,7 @@
     "locks": 3,
     "cctv": 3,
     "slots": 3,
-    "add": 6,
+    "add": 7,
     "public": 9,
     "url": 9,
     "extractor": 3,
@@ -1684,15 +1843,15 @@
     "products": 3,
     "employees": 3,
     "finance": 15,
-    "automatic": 15,
+    "automatic": 16,
     "instagram": 6,
     "metadata": 3,
-    "image": 6,
+    "image": 10,
     "extraction": 3,
-    "category": 12,
+    "category": 16,
     "inference": 3,
     "assistant": 3,
-    "intake": 3,
+    "intake": 6,
     "employee": 18,
     "entry": 3,
     "link": 3,
@@ -1703,13 +1862,13 @@
     "categorize": 3,
     "fill": 3,
     "fields": 3,
-    "seller": 43,
+    "seller": 44,
     "payout": 9,
     "settlements": 3,
     "operations": 6,
     "per": 3,
     "management": 6,
-    "order": 33,
+    "order": 35,
     "confirmation": 3,
     "packing": 3,
     "handoff": 3,
@@ -1738,7 +1897,7 @@
     "medicines": 3,
     "kirana": 12,
     "attachment": 6,
-    "orders": 15,
+    "orders": 17,
     "customer": 24,
     "uploads": 3,
     "medicine": 6,
@@ -1766,7 +1925,7 @@
     "place": 3,
     "sla": 12,
     "violation": 6,
-    "engine": 3,
+    "engine": 4,
     "ticket": 6,
     "raising": 3,
     "priority": 6,
@@ -1801,7 +1960,7 @@
     "logistics": 6,
     "routing": 3,
     "of": 6,
-    "every": 3,
+    "every": 4,
     "packed": 12,
     "return": 12,
     "pickup": 15,
@@ -1821,7 +1980,7 @@
     "tracking": 3,
     "awb": 3,
     "cash": 3,
-    "on": 15,
+    "on": 16,
     "handover": 3,
     "note": 3,
     "shipment": 3,
@@ -1857,10 +2016,10 @@
     "positive": 3,
     "negative": 3,
     "refund": 12,
-    "post": 15,
+    "post": 38,
     "ref": 3,
     "rpl": 3,
-    "requests": 3,
+    "requests": 7,
     "approval": 3,
     "triggers": 3,
     "automatically": 6,
@@ -1901,7 +2060,7 @@
     "rbac": 6,
     "governance": 6,
     "strict": 3,
-    "role": 3,
+    "role": 5,
     "based": 3,
     "access": 6,
     "gating": 3,
@@ -1925,19 +2084,19 @@
     "ml": 6,
     "training": 6,
     "intelligence": 6,
-    "online": 5,
+    "online": 12,
     "multinomial": 3,
     "naive": 6,
     "bayes": 6,
     "tf": 6,
     "idf": 6,
-    "feature": 11,
+    "feature": 15,
     "future": 3,
     "discovery": 6,
     "across": 3,
     "components": 3,
-    "api": 41,
-    "data": 5,
+    "api": 80,
+    "data": 9,
     "stores": 3,
     "real": 3,
     "searches": 3,
@@ -1954,7 +2113,10 @@
     "government": 6,
     "proofs": 4,
     "adminkycreviewpanel": 2,
-    "tsx": 18,
+    "tsx": 24,
+    "autocomplete": 2,
+    "input": 2,
+    "autocompleteinput": 2,
     "app": 6,
     "team": 6,
     "fallback": 4,
@@ -1967,6 +2129,12 @@
     "section": 2,
     "governmentproofsection": 2,
     "pythonserviceapplycard": 2,
+    "register": 4,
+    "another": 4,
+    "registersellercategorymodal": 2,
+    "sidebar": 2,
+    "layout": 2,
+    "rolesidebarlayout": 2,
     "see": 4,
     "available": 4,
     "partners": 4,
@@ -2000,20 +2168,43 @@
     "document": 2,
     "documentid": 2,
     "kycid": 2,
+    "refresh": 2,
+    "discover": 2,
+    "resolve": 2,
+    "images": 2,
+    "payments": 14,
+    "config": 2,
+    "create": 2,
+    "verify": 2,
+    "attach": 2,
+    "my": 2,
+    "webhook": 2,
+    "json": 6,
+    "2026": 3,
+    "15t09": 1,
+    "56": 1,
+    "27": 1,
+    "952555": 1,
+    "00": 2,
+    "15": 1,
+    "24": 2,
+    "hours": 1,
+    "demand": 1,
+    "brand": 1,
+    "cache": 4,
     "locations": 4,
-    "json": 2,
     "pb6i4k4uzdumbxc4dr3goyr5drb2": 1,
-    "dora": 1,
-    "garu": 1,
+    "asdasaasd": 1,
     "moshe": 1,
     "ravikampadu": 1,
-    "kakinada": 2,
-    "gps": 1,
-    "2026": 1,
-    "14t13": 1,
-    "38": 1,
-    "17": 1,
-    "367z": 1
+    "kakinada": 1,
+    "google": 1,
+    "maps": 1,
+    "15t13": 1,
+    "53": 1,
+    "539z": 1,
+    "id": 12,
+    "mode": 3
   },
   "feature_registry": {
     "storefront_catalog": {
@@ -2040,7 +2231,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "home_services": {
@@ -2064,7 +2255,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "conversational_agent": {
@@ -2085,9 +2276,9 @@
         "Automatic Instagram & e-commerce public URL metadata + image extraction",
         "Automatic smart category and Free Size / Standard variant inference"
       ],
-      "runtimeEvents": 0,
-      "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "runtimeEvents": 3,
+      "trainedSamples": 4,
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "seller_hub": {
@@ -2114,7 +2305,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "assisted_medicines_kirana": {
@@ -2140,7 +2331,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "customer_support_sla": {
@@ -2166,7 +2357,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "delivery_boy_dispatch": {
@@ -2193,7 +2384,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "reviews_seller_score": {
@@ -2221,7 +2412,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "refunds_replacements": {
@@ -2248,7 +2439,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "cancellations_auto_reply": {
@@ -2274,7 +2465,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "admin_employee_rbac": {
@@ -2302,7 +2493,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "internal_python_ml": {
@@ -2331,12 +2522,12 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": false
     },
     "ui_adminkycreviewpanel": {
       "featureId": "ui_adminkycreviewpanel",
-      "name": "Seller & Service Supplier Government Proofs (KYC)",
+      "name": "Seller & Service Supplier Requests & Government Proofs (KYC)",
       "domain": "Auto-Discovered UI Feature",
       "source": "auto_discovered_component",
       "components": [
@@ -2345,11 +2536,11 @@
       "endpoints": [],
       "dataStores": [],
       "capabilities": [
-        "Seller & Service Supplier Government Proofs (KYC)"
+        "Seller & Service Supplier Requests & Government Proofs (KYC)"
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "ui_employeeappteamdispatchpanel": {
@@ -2367,7 +2558,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "ui_geobroadcastradarcard": {
@@ -2385,7 +2576,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "ui_governmentproofsection": {
@@ -2403,7 +2594,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "ui_serviceprovidersrapidomap": {
@@ -2421,7 +2612,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "ui_sitefooter": {
@@ -2439,7 +2630,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "ui_vendornearbyalertspanel": {
@@ -2457,7 +2648,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "ui_vendorrapidoalertoverlay": {
@@ -2475,7 +2666,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "api_geo_dispatch": {
@@ -2507,7 +2698,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 12,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "api_kyc": {
@@ -2532,7 +2723,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 5,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "ui_pythonserviceapplycard": {
@@ -2550,7 +2741,7 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 1,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
       "autoDiscovered": true
     },
     "data_vendor_locations": {
@@ -2568,13 +2759,190 @@
       ],
       "runtimeEvents": 0,
       "trainedSamples": 2,
-      "lastTrainedAt": "2026-12-14T13:46:45Z",
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "autoDiscovered": true
+    },
+    "ui_autocompleteinput": {
+      "featureId": "ui_autocompleteinput",
+      "name": "Autocomplete Input",
+      "domain": "Auto-Discovered UI Feature",
+      "source": "auto_discovered_component",
+      "components": [
+        "AutocompleteInput.tsx"
+      ],
+      "endpoints": [],
+      "dataStores": [],
+      "capabilities": [
+        "Auto-discovered module from AutocompleteInput.tsx"
+      ],
+      "runtimeEvents": 0,
+      "trainedSamples": 1,
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "autoDiscovered": true
+    },
+    "ui_registersellercategorymodal": {
+      "featureId": "ui_registersellercategorymodal",
+      "name": "Register for Another Category",
+      "domain": "Auto-Discovered UI Feature",
+      "source": "auto_discovered_component",
+      "components": [
+        "RegisterSellerCategoryModal.tsx"
+      ],
+      "endpoints": [],
+      "dataStores": [],
+      "capabilities": [
+        "Register for Another Category"
+      ],
+      "runtimeEvents": 0,
+      "trainedSamples": 1,
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "autoDiscovered": true
+    },
+    "ui_rolesidebarlayout": {
+      "featureId": "ui_rolesidebarlayout",
+      "name": "Role Sidebar Layout",
+      "domain": "Auto-Discovered UI Feature",
+      "source": "auto_discovered_component",
+      "components": [
+        "RoleSidebarLayout.tsx"
+      ],
+      "endpoints": [],
+      "dataStores": [],
+      "capabilities": [
+        "Auto-discovered module from RoleSidebarLayout.tsx"
+      ],
+      "runtimeEvents": 0,
+      "trainedSamples": 1,
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "autoDiscovered": true
+    },
+    "api_health": {
+      "featureId": "api_health",
+      "name": "Health Service API",
+      "domain": "Auto-Discovered API Feature",
+      "source": "auto_discovered_api",
+      "components": [],
+      "endpoints": [
+        "GET /api/health"
+      ],
+      "dataStores": [],
+      "capabilities": [
+        "Auto-discovered endpoint: GET /api/health"
+      ],
+      "runtimeEvents": 0,
+      "trainedSamples": 1,
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "autoDiscovered": true
+    },
+    "api_catalog": {
+      "featureId": "api_catalog",
+      "name": "Catalog Service API",
+      "domain": "Auto-Discovered API Feature",
+      "source": "auto_discovered_api",
+      "components": [],
+      "endpoints": [
+        "GET /api/catalog/online",
+        "POST /api/catalog/refresh",
+        "POST /api/catalog/auto-discover",
+        "POST /api/catalog/resolve-images",
+        "GET /api/catalog/health"
+      ],
+      "dataStores": [],
+      "capabilities": [
+        "Auto-discovered endpoint: GET /api/catalog/online",
+        "Auto-discovered endpoint: POST /api/catalog/refresh",
+        "Auto-discovered endpoint: POST /api/catalog/auto-discover",
+        "Auto-discovered endpoint: POST /api/catalog/resolve-images"
+      ],
+      "runtimeEvents": 0,
+      "trainedSamples": 5,
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "autoDiscovered": true
+    },
+    "api_payments": {
+      "featureId": "api_payments",
+      "name": "Payments Service API",
+      "domain": "Auto-Discovered API Feature",
+      "source": "auto_discovered_api",
+      "components": [],
+      "endpoints": [
+        "GET /api/payments/config",
+        "POST /api/payments/create-order",
+        "POST /api/payments/verify",
+        "POST /api/payments/attach-orders",
+        "GET /api/payments/my",
+        "POST /api/payments/webhook"
+      ],
+      "dataStores": [],
+      "capabilities": [
+        "Auto-discovered endpoint: GET /api/payments/config",
+        "Auto-discovered endpoint: POST /api/payments/create-order",
+        "Auto-discovered endpoint: POST /api/payments/verify",
+        "Auto-discovered endpoint: POST /api/payments/attach-orders"
+      ],
+      "runtimeEvents": 0,
+      "trainedSamples": 6,
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "autoDiscovered": true
+    },
+    "data_live_online_catalog": {
+      "featureId": "data_live_online_catalog",
+      "name": "Live Online Catalog Data Feature",
+      "domain": "Auto-Discovered Data Feature",
+      "source": "auto_discovered_datastore",
+      "components": [],
+      "endpoints": [],
+      "dataStores": [
+        "live_online_catalog.json"
+      ],
+      "capabilities": [
+        "Auto-trained from 1 live records in live_online_catalog.json"
+      ],
+      "runtimeEvents": 0,
+      "trainedSamples": 2,
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "autoDiscovered": true
+    },
+    "data_product_image_cache": {
+      "featureId": "data_product_image_cache",
+      "name": "Product Image Cache Data Feature",
+      "domain": "Auto-Discovered Data Feature",
+      "source": "auto_discovered_datastore",
+      "components": [],
+      "endpoints": [],
+      "dataStores": [
+        "product_image_cache.json"
+      ],
+      "capabilities": [
+        "Auto-trained from 1 live records in product_image_cache.json"
+      ],
+      "runtimeEvents": 0,
+      "trainedSamples": 2,
+      "lastTrainedAt": "2026-12-15T13:30:36Z",
+      "autoDiscovered": true
+    },
+    "geo_vendor_dispatch": {
+      "featureId": "geo_vendor_dispatch",
+      "name": "Geo Vendor Dispatch",
+      "domain": "Auto-Discovered Runtime Feature",
+      "source": "runtime_feature_event",
+      "components": [],
+      "endpoints": [
+        "POST /api/:id/:id"
+      ],
+      "dataStores": [],
+      "capabilities": [
+        "Auto-learned from live usage on POST /api/:id/:id"
+      ],
+      "runtimeEvents": 6,
+      "trainedSamples": 6,
+      "lastTrainedAt": "2026-12-15T13:24:53Z",
       "autoDiscovered": true
     }
   },
-  "feature_fingerprint": "b08f26cf1bcabc7fb20d6190",
-  "last_feature_sync_at": "2026-12-14T13:46:45Z",
-  "auto_discovered_count": 12,
+  "feature_fingerprint": "aa4a42407af7ded53dbdfe80",
+  "last_feature_sync_at": "2026-12-15T13:30:36Z",
+  "auto_discovered_count": 20,
   "ops_snapshot_metrics": {
     "support": {
       "total": 0,
@@ -2625,7 +2993,71 @@
       "adminsCount": 1,
       "employeesCount": 0
     },
-    "customStoresCount": 1
+    "customStoresCount": 3
   },
-  "recent_feature_events": []
+  "recent_feature_events": [
+    {
+      "featureId": "geo_vendor_dispatch",
+      "featureName": "Geo Vendor Dispatch",
+      "action": "geo_vendor_dispatch:post",
+      "summary": "POST /api/:id/:id",
+      "at": "2026-12-15T13:08:01Z"
+    },
+    {
+      "featureId": "conversational_agent",
+      "featureName": "Add with Agent & Public URL Extractor",
+      "action": "conversational_agent:post",
+      "summary": "POST /api/agent/intake mode:product",
+      "at": "2026-12-15T13:08:28Z"
+    },
+    {
+      "featureId": "geo_vendor_dispatch",
+      "featureName": "Geo Vendor Dispatch",
+      "action": "geo_vendor_dispatch:post",
+      "summary": "POST /api/:id/:id",
+      "at": "2026-12-15T13:09:22Z"
+    },
+    {
+      "featureId": "conversational_agent",
+      "featureName": "Add with Agent & Public URL Extractor",
+      "action": "conversational_agent:post",
+      "summary": "POST /api/agent/intake mode:product",
+      "at": "2026-12-15T13:10:11Z"
+    },
+    {
+      "featureId": "conversational_agent",
+      "featureName": "Add with Agent & Public URL Extractor",
+      "action": "conversational_agent:post",
+      "summary": "POST /api/agent/intake mode:product",
+      "at": "2026-12-15T13:10:40Z"
+    },
+    {
+      "featureId": "geo_vendor_dispatch",
+      "featureName": "Geo Vendor Dispatch",
+      "action": "geo_vendor_dispatch:post",
+      "summary": "POST /api/:id/:id",
+      "at": "2026-12-15T13:24:24Z"
+    },
+    {
+      "featureId": "geo_vendor_dispatch",
+      "featureName": "Geo Vendor Dispatch",
+      "action": "geo_vendor_dispatch:post",
+      "summary": "POST /api/:id/:id",
+      "at": "2026-12-15T13:24:26Z"
+    },
+    {
+      "featureId": "geo_vendor_dispatch",
+      "featureName": "Geo Vendor Dispatch",
+      "action": "geo_vendor_dispatch:post",
+      "summary": "POST /api/:id/:id",
+      "at": "2026-12-15T13:24:53Z"
+    },
+    {
+      "featureId": "geo_vendor_dispatch",
+      "featureName": "Geo Vendor Dispatch",
+      "action": "geo_vendor_dispatch:post",
+      "summary": "POST /api/:id/:id",
+      "at": "2026-12-15T13:24:53Z"
+    }
+  ]
 }

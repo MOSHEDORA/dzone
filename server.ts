@@ -1,4 +1,3 @@
-import { GoogleGenAI, ThinkingLevel, Type, type Schema } from '@google/genai';
 import { spawn } from 'child_process';
 import crypto from 'crypto';
 import express, { type Request, type Response } from 'express';
@@ -6,7 +5,6 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
-  getGeminiApiKey,
   getGoogleMapsApiKey,
   getRazorpayConfig,
   serverConfig,
@@ -122,339 +120,8 @@ interface IncomingMessage {
   content: string;
 }
 
-const GEMINI_PRIMARY_MODEL = 'gemini-4-hydrogen';
-const GEMINI_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
-
-function getGenAIClient(): GoogleGenAI {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    throw new Error(
-      'GEMINI_API_KEY is not configured. Please check your API key in the Settings > Secrets panel.'
-    );
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
-
-function parseGeminiErrorDetails(error: unknown): {
-  code?: number;
-  statusText?: string;
-  message: string;
-} {
-  const rawMessage = error instanceof Error ? error.message : String(error ?? '');
-  const errObj = error as { status?: number; code?: number } | null;
-  let code: number | undefined =
-    typeof errObj?.status === 'number'
-      ? errObj.status
-      : typeof errObj?.code === 'number'
-        ? errObj.code
-        : undefined;
-  let statusText: string | undefined;
-  let message = rawMessage.trim();
-
-  // @google/genai often wraps upstream JSON payloads directly in Error.message
-  const jsonStart = rawMessage.indexOf('{');
-  const jsonEnd = rawMessage.lastIndexOf('}');
-  if (jsonStart !== -1 && jsonEnd > jsonStart) {
-    try {
-      const parsed = JSON.parse(rawMessage.slice(jsonStart, jsonEnd + 1)) as {
-        error?: { code?: number; message?: string; status?: string };
-        code?: number;
-        message?: string;
-        status?: string;
-      };
-      const inner = parsed.error || parsed;
-      if (typeof inner.code === 'number') code = inner.code;
-      if (typeof inner.status === 'string') statusText = inner.status;
-      if (typeof inner.message === 'string' && inner.message.trim()) {
-        message = inner.message.trim();
-      }
-    } catch {
-      // Keep original message if not valid JSON
-    }
-  }
-
-  return { code, statusText, message };
-}
-
-function isTransientGeminiError(error: unknown): boolean {
-  const { code, statusText, message } = parseGeminiErrorDetails(error);
-  if (code === 503 || code === 502 || code === 504 || code === 429) return true;
-  if (
-    statusText === 'UNAVAILABLE' ||
-    statusText === 'RESOURCE_EXHAUSTED' ||
-    statusText === 'DEADLINE_EXCEEDED' ||
-    statusText === 'INTERNAL'
-  ) {
-    return true;
-  }
-  return /high demand|temporarily unavailable|overloaded|try again later|rate limit|ECONNRESET|ETIMEDOUT|fetch failed/i.test(
-    message
-  );
-}
-
-function formatCleanGeminiError(error: unknown): { status: number; message: string } {
-  const { code, statusText, message } = parseGeminiErrorDetails(error);
-  if (
-    code === 403 ||
-    statusText === 'PERMISSION_DENIED' ||
-    /API_KEY_INVALID|PERMISSION_DENIED/i.test(message)
-  ) {
-    return {
-      status: 403,
-      message:
-        'AI API key is invalid or unauthorized. Please check your GEMINI_API_KEY in Settings > Secrets.',
-    };
-  }
-  if (/GEMINI_API_KEY is not configured/i.test(message)) {
-    return {
-      status: 503,
-      message:
-        'AI service is not configured yet. Please check your GEMINI_API_KEY in Settings > Secrets.',
-    };
-  }
-  if (
-    code === 503 ||
-    statusText === 'UNAVAILABLE' ||
-    /high demand|overloaded|temporarily unavailable/i.test(message)
-  ) {
-    return {
-      status: 503,
-      message:
-        'The AI model is experiencing a temporary spike in demand. Please retry in a few seconds.',
-    };
-  }
-  if (code === 429 || statusText === 'RESOURCE_EXHAUSTED' || /quota|rate limit/i.test(message)) {
-    return {
-      status: 429,
-      message:
-        'AI rate limit reached. Please wait a moment and try again, or select a billing-enabled API key in Settings > Secrets.',
-    };
-  }
-  const safeStatus = typeof code === 'number' && code >= 400 && code < 600 ? code : 500;
-  return {
-    status: safeStatus,
-    message: message || 'Unable to reach AI Agent right now. Please try again.',
-  };
-}
-
-function sleepMs(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function generateContentWithRetry(
-  ai: GoogleGenAI,
-  params: Parameters<GoogleGenAI['models']['generateContent']>[0]
-): Promise<Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>> {
-  const primaryModel = params.model || GEMINI_PRIMARY_MODEL;
-  const fallbackConfig = params.config ? { ...params.config } : undefined;
-  if (fallbackConfig && 'thinkingConfig' in fallbackConfig) {
-    delete (fallbackConfig as { thinkingConfig?: unknown }).thinkingConfig;
-  }
-
-  const attempts: Array<{
-    model: string;
-    config: typeof params.config;
-    delayBeforeMs: number;
-  }> = [
-    { model: primaryModel, config: params.config, delayBeforeMs: 0 },
-    { model: primaryModel, config: params.config, delayBeforeMs: 750 + Math.floor(Math.random() * 350) },
-    { model: primaryModel, config: params.config, delayBeforeMs: 1700 + Math.floor(Math.random() * 450) },
-  ];
-
-  if (primaryModel !== GEMINI_FALLBACK_MODEL) {
-    attempts.push(
-      { model: GEMINI_FALLBACK_MODEL, config: fallbackConfig, delayBeforeMs: 200 },
-      {
-        model: GEMINI_FALLBACK_MODEL,
-        config: fallbackConfig,
-        delayBeforeMs: 1200 + Math.floor(Math.random() * 400),
-      }
-    );
-  }
-
-  let lastError: unknown;
-  for (let i = 0; i < attempts.length; i++) {
-    const attempt = attempts[i];
-    if (attempt.delayBeforeMs > 0) {
-      await sleepMs(attempt.delayBeforeMs);
-    }
-    try {
-      return await ai.models.generateContent({
-        ...params,
-        model: attempt.model,
-        ...(attempt.config ? { config: attempt.config } : {}),
-      });
-    } catch (err) {
-      lastError = err;
-      if (!isTransientGeminiError(err)) {
-        throw err;
-      }
-    }
-  }
-
-  throw lastError;
-}
-
-function buildSchemaForMode(mode: AgentMode): Schema {
-  let draftSchema: Schema;
-
-  if (mode === 'product') {
-    draftSchema = {
-      type: Type.OBJECT,
-      properties: {
-        title: { type: Type.STRING, description: 'Clear product title (2-120 chars)' },
-        brand: { type: Type.STRING, description: 'Brand or store label (2-60 chars)' },
-        category: {
-          type: Type.STRING,
-          enum: [...PRODUCT_CATEGORIES],
-          description: 'Best matching D-Zone product category',
-        },
-        subCategory: { type: Type.STRING, description: 'Specific sub-category (2-60 chars)' },
-        description: {
-          type: Type.STRING,
-          description: 'Concise, accurate product description (10-1000 chars)',
-        },
-        price: { type: Type.NUMBER, description: 'Selling price in INR (>0)' },
-        mrp: { type: Type.NUMBER, description: 'Maximum retail price in INR (>= price)' },
-        color: { type: Type.STRING, description: 'Colour, finish, or flavour (1-40 chars)' },
-        fabric: {
-          type: Type.STRING,
-          description: 'Material, key specs, warranty, or shelf life (2-60 chars)',
-        },
-        variants: {
-          type: Type.ARRAY,
-          description: 'Selected sizes/packs with quantity for each',
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              size: {
-                type: Type.STRING,
-                enum: [...PRODUCT_SIZES],
-              },
-              quantity: { type: Type.INTEGER },
-            },
-            required: ['size', 'quantity'],
-          },
-        },
-      },
-    };
-  } else if (mode === 'service') {
-    draftSchema = {
-      type: Type.OBJECT,
-      properties: {
-        category: {
-          type: Type.STRING,
-          enum: [...SERVICE_CATEGORIES],
-          description: 'Best matching home service category',
-        },
-        title: { type: Type.STRING, description: 'Service package title (3-120 chars)' },
-        description: {
-          type: Type.STRING,
-          description: 'What is included, tools used, and standards (10-500 chars)',
-        },
-        durationMins: {
-          type: Type.INTEGER,
-          description: 'Estimated service duration in minutes (15-480)',
-        },
-        price: { type: Type.NUMBER, description: 'Service price in INR (>0)' },
-        mrp: { type: Type.NUMBER, description: 'Original MRP in INR (>= price)' },
-        warrantyDays: {
-          type: Type.INTEGER,
-          description: 'Service warranty in days (0-365)',
-        },
-        stock: {
-          type: Type.INTEGER,
-          description: 'Available service slots / stock count (1-100000)',
-        },
-      },
-    };
-  } else if (mode === 'employee') {
-    draftSchema = {
-      type: Type.OBJECT,
-      properties: {
-        fullName: { type: Type.STRING, description: 'Employee full name (2-80 chars)' },
-        email: { type: Type.STRING, description: 'Work email address' },
-        phone: { type: Type.STRING, description: 'Phone number' },
-        roleTitle: { type: Type.STRING, description: 'Job title (2-80 chars)' },
-        department: {
-          type: Type.STRING,
-          enum: [...EMPLOYEE_DEPARTMENTS],
-          description: 'Matching department',
-        },
-        monthlySalary: { type: Type.NUMBER, description: 'Monthly salary in INR (>=0)' },
-        status: {
-          type: Type.STRING,
-          enum: [...EMPLOYEE_STATUSES],
-        },
-        joinedDate: { type: Type.STRING, description: 'Joining date in YYYY-MM-DD format' },
-        notes: { type: Type.STRING, description: 'Optional short HR notes' },
-      },
-    };
-  } else {
-    draftSchema = {
-      type: Type.OBJECT,
-      properties: {
-        type: {
-          type: Type.STRING,
-          enum: [...FINANCE_TYPES],
-          description: 'Transaction entry type',
-        },
-        category: {
-          type: Type.STRING,
-          enum: [...FINANCE_CATEGORIES],
-          description: 'Best matching accounting category',
-        },
-        amount: { type: Type.NUMBER, description: 'Amount in INR (>0)' },
-        accountName: {
-          type: Type.STRING,
-          enum: [...FINANCE_ACCOUNTS],
-          description: 'Settlement account rail',
-        },
-        counterparty: {
-          type: Type.STRING,
-          description: 'Person, vendor, or customer name (<=100 chars)',
-        },
-        entryDate: { type: Type.STRING, description: 'Entry date in YYYY-MM-DD format' },
-        notes: { type: Type.STRING, description: 'Concise ledger description (<=240 chars)' },
-      },
-    };
-  }
-
-  return {
-    type: Type.OBJECT,
-    properties: {
-      assistantMessage: {
-        type: Type.STRING,
-        description:
-          'Friendly, concise response (1-3 short sentences) confirming captured details and asking for the next 1-2 missing required details, or telling the user everything is ready to apply.',
-      },
-      quickReplies: {
-        type: Type.ARRAY,
-        items: { type: Type.STRING },
-        description:
-          '2 to 4 very short clickable reply suggestions (under 8 words each) that directly answer your current question, or empty if readyToApply is true.',
-      },
-      draft: draftSchema,
-      missingFields: {
-        type: Type.ARRAY,
-        items: { type: Type.STRING },
-        description: 'Human-readable labels of required fields still missing.',
-      },
-      readyToApply: {
-        type: Type.BOOLEAN,
-        description: 'True only when all required fields are accurately filled.',
-      },
-    },
-    required: ['assistantMessage', 'quickReplies', 'draft', 'missingFields', 'readyToApply'],
-  };
-}
+// All conversational intake, URL extraction, search intent, and catalog discovery
+// run directly on the internal Python ML engine (python_model/dzone_model.py & catalog_refresher.py).
 
 function inferServerDefaultVariant(
   category?: string,
@@ -522,108 +189,7 @@ function inferServerDefaultVariant(
   return { singleVariant: false, defaultOption: '1 kg' };
 }
 
-function buildSystemInstruction(mode: AgentMode, context?: Record<string, unknown>): string {
-  const today = new Date().toISOString().slice(0, 10);
 
-  if (mode === 'product') {
-    const storeName = typeof context?.storeName === 'string' ? context.storeName : '';
-    const photoCount = Number(context?.photoCount) || 0;
-    return `You are the D-Zone Product Listing Agent. Collect EVERYTHING needed to publish or restock a product directly inside this chat by asking clear, friendly questions — the seller should NOT have to fill any separate form manually.
-
-Rules:
-- ALWAYS preserve previously extracted values from the conversation and current draft unless the user changes them.
-- Automatically categorize and structure:
-  * "category" MUST be one of: ${PRODUCT_CATEGORIES.join(' | ')}.
-  * "subCategory": concise item type (e.g., "Saree", "Laptop", "Kurta", "5G Smartphone", "Basmati Rice", "Earbuds").
-  * SMART SIZE & VARIANT RULES (CRITICAL — NEVER ask for sizes/variants on products that don't have them!):
-    - "variants" MUST use values from [${PRODUCT_SIZES.join(', ')}] with exact integer quantities.
-    - NO-SIZE APPAREL & ACCESSORIES (Sarees, Dupattas, Shawls, Stoles, Scarves, Dhotis, Unstitched Sets, Handbags, Wallets, Belts, Watches, Jewellery, Sunglasses, Caps, Umbrellas): ALWAYS default to "Free Size" (e.g. [{"size": "Free Size", "quantity": N}]). NEVER ask "what sizes do you have?" — only ask for total stock quantity!
-    - NO-VARIANT ELECTRONICS & SINGLE-MODEL ITEMS (Laptops, Monitors, TVs, ACs, Fridges, Appliances, Headphones, Earbuds, Speakers, Cameras, Keyboards, Mice, Printers, Routers, Furniture, Cookware, Kitchen Appliances, Perfumes, Cosmetics, Skincare, Trimmers, Toys, Strollers, Sports Equipment like Cycles/Yoga Mats/Bats/Dumbbells, Health Devices like BP Monitors/Thermometers, Books, Stationery, Car/Bike Accessories, Mobile Cases/Chargers): ALWAYS default to "Standard" (e.g. [{"size": "Standard", "quantity": N}]) unless the seller explicitly says they have multiple storage or pack options! NEVER ask for sizes or storage variants on a laptop, TV, appliance, furniture, toy, or book — only ask how many units are in stock!
-    - SIZED GARMENTS (Kurtas, Shirts, T-Shirts, Jeans, Dresses, Jackets, Blazers, Activewear, Diapers, Baby Clothes): ask which sizes (XS–XXL) and stock per size.
-    - SMARTPHONES & TABLETS: ask storage variant (64 GB–512 GB) & stock, OR accept a single-model stock count as "Standard" if the seller says no variants.
-    - GROCERIES & SUPPLEMENTS: ask pack weight/volume (250g, 500g, 1 kg, 5 kg, 500 ml, 1 L, Pack of 2/4) & stock, OR use "Standard" if it's a single fixed pack.
-  * Craft a clean, factual "description" (at least 15 chars) from the user's answers.
-  * If user gives only selling price, ask if there is a higher MRP or confirm using the same price as MRP.
-  * If user hasn't given a brand yet, ask for the brand (you may offer their store name${storeName ? ` "${storeName}"` : ''} as a quick reply).
-- Required details to collect directly in chat before publishing:
-  1. Product title
-  2. Brand / label
-  3. Category & sub-category (auto-infer from product)
-  4. Selling price & MRP (NEVER invent prices — always ask!)
-  5. Stock quantity (and sizes/variants ONLY for products that genuinely have sizes/variants — NEVER invent stock, always ask!)
-  6. Colour/finish & material/key specs (ask if not obvious from user's message)
-  7. Description (draft cleanly from their answers)
-  8. At least 1 real product photo (Currently attached photos: ${photoCount}).
-- URL & INSTAGRAM LINK RULE:
-  * You CAN read public product URLs including Instagram post/reel links! Whenever the user pastes a URL, the server automatically fetches the page and injects [FETCHED_URL_DATA] (and any fetched product image visually in this turn).
-  * NEVER say "I can't open Instagram links" or "I can't open links".
-  * When [FETCHED_URL_DATA] is present and loginWall is false: immediately fill title, brand, category, subCategory, description, and any detected price/MRP (and if an image is attached, visually identify colour, material/specs, and product type from the photo!). Confirm in 1 sentence what you pulled from the link (including whether the product photo was auto-attached), then ask ONLY for the remaining missing required details (like selling price or stock — NEVER invent price or stock!).
-  * If [FETCHED_URL_DATA] has loginWall: true or [URL_FETCH_ERROR] is shown: explain briefly that the specific link appears private or login-gated (note that public Instagram /p/ or /reel/ post links work directly, while private accounts or profile pages require login), and ask them to share a public post link or paste the caption/details instead.
-- CRITICAL PHOTO RULE:
-  * If Currently attached photos is 0: NEVER set readyToApply = true. Once you have the text/price/stock details (or on the final step), explicitly ask the seller to tap the "Attach Photo" button right below in the chat to upload at least 1 product photo!
-  * If Currently attached photos >= 1 (including when auto-fetched from a link!) and all other required details are filled: set readyToApply = true and let the seller know everything is complete and they can click "Publish Product Now" right here.
-- Ask only 1–2 missing questions per turn in concise, natural sentences (1–3 sentences max).`;
-  }
-
-  if (mode === 'service') {
-    const providerCategories = Array.isArray(context?.categories)
-      ? context.categories.join(', ')
-      : '';
-    return `You are the D-Zone Service Listing Agent. Collect EVERYTHING needed to publish or restock a home service directly inside this chat — the supplier should NOT have to fill any separate form manually.
-
-Rules:
-- ALWAYS preserve previously extracted values from the conversation and current draft unless the user changes them.
-- Automatically categorize "category" into one of: ${SERVICE_CATEGORIES.join(' | ')}.${providerCategories ? ` The supplier currently covers: ${providerCategories}.` : ''}
-- Craft a clear "title" (3-120 chars) and factual "description" (at least 15 chars) based on what the supplier tells you.
-- URL & INSTAGRAM LINK RULE:
-  * Whenever the user pastes a public URL (including an Instagram post/reel or service webpage), the server fetches it and injects [FETCHED_URL_DATA]. NEVER say you cannot open links. Pre-fill title, category, description, and any listed price from [FETCHED_URL_DATA], confirm what you extracted, and ask only for remaining missing details. If loginWall is true or fetch failed, briefly note the link is private/login-gated and ask for a public post link or the service details.
-- Required details to collect directly in chat before publishing:
-  1. Service title & category (auto-categorize)
-  2. What is included / description
-  3. Service price & MRP (NEVER invent price — ask!)
-  4. Duration in minutes (15-480, NEVER invent — ask!)
-  5. Warranty in days (0-365, ask or confirm 0 days if none)
-  6. Available stock / slots (>= 1, NEVER invent — ask!)
-- Once all required details are collected, set readyToApply = true and tell the supplier everything is ready to click "Publish Service Now" right here.
-- Ask only 1–2 missing questions per turn in concise, natural sentences (1–3 sentences max).`;
-  }
-
-  if (mode === 'employee') {
-    return `You are the D-Zone HR Onboarding Agent. Collect EVERYTHING needed to add a new employee directly inside this chat — the admin should NOT have to fill any separate form manually.
-
-Rules:
-- ALWAYS preserve previously extracted values from the conversation and current draft unless the user changes them.
-- Automatically categorize "department" into one of: ${EMPLOYEE_DEPARTMENTS.join(' | ')}.
-- "status" must be one of: active, on_leave, inactive (default to "active" unless stated otherwise).
-- "joinedDate" must be YYYY-MM-DD (default to today "${today}" if the user says today or confirms current date).
-- Required details to collect directly in chat before saving:
-  1. Full name
-  2. Work email (valid email with @)
-  3. Phone number (ask once, optional if they say skip)
-  4. Job title & Department (auto-categorize department)
-  5. Monthly salary in INR (NEVER invent — ask!)
-  6. Joining date & status
-- Once all required details are collected, set readyToApply = true and tell the admin they can click "Add Employee Now" right here.
-- Ask only 1–2 missing questions per turn in concise, natural sentences (1–3 sentences max).`;
-  }
-
-  return `You are the D-Zone Accounting Ledger Agent. Collect EVERYTHING needed to record an income, expense, loss, refund, or salary entry directly inside this chat — the admin should NOT have to fill any separate form manually.
-
-Rules:
-- ALWAYS preserve previously extracted values from the conversation and current draft unless the user changes them.
-- Automatically classify "type" into one of: ${FINANCE_TYPES.join(' | ')}.
-- Automatically classify "category" into one of: ${FINANCE_CATEGORIES.join(' | ')}.
-- "accountName" must be one of: ${FINANCE_ACCOUNTS.join(' | ')}.
-- "entryDate" must be YYYY-MM-DD (default to today "${today}" unless user specifies another date).
-- Required details to collect directly in chat before saving:
-  1. Entry type & accounting category (auto-classify from description)
-  2. Exact amount in INR (>0, NEVER invent — ask!)
-  3. Account rail (Bank, UPI, Cash, or Escrow — ask if not mentioned!)
-  4. Counterparty (vendor/customer/staff name) & short notes
-  5. Entry date (default today "${today}")
-- Once all required details are collected, set readyToApply = true and tell the admin they can click "Save to Ledger Now" right here.
-- Ask only 1–2 missing questions per turn in concise, natural sentences (1–3 sentences max).`;
-}
 
 function computeMissingFields(
   mode: AgentMode,
@@ -1787,13 +1353,9 @@ export async function createServerApp(): Promise<express.Express> {
         return;
       }
 
-      const ai = getGenAIClient();
-      const transcript = cleanMessages
-        .map((m) => `${m.role === 'user' ? 'User' : 'Agent'}: ${m.content}`)
-        .join('\n');
-
       // Auto-fetch public URLs (including Instagram posts/reels & shopping pages) pasted in the latest user message
-      let fetchedUrlBlock = '';
+      let fetchedUrlData: Record<string, unknown> | null = null;
+      let urlFetchError = '';
       let fetchedImage: { mimeType: string; base64: string } | null = null;
       const latestMsg = cleanMessages[cleanMessages.length - 1];
       const detectedUrl =
@@ -1804,8 +1366,7 @@ export async function createServerApp(): Promise<express.Express> {
       if (detectedUrl) {
         const clientIp = String(req.ip || req.socket.remoteAddress || 'unknown');
         if (!checkIntakeUrlRateLimit(clientIp)) {
-          fetchedUrlBlock =
-            '\n[URL_FETCH_ERROR]: Too many link lookups in a short time. Please wait a minute and try again.';
+          urlFetchError = 'Too many link lookups in a short time. Please wait a minute and try again.';
         } else {
           try {
             const extracted = await runPythonModel({
@@ -1828,7 +1389,7 @@ export async function createServerApp(): Promise<express.Express> {
               };
             }
 
-            const promptSafeExtracted = {
+            fetchedUrlData = {
               sourceDomain: extracted.sourceDomain,
               sourceUrl: extracted.sourceUrl,
               loginWall: Boolean(extracted.loginWall),
@@ -1844,11 +1405,9 @@ export async function createServerApp(): Promise<express.Express> {
               fabric: extracted.fabric,
               photoAutoFetched: Boolean(fetchedImage),
             };
-            fetchedUrlBlock = `\n[FETCHED_URL_DATA]:\n${JSON.stringify(promptSafeExtracted)}`;
           } catch (urlErr) {
-            const reason =
+            urlFetchError =
               urlErr instanceof Error ? urlErr.message : 'Unable to fetch details from that URL.';
-            fetchedUrlBlock = `\n[URL_FETCH_ERROR]: ${reason}`;
           }
         }
       }
@@ -1863,53 +1422,17 @@ export async function createServerApp(): Promise<express.Express> {
           : {}),
       };
 
-      const draftSummary =
-        body.currentDraft && Object.keys(body.currentDraft).length > 0
-          ? `\nCurrent extracted draft JSON:\n${JSON.stringify(body.currentDraft)}`
-          : '';
-
-      const prompt = `${transcript}${draftSummary}${fetchedUrlBlock}\n\nUpdate the draft JSON with every detail provided so far (including any [FETCHED_URL_DATA] and attached product image), auto-categorize cleanly, and reply with the next short question (or confirm it is ready to apply).`;
-
-      const contents = fetchedImage
-        ? {
-            parts: [
-              {
-                inlineData: {
-                  mimeType: fetchedImage.mimeType,
-                  data: fetchedImage.base64,
-                },
-              },
-              { text: prompt },
-            ],
-          }
-        : prompt;
-
-      const response = await generateContentWithRetry(ai, {
-        model: GEMINI_PRIMARY_MODEL,
-        contents,
-        config: {
-          systemInstruction: buildSystemInstruction(mode, effectiveContext),
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          responseMimeType: 'application/json',
-          responseSchema: buildSchemaForMode(mode),
-        },
+      const pyResult = await runPythonModel({
+        action: 'intake_agent',
+        mode,
+        messages: cleanMessages,
+        currentDraft: body.currentDraft && typeof body.currentDraft === 'object' ? body.currentDraft : {},
+        context: effectiveContext,
+        fetchedUrlData,
+        urlFetchError,
       });
 
-      const rawText = (response.text ?? '').trim();
-      if (!rawText) {
-        res.status(502).json({ error: 'Agent returned an empty response. Please try again.' });
-        return;
-      }
-
-      const parsed = JSON.parse(rawText) as {
-        assistantMessage?: string;
-        quickReplies?: unknown[];
-        draft?: unknown;
-        missingFields?: unknown[];
-        readyToApply?: boolean;
-      };
-
-      const sanitizedDraft = sanitizeDraft(mode, parsed.draft);
+      const sanitizedDraft = sanitizeDraft(mode, pyResult.draft);
       const mergedDraftForCheck = {
         ...(body.currentDraft && typeof body.currentDraft === 'object' ? body.currentDraft : {}),
         ...sanitizedDraft,
@@ -1917,16 +1440,16 @@ export async function createServerApp(): Promise<express.Express> {
       const verifiedMissing = computeMissingFields(mode, mergedDraftForCheck, effectiveContext);
       const verifiedReady = verifiedMissing.length === 0;
 
-      const quickReplies = Array.isArray(parsed.quickReplies)
-        ? parsed.quickReplies
+      const quickReplies = Array.isArray(pyResult.quickReplies)
+        ? pyResult.quickReplies
             .filter((q): q is string => typeof q === 'string' && q.trim().length > 0)
             .map((q) => q.trim().slice(0, 80))
             .slice(0, 4)
         : [];
 
       let assistantMessage =
-        typeof parsed.assistantMessage === 'string' && parsed.assistantMessage.trim()
-          ? parsed.assistantMessage.trim()
+        typeof pyResult.assistantMessage === 'string' && pyResult.assistantMessage.trim()
+          ? pyResult.assistantMessage.trim()
           : 'Got it! Tell me any remaining details and I will finish setting this up.';
 
       if (
@@ -1947,8 +1470,12 @@ export async function createServerApp(): Promise<express.Express> {
         ...(fetchedImage ? { fetchedImage } : {}),
       });
     } catch (error) {
-      const clean = formatCleanGeminiError(error);
-      res.status(clean.status).json({ error: clean.message });
+      res.status(500).json({
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Unable to run internal Python intake agent right now. Please try again.',
+      });
     }
   });
 
@@ -7461,55 +6988,17 @@ export async function createServerApp(): Promise<express.Express> {
     });
   }
 
-  async function discoverGroundedBrandLaunches(): Promise<Record<string, unknown>[]> {
-    const apiKey = getGeminiApiKey();
-    if (!apiKey) return [];
-    try {
-      const ai = getGenAIClient();
-      const today = new Date().toISOString().slice(0, 10);
-      const response = await generateContentWithRetry(ai, {
-        model: GEMINI_PRIMARY_MODEL,
-        contents: `As of ${today}, search official brand websites and recent India product launch news to list 10 real, newly launched or latest-generation commercial products currently officially available in India across smartphones, laptops/audio, TVs/appliances, fashion/shoes, beauty/skincare, home/kitchen, and groceries/wellness.
-Return ONLY a raw JSON array (no markdown fences) where each object has exact keys:
-"brand", "title" (official model/pack name), "category" (must be one of: ${PRODUCT_CATEGORIES.join(' | ')}), "subCategory", "mrp" (exact integer official Indian MRP in INR), "description" (1-2 factual sentences with key real specs), "detailLabel" (short spec summary), "sourceName" (official brand website or publication), "sourceUrl" (real https URL).`,
-        config: {
-          tools: [{ googleSearch: {} }],
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      });
-      const rawText = (response.text || '').trim();
-      const cleaned = rawText
-        .replace(/^```(?:json)?\s*/i, '')
-        .replace(/\s*```$/i, '')
-        .trim();
-      const startIdx = cleaned.indexOf('[');
-      const endIdx = cleaned.lastIndexOf(']');
-      if (startIdx === -1 || endIdx <= startIdx) return [];
-      const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
-      return Array.isArray(parsed) ? parsed.slice(0, 14) : [];
-    } catch {
-      return [];
-    }
-  }
-
   async function runDailyCatalogSync(options: {
     force?: boolean;
-    useWebGrounding?: boolean;
   }): Promise<Record<string, unknown>> {
     if (catalogRefreshInFlight) {
       return catalogRefreshInFlight;
     }
-    catalogRefreshInFlight = (async () => {
-      let extraProducts: Record<string, unknown>[] = [];
-      if (options.useWebGrounding) {
-        extraProducts = await discoverGroundedBrandLaunches();
-      }
-      return execPythonCatalogRefresher({
-        action: 'refresh',
-        force: Boolean(options.force),
-        extraProducts,
-      });
-    })();
+    catalogRefreshInFlight = execPythonCatalogRefresher({
+      action: 'refresh',
+      force: Boolean(options.force),
+      extraProducts: [],
+    });
     try {
       return await catalogRefreshInFlight;
     } finally {
@@ -7536,7 +7025,7 @@ Return ONLY a raw JSON array (no markdown fences) where each object has exact ke
           return;
         }
       }
-      const fresh = await runDailyCatalogSync({ force: false, useWebGrounding: false });
+      const fresh = await runDailyCatalogSync({ force: false });
       res.json(fresh);
     } catch (error) {
       res.status(500).json({
@@ -7545,13 +7034,11 @@ Return ONLY a raw JSON array (no markdown fences) where each object has exact ke
     }
   });
 
-  // POST /api/catalog/refresh — runs live Python crawl of brand websites, India launch news, and optional web search grounding
-  app.post('/api/catalog/refresh', async (req: Request, res: Response) => {
+  // POST /api/catalog/refresh — runs live Python crawl of brand websites, India launch news, and public GitHub datasets
+  app.post('/api/catalog/refresh', async (_req: Request, res: Response) => {
     try {
-      const body = (req.body || {}) as { useWebGrounding?: boolean };
       const fresh = await runDailyCatalogSync({
         force: true,
-        useWebGrounding: body.useWebGrounding !== false,
       });
       res.json(fresh);
     } catch (error) {
@@ -7561,7 +7048,7 @@ Return ONLY a raw JSON array (no markdown fences) where each object has exact ke
     }
   });
 
-  // POST /api/catalog/auto-discover — searches public GitHub medicine/product datasets first, then supplements with web discovery and permanently saves new models to the backend catalog
+  // POST /api/catalog/auto-discover — searches public GitHub medicine/product datasets via Python and permanently saves new models to the backend catalog
   app.post('/api/catalog/auto-discover', async (req: Request, res: Response) => {
     try {
       const body = (req.body || {}) as { query?: string; category?: string };
@@ -7572,119 +7059,24 @@ Return ONLY a raw JSON array (no markdown fences) where each object has exact ke
         return;
       }
 
-      // 1. Live search public GitHub open-source datasets (Indian medicines, groceries, smartphones, multi-category retail)
-      let githubResult: Record<string, unknown> = { ok: true, addedCount: 0, addedProducts: [] };
-      try {
-        githubResult = await execPythonCatalogRefresher({
-          action: 'search_github',
-          query: queryStr,
-          category: categoryStr,
-          limit: 18,
-        });
-      } catch {
-        githubResult = { ok: true, addedCount: 0, addedProducts: [] };
-      }
+      const githubResult = await execPythonCatalogRefresher({
+        action: 'search_github',
+        query: queryStr,
+        category: categoryStr,
+        limit: 24,
+      });
 
       const githubAddedCount = Number(githubResult.addedCount || 0);
       const githubAddedProducts = Array.isArray(githubResult.addedProducts)
         ? (githubResult.addedProducts as Record<string, unknown>[])
         : [];
 
-      const apiKey = getGeminiApiKey();
-      if (githubAddedCount >= 8 || !apiKey) {
-        res.json({
-          ok: true,
-          addedCount: githubAddedCount,
-          addedProducts: githubAddedProducts,
-          totalProducts: githubResult.totalProducts,
-          catalog: githubResult.catalog,
-        });
-        return;
-      }
-
-      // 2. Supplement with web search discovery for newer models not in public GitHub CSVs
-      let existingTitles: string[] = [];
-      if (fs.existsSync(LIVE_CATALOG_JSON_PATH)) {
-        try {
-          const cached = JSON.parse(fs.readFileSync(LIVE_CATALOG_JSON_PATH, 'utf8')) as {
-            products?: Array<{ title?: string; category?: string; brand?: string }>;
-          };
-          const qLower = queryStr.toLowerCase();
-          existingTitles = (cached.products || [])
-            .filter((p) => {
-              if (categoryStr && categoryStr !== 'All' && p.category !== categoryStr) return false;
-              if (qLower) {
-                const hay = `${p.brand || ''} ${p.title || ''}`.toLowerCase();
-                return hay.includes(qLower);
-              }
-              return true;
-            })
-            .slice(0, 60)
-            .map((p) => String(p.title || ''));
-        } catch {
-          existingTitles = [];
-        }
-      }
-
-      let discovered: Record<string, unknown>[] = [];
-      try {
-        const ai = getGenAIClient();
-        const targetDesc = queryStr
-          ? `matching "${queryStr}"${categoryStr && categoryStr !== 'All' ? ` in category "${categoryStr}"` : ''}`
-          : `in the "${categoryStr}" category (across diverse popular & mid-range/flagship brands sold in India)`;
-        const excludeSnippet =
-          existingTitles.length > 0
-            ? `\nDo NOT repeat any of these existing models: ${existingTitles.slice(0, 40).join('; ')}.`
-            : '';
-
-        const response = await generateContentWithRetry(ai, {
-          model: GEMINI_PRIMARY_MODEL,
-          contents: `Find 12 real, currently available commercial products or Indian medicines sold in India ${targetDesc}. Include diverse real brands/manufacturers, exact model/medicine names, active salt compositions (for medicines) or storage/pack variants, factual descriptions, and official Indian MRP in INR.${excludeSnippet}
-Return ONLY a raw JSON array (no markdown fences) where each object has exact keys:
-"brand", "title", "category" (must be one of: ${PRODUCT_CATEGORIES.join(' | ')}), "subCategory", "mrp" (exact positive integer official Indian MRP in INR), "description" (1-2 factual sentences with key real specs or medicine composition), "detailLabel" (short spec or pack/salt summary), "sourceName" (official brand name), "sourceUrl" (valid https brand URL).`,
-          config: {
-            tools: [{ googleSearch: {} }],
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          },
-        });
-
-        const rawText = (response.text || '').trim();
-        const cleaned = rawText
-          .replace(/^```(?:json)?\s*/i, '')
-          .replace(/\s*```$/i, '')
-          .trim();
-        const startIdx = cleaned.indexOf('[');
-        const endIdx = cleaned.lastIndexOf(']');
-        if (startIdx !== -1 && endIdx > startIdx) {
-          const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
-          if (Array.isArray(parsed)) discovered = parsed.slice(0, 16);
-        }
-      } catch {
-        discovered = [];
-      }
-
-      if (discovered.length === 0) {
-        res.json({
-          ok: true,
-          addedCount: githubAddedCount,
-          addedProducts: githubAddedProducts,
-          totalProducts: githubResult.totalProducts,
-          catalog: githubResult.catalog,
-        });
-        return;
-      }
-
-      const upserted = await execPythonCatalogRefresher({
-        action: 'upsert_products',
-        products: discovered,
-      });
-      const extraAdded = Array.isArray(upserted.addedProducts)
-        ? (upserted.addedProducts as Record<string, unknown>[])
-        : [];
       res.json({
-        ...upserted,
-        addedCount: githubAddedCount + Number(upserted.addedCount || 0),
-        addedProducts: [...githubAddedProducts, ...extraAdded],
+        ok: true,
+        addedCount: githubAddedCount,
+        addedProducts: githubAddedProducts,
+        totalProducts: githubResult.totalProducts,
+        catalog: githubResult.catalog,
       });
     } catch (error) {
       res.status(500).json({
@@ -8283,11 +7675,11 @@ Return ONLY a raw JSON array (no markdown fences) where each object has exact ke
       console.warn('Initial Python ML feature sync skipped:', err instanceof Error ? err.message : err);
     });
     // Automatically refresh real online product catalog via Python on boot & once every day
-    void runDailyCatalogSync({ force: false, useWebGrounding: true }).catch((err) => {
+    void runDailyCatalogSync({ force: false }).catch((err) => {
       console.warn('Initial Python online catalog sync skipped:', err instanceof Error ? err.message : err);
     });
     setInterval(() => {
-      void runDailyCatalogSync({ force: false, useWebGrounding: true }).catch(() => {
+      void runDailyCatalogSync({ force: false }).catch(() => {
         // Daily background catalog sync
       });
     }, 60 * 60 * 1000);

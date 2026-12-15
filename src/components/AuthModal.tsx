@@ -851,9 +851,11 @@ export function AuthModal({
                       <Check className="w-4 h-4" />
                       <span>
                         {busy
-                          ? 'Syncing to Firebase...'
+                          ? 'Submitting...'
                           : accountMode === 'seller'
-                            ? 'Save & Open D-Zone Seller Hub'
+                            ? existingSellerKyc?.status === 'verified'
+                              ? 'Save & Open D-Zone Seller Hub'
+                              : 'Submit Seller Details for Admin Approval'
                             : 'Save Buyer Profile'}
                       </span>
                     </motion.button>

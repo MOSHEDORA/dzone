@@ -45,7 +45,7 @@ import { formatAuthError } from '../lib/firebase';
 import { downloadCsv, formatINR, formatShortDate, formatTimestamp } from '../lib/format';
 import { upsertVendorLocation } from '../lib/geoDispatchClient';
 import { uploadAttachedProductImage } from '../lib/imageUpload';
-import { fetchMyVendorKyc } from '../lib/kycClient';
+import { fetchMyVendorKyc, subscribeVendorKycByRole } from '../lib/kycClient';
 import {
   advanceOrderStatusBySeller,
   createProductListing,
@@ -109,6 +109,7 @@ import { AutocompleteInput, type SuggestionOption } from './AutocompleteInput';
 import { CancelOrderModal } from './CancelOrderModal';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
 import { GovernmentProofSection } from './GovernmentProofSection';
+import { PartnerApprovalGate } from './PartnerApprovalGate';
 import { RegisterSellerCategoryModal } from './RegisterSellerCategoryModal';
 import { SellerReturnsTab } from './SellerReturnsTab';
 import { SellerReviewsScoreTab } from './SellerReviewsScoreTab';
@@ -214,7 +215,7 @@ export function SellerDashboard({
   const [sellerReturns, setSellerReturns] = useState<ReturnReplacementRequest[]>([]);
   const [loadingSellerOps, setLoadingSellerOps] = useState(false);
   const [sellerKyc, setSellerKyc] = useState<VendorKycRecord | null>(null);
-  const [loadingSellerKyc, setLoadingSellerKyc] = useState(false);
+  const [loadingSellerKyc, setLoadingSellerKyc] = useState(true);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancellingOrder, setCancellingOrder] = useState(false);
   const syncedFirestoreRef = useRef<Set<string>>(new Set());
@@ -393,14 +394,27 @@ export function SellerDashboard({
     [sellerProducts]
   );
 
+  const isSellerApproved = sellerKyc?.status === 'verified';
+
   useEffect(() => {
-    if (!firebaseUser || !sellerStore) return;
-    void loadSellerOps();
+    if (!firebaseUser) {
+      setSellerKyc(null);
+      setLoadingSellerKyc(false);
+      return;
+    }
     setLoadingSellerKyc(true);
-    void fetchMyVendorKyc()
-      .then((res) => setSellerKyc(res.seller))
-      .catch(() => {})
-      .finally(() => setLoadingSellerKyc(false));
+    const unsub = subscribeVendorKycByRole(
+      firebaseUser.uid,
+      'seller',
+      (rec) => setSellerKyc(rec),
+      () => setLoadingSellerKyc(false)
+    );
+    return unsub;
+  }, [firebaseUser]);
+
+  useEffect(() => {
+    if (!firebaseUser || !sellerStore || !isSellerApproved) return;
+    void loadSellerOps();
     const sellerCats = Array.from(
       new Set([
         ...registeredCategories,
@@ -416,7 +430,7 @@ export function SellerDashboard({
       city: sellerStore.city,
       isOnline: true,
     }).catch(() => {});
-  }, [firebaseUser, sellerStore, sellerProducts, registeredCategories, loadSellerOps]);
+  }, [firebaseUser, sellerStore, sellerProducts, registeredCategories, loadSellerOps, isSellerApproved]);
 
   const dispatchByOrderId = useMemo(() => {
     const map = new Map<string, DeliveryDispatchRecord>();
@@ -617,6 +631,35 @@ export function SellerDashboard({
           </motion.button>
         </GlossySurface>
       </main>
+    );
+  }
+
+  if (loadingSellerKyc || !isSellerApproved) {
+    return (
+      <PartnerApprovalGate
+        role="seller"
+        businessName={sellerStore.storeName}
+        legalName={firebaseUser.displayName || sellerStore.storeName}
+        city={sellerStore.city}
+        categoriesLabel={registeredCategories.join(', ')}
+        accountEmail={firebaseUser.email || ''}
+        kycRecord={sellerKyc}
+        loading={loadingSellerKyc}
+        onRefresh={async () => {
+          const res = await fetchMyVendorKyc();
+          setSellerKyc(res.seller);
+          if (res.seller?.status === 'verified') {
+            onNotify('Your Seller Store has been approved by Admin! Welcome to Seller Hub.');
+          } else {
+            onNotify('Still waiting for Admin approval. We will unlock access automatically once approved.');
+          }
+        }}
+        onKycUpdated={(rec) => setSellerKyc(rec)}
+        onEditDetails={onOpenSellerOnboarding}
+        onOpenRolePicker={onOpenRolePicker}
+        onSignOut={() => void onSignOut()}
+        onNotify={onNotify}
+      />
     );
   }
 
@@ -1167,7 +1210,7 @@ export function SellerDashboard({
     }
   };
 
-  const hasValidSellerKyc = Boolean(sellerKyc && sellerKyc.status !== 'rejected');
+  const hasValidSellerKyc = isSellerApproved;
 
   const navTabs: { id: SellerTab; label: string; icon: typeof BarChart3; count?: number }[] = [
     { id: 'overview', label: 'Sales Overview', icon: BarChart3 },

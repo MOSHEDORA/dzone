@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -404,6 +405,64 @@ export async function fetchMyVendorKyc(): Promise<{
   }
 
   return { seller, serviceSupplier };
+}
+
+export function subscribeVendorKycByRole(
+  uid: string,
+  vendorRole: KycVendorRole,
+  onUpdate: (record: VendorKycRecord | null) => void,
+  onLoaded?: () => void
+): () => void {
+  const safeUid = makeSafeIdSegment(uid);
+  const kycRef = doc(db, 'vendorKyc', `${safeUid}_${vendorRole}`);
+  let settled = false;
+
+  const markLoaded = () => {
+    if (!settled) {
+      settled = true;
+      onLoaded?.();
+    }
+  };
+
+  const unsub = onSnapshot(
+    kycRef,
+    (snap) => {
+      if (snap.exists()) {
+        onUpdate(mapDocToKycRecord(snap.data() as Record<string, unknown>));
+      } else {
+        onUpdate(null);
+      }
+      markLoaded();
+    },
+    () => {
+      void fetchMyVendorKyc()
+        .then((res) => {
+          onUpdate(vendorRole === 'seller' ? res.seller : res.serviceSupplier);
+        })
+        .catch(() => {
+          onUpdate(null);
+        })
+        .finally(markLoaded);
+    }
+  );
+
+  return unsub;
+}
+
+export function subscribePendingKycCount(onUpdate: (count: number) => void): () => void {
+  const pendingQuery = query(
+    collection(db, 'vendorKyc'),
+    where('status', '==', 'pending_review')
+  );
+  return onSnapshot(
+    pendingQuery,
+    (snap) => {
+      onUpdate(snap.size);
+    },
+    () => {
+      onUpdate(0);
+    }
+  );
 }
 
 export async function fetchAllKycSubmissions(): Promise<VendorKycRecord[]> {

@@ -693,7 +693,7 @@ export function AdminKycReviewPanel({
                       className="min-h-[38px] inline-flex items-center gap-1.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Verify &amp; Approve</span>
+                      <span>Approve &amp; Grant Access</span>
                     </button>
                     <button
                       type="button"
