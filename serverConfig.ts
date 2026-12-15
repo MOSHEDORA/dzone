@@ -64,36 +64,44 @@ const primaryAdminEmail = readEnvString(
 const additionalAdminEmails = readEnvEmailList('ADDITIONAL_ADMIN_EMAILS');
 const seedAdminEmails = Array.from(new Set([primaryAdminEmail, ...additionalAdminEmails]));
 
-const bundledDataDir = path.resolve(__dirname, readEnvString('DATA_DIR', 'data'));
-const dataDir = isVercel ? '/tmp/dzone_data' : bundledDataDir;
+const bundledDataDir = path.join(__dirname, 'data');
+const customDataDirEnv = readEnvString('DATA_DIR', '');
+const localDataDir = customDataDirEnv ? path.resolve(customDataDirEnv) : bundledDataDir;
+const dataDir = isVercel ? '/tmp/dzone_data' : localDataDir;
+
+const SEED_DATA_FILES = [
+  'access_registry.json',
+  'live_online_catalog.json',
+  'product_image_cache.json',
+  'pymodel_state.json',
+  'vendor_locations.json',
+] as const;
 
 // On Vercel serverless functions, the bundle directory is read-only; seed writable /tmp/dzone_data once per cold start.
 if (isVercel) {
   try {
     fs.mkdirSync(dataDir, { recursive: true });
-    if (fs.existsSync(bundledDataDir)) {
-      for (const entry of fs.readdirSync(bundledDataDir)) {
-        if (!entry.endsWith('.json')) continue;
-        const srcPath = path.join(bundledDataDir, entry);
-        const destPath = path.join(dataDir, entry);
-        if (!fs.existsSync(destPath) && fs.statSync(srcPath).isFile()) {
-          fs.copyFileSync(srcPath, destPath);
-        }
+    for (const entry of SEED_DATA_FILES) {
+      const srcPath = path.join(bundledDataDir, entry);
+      const destPath = path.join(dataDir, entry);
+      if (!fs.existsSync(destPath) && fs.existsSync(srcPath)) {
+        fs.copyFileSync(srcPath, destPath);
       }
     }
   } catch {
-    // Non-fatal if bundled data directory is empty
+    // Non-fatal if seed files are absent
   }
 }
 
-const pythonScriptPath = path.resolve(
-  __dirname,
-  readEnvString('PYTHON_MODEL_SCRIPT', path.join('python_model', 'dzone_model.py'))
-);
-const catalogRefresherScriptPath = path.resolve(
-  __dirname,
-  readEnvString('PYTHON_CATALOG_REFRESHER_SCRIPT', path.join('python_model', 'catalog_refresher.py'))
-);
+const customPyModelScript = readEnvString('PYTHON_MODEL_SCRIPT', '');
+const pythonScriptPath = customPyModelScript
+  ? path.resolve(customPyModelScript)
+  : path.join(__dirname, 'python_model', 'dzone_model.py');
+
+const customCatalogScript = readEnvString('PYTHON_CATALOG_REFRESHER_SCRIPT', '');
+const catalogRefresherScriptPath = customCatalogScript
+  ? path.resolve(customCatalogScript)
+  : path.join(__dirname, 'python_model', 'catalog_refresher.py');
 
 const internalPyBridgeSecret =
   readEnvString('INTERNAL_PY_BRIDGE_SECRET', '') ||

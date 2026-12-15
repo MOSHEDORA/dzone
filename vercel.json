@@ -5,11 +5,12 @@
   "functions": {
     "api/index.ts": {
       "maxDuration": 30,
-      "includeFiles": "data/**"
+      "includeFiles": "data/*.json",
+      "excludeFiles": "{.vercel/**,.venv/**,python_model/**,dist/**,public/**}"
     },
     "api/py_backend.py": {
       "maxDuration": 60,
-      "includeFiles": "{python_model/**,data/**}"
+      "includeFiles": "{python_model/**,data/*.json}"
     }
   },
   "rewrites": [
