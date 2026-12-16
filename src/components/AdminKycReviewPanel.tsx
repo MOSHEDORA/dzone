@@ -201,7 +201,8 @@ export function AdminKycReviewPanel({
       const updated = await reviewVendorKyc(
         item.kycId,
         status,
-        note || (status === 'verified' ? 'Government ID verified.' : '')
+        note || (status === 'verified' ? 'Government ID verified.' : ''),
+        item
       );
       setSubmissions((prev) => prev.map((s) => (s.kycId === updated.kycId ? updated : s)));
       onNotify(

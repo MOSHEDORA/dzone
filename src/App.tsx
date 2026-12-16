@@ -52,6 +52,7 @@ import {
 } from './components/ServiceSupplierDashboard';
 import { PortalAccessDeniedModal, SiteFooter } from './components/SiteFooter';
 import { VendorRapidoAlertOverlay } from './components/VendorRapidoAlertOverlay';
+import { OptionsMenuDrawer } from './components/OptionsMenuDrawer';
 import { WishlistDrawer } from './components/WishlistDrawer';
 import { appConfig } from './config/appConfig';
 import {
@@ -69,6 +70,11 @@ import {
   signOutAccount,
 } from './lib/firebase';
 import { subscribeVendorKycByRole } from './lib/kycClient';
+import {
+  clearPersistedNavSession,
+  readPersistedNavSession,
+  writePersistedNavSession,
+} from './lib/sessionState';
 import {
   dispatchBrowserAlertNotification,
   playServiceAlertChime,
@@ -125,54 +131,60 @@ function sortByCreatedDesc<T extends { createdAt?: Timestamp | null }>(items: T[
   });
 }
 
-const ROLE_STORAGE_PREFIX = 'dzone_session_role_';
-
-function readSessionRole(uid: string, canAdmin: boolean, canEmployee: boolean): UserRole | null {
-  try {
-    const raw = window.sessionStorage.getItem(`${ROLE_STORAGE_PREFIX}${uid}`);
-    if (
-      raw === 'buyer' ||
-      raw === 'seller' ||
-      raw === 'service_buyer' ||
-      raw === 'service_supplier'
-    ) {
-      return raw;
-    }
-    if (raw === 'admin' && canAdmin) return 'admin';
-    if (raw === 'employee' && canEmployee) return 'employee';
-    return null;
-  } catch {
-    return null;
-  }
+function defaultViewForRole(role: UserRole): AppView {
+  if (role === 'admin') return 'admin';
+  if (role === 'employee') return 'employee';
+  if (role === 'seller') return 'seller';
+  if (role === 'service_supplier') return 'service_supplier';
+  if (role === 'service_buyer') return 'services';
+  return 'shop';
 }
 
-function writeSessionRole(uid: string, role: UserRole | null) {
-  try {
-    const key = `${ROLE_STORAGE_PREFIX}${uid}`;
-    if (role) {
-      window.sessionStorage.setItem(key, role);
-    } else {
-      window.sessionStorage.removeItem(key);
-    }
-  } catch {
-    // ignore storage restrictions
-  }
+function isViewCompatibleWithRole(role: UserRole, view: AppView): boolean {
+  if (view === 'support') return role !== 'admin' && role !== 'employee';
+  if (role === 'admin') return view === 'admin';
+  if (role === 'employee') return view === 'employee';
+  if (role === 'seller') return view === 'seller';
+  if (role === 'service_supplier') return view === 'service_supplier';
+  if (role === 'service_buyer') return view === 'services';
+  return view === 'shop' || view === 'orders';
 }
 
 function DivineFashionsApp() {
+  const initialSavedRef = useRef<ReturnType<typeof readPersistedNavSession> | undefined>(undefined);
+  if (initialSavedRef.current === undefined) {
+    initialSavedRef.current = readPersistedNavSession();
+  }
+  const initialSaved = initialSavedRef.current;
+
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [sessionRole, setSessionRole] = useState<UserRole | null>(null);
-  const [rolePickerOpen, setRolePickerOpen] = useState(false);
+  const [accessChecked, setAccessChecked] = useState(false);
+  const [restoringSession, setRestoringSession] = useState<boolean>(() =>
+    Boolean(initialSaved && initialSaved.uid !== null && initialSaved.sessionRole !== null)
+  );
+  const [sessionRole, setSessionRole] = useState<UserRole | null>(
+    () => initialSaved?.sessionRole ?? 'buyer'
+  );
+  const [rolePickerOpen, setRolePickerOpen] = useState<boolean>(
+    () => Boolean(initialSaved?.rolePickerOpen)
+  );
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [serviceBuyerSection, setServiceBuyerSection] = useState<ServiceBuyerSection>('find');
-  const [supplierTab, setSupplierTab] = useState<SupplierTab>('alerts');
+  const [optionsDrawerOpen, setOptionsDrawerOpen] = useState(false);
+  const [serviceBuyerSection, setServiceBuyerSection] = useState<ServiceBuyerSection>(
+    () => initialSaved?.serviceBuyerSection ?? 'find'
+  );
+  const [supplierTab, setSupplierTab] = useState<SupplierTab>(
+    () => initialSaved?.supplierTab ?? 'alerts'
+  );
   const pendingRoleAfterAuthRef = useRef<UserRole | null>(null);
   const pendingResumeAttachmentModalRef = useRef<boolean>(false);
   const resumedAttachmentAtRef = useRef<number>(0);
 
-  const [activeView, setActiveView] = useState<AppView>('shop');
-  const [activeCategory, setActiveCategory] = useState<'All' | ProductCategory>('All');
+  const [activeView, setActiveView] = useState<AppView>(() => initialSaved?.activeView ?? 'shop');
+  const [activeCategory, setActiveCategory] = useState<'All' | ProductCategory>(
+    () => initialSaved?.activeCategory ?? 'All'
+  );
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [wishlistOpen, setWishlistOpen] = useState(false);
@@ -193,6 +205,7 @@ function DivineFashionsApp() {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [sellerStore, setSellerStore] = useState<SellerStore | null>(null);
+  const [sellerStoreLoaded, setSellerStoreLoaded] = useState(false);
   const [payoutAccount, setPayoutAccount] = useState<SellerPayoutAccount | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [wishlistItems, setWishlistItems] = useState<WishlistItem[]>([]);
@@ -203,6 +216,7 @@ function DivineFashionsApp() {
 
   // Real synced Firestore state (Home Services: Buyer & Supplier)
   const [serviceProvider, setServiceProvider] = useState<ServiceProviderProfile | null>(null);
+  const [serviceProviderLoaded, setServiceProviderLoaded] = useState(false);
   const [onlineServiceProviders, setOnlineServiceProviders] = useState<ServiceProviderProfile[]>([]);
   const [liveServiceOfferings, setLiveServiceOfferings] = useState<ServiceOffering[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
@@ -287,8 +301,15 @@ function DivineFashionsApp() {
       setDeniedPortal('employee');
     }
   }, [authReady, isAdmin, isEmployee]);
-  // Role-First Landing: show categorized Role Selector first for both guests and signed-in users
-  const showRoleChooser = sessionRole === null || rolePickerOpen;
+  const awaitingStaffAccess = Boolean(
+    firebaseUser &&
+      !accessChecked &&
+      ((sessionRole === 'admin' && !isAdmin) || (sessionRole === 'employee' && !isEmployee))
+  );
+  const isRestoringWorkspace = (!authReady && restoringSession) || awaitingStaffAccess;
+
+  // Role-First Landing: show categorized Role Selector only when no active workspace is restored
+  const showRoleChooser = !isRestoringWorkspace && (sessionRole === null || rolePickerOpen);
   const userRole: UserRole =
     sessionRole === 'admin' && isAdmin
       ? 'admin'
@@ -305,9 +326,34 @@ function DivineFashionsApp() {
   const isMarketplaceUser =
     userRole !== 'seller' && userRole !== 'admin' && userRole !== 'employee';
 
-  // Enforce role-scoped view constraints
+  // Persist navigation location across refreshes until the session is deleted / signed out
   useEffect(() => {
-    if (showRoleChooser) {
+    if (!authReady || isRestoringWorkspace) return;
+    writePersistedNavSession({
+      uid: firebaseUser?.uid ?? null,
+      sessionRole,
+      activeView,
+      rolePickerOpen,
+      activeCategory,
+      serviceBuyerSection,
+      supplierTab,
+      updatedAt: Date.now(),
+    });
+  }, [
+    authReady,
+    isRestoringWorkspace,
+    firebaseUser,
+    sessionRole,
+    activeView,
+    rolePickerOpen,
+    activeCategory,
+    serviceBuyerSection,
+    supplierTab,
+  ]);
+
+  // Enforce role-scoped view constraints (skip while restoring auth/staff access)
+  useEffect(() => {
+    if (isRestoringWorkspace || showRoleChooser) {
       setCartOpen(false);
       setWishlistOpen(false);
       setSelectedProduct(null);
@@ -324,7 +370,7 @@ function DivineFashionsApp() {
       setWishlistOpen(false);
       setSelectedProduct(null);
     } else if (userRole === 'seller') {
-      if (activeView !== 'seller') setActiveView('seller');
+      if (activeView !== 'seller' && activeView !== 'support') setActiveView('seller');
       setCartOpen(false);
       setWishlistOpen(false);
       setSelectedProduct(null);
@@ -339,19 +385,48 @@ function DivineFashionsApp() {
         }
       }
     }
-  }, [userRole, activeView, showRoleChooser]);
+  }, [userRole, activeView, showRoleChooser, isRestoringWorkspace]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       setAuthReady(true);
+      setRestoringSession(false);
+
       if (!user) {
-        setSessionRole(null);
-        setRolePickerOpen(false);
+        const saved = readPersistedNavSession();
+        // If this was a guest session (uid === null) on a guest-accessible role, stay right where they left!
+        const keepGuestSession = Boolean(
+          saved &&
+            saved.uid === null &&
+            (saved.sessionRole === 'buyer' || saved.sessionRole === 'service_buyer')
+        );
+        if (keepGuestSession && saved && saved.sessionRole) {
+          const guestRole = saved.sessionRole;
+          const guestView = isViewCompatibleWithRole(guestRole, saved.activeView)
+            ? saved.activeView
+            : defaultViewForRole(guestRole);
+          setSessionRole(guestRole);
+          setActiveView(guestView);
+          setRolePickerOpen(saved.rolePickerOpen);
+          setActiveCategory(saved.activeCategory);
+          setServiceBuyerSection(saved.serviceBuyerSection);
+        } else {
+          // Signed-in session ended/deleted -> clear persisted nav & open immediately to Product Buyer
+          if (saved && saved.uid !== null) {
+            clearPersistedNavSession();
+          }
+          setSessionRole('buyer');
+          setRolePickerOpen(false);
+          setActiveView('shop');
+        }
+        setAccessChecked(true);
         setUserProfile(null);
         setProfileLoaded(false);
         setSellerStore(null);
+        setSellerStoreLoaded(false);
         setServiceProvider(null);
+        setServiceProviderLoaded(false);
         setPayoutAccount(null);
         setCartItems([]);
         setWishlistItems([]);
@@ -389,6 +464,7 @@ function DivineFashionsApp() {
           }
         }
         const pendingRole = pendingRoleAfterAuthRef.current;
+        const saved = readPersistedNavSession();
 
         if (shouldResumeAttachment) {
           pendingResumeAttachmentModalRef.current = false;
@@ -399,30 +475,60 @@ function DivineFashionsApp() {
           } catch {
             // Ignore storage errors
           }
-          writeSessionRole(user.uid, 'buyer');
           setSessionRole('buyer');
           setRolePickerOpen(false);
           setActiveView('shop');
           setAuthModalOpen(false);
           setAttachmentModalOpen(true);
+          setAccessChecked(true);
         } else if (pendingRole && pendingRole !== 'admin' && pendingRole !== 'employee') {
-          writeSessionRole(user.uid, pendingRole);
+          pendingRoleAfterAuthRef.current = null;
           setSessionRole(pendingRole);
           setRolePickerOpen(false);
-          if (pendingRole === 'seller') setActiveView('seller');
-          else if (pendingRole === 'service_buyer') setActiveView('services');
-          else if (pendingRole === 'service_supplier') setActiveView('service_supplier');
-          else setActiveView('shop');
+          setActiveView(defaultViewForRole(pendingRole));
+          setAccessChecked(true);
+        } else if (saved && saved.uid === user.uid && saved.sessionRole) {
+          // Restore the EXACT workspace, view, category, and sub-section where this user left off!
+          const restoredRole = saved.sessionRole;
+          const restoredView = isViewCompatibleWithRole(restoredRole, saved.activeView)
+            ? saved.activeView
+            : defaultViewForRole(restoredRole);
+          setSessionRole(restoredRole);
+          setActiveView(restoredView);
+          setRolePickerOpen(saved.rolePickerOpen);
+          setActiveCategory(saved.activeCategory);
+          setServiceBuyerSection(saved.serviceBuyerSection);
+          setSupplierTab(saved.supplierTab);
+          if (
+            (restoredRole === 'admin' || restoredRole === 'employee') &&
+            !primaryAdmin
+          ) {
+            setAccessChecked(false);
+          } else {
+            setAccessChecked(true);
+          }
+        } else if (
+          saved &&
+          saved.uid === null &&
+          (saved.sessionRole === 'buyer' || saved.sessionRole === 'service_buyer')
+        ) {
+          // Guest signed in while browsing -> keep them right where they were
+          const restoredRole = saved.sessionRole;
+          const restoredView = isViewCompatibleWithRole(restoredRole, saved.activeView)
+            ? saved.activeView
+            : defaultViewForRole(restoredRole);
+          setSessionRole(restoredRole);
+          setActiveView(restoredView);
+          setRolePickerOpen(false);
+          setActiveCategory(saved.activeCategory);
+          setServiceBuyerSection(saved.serviceBuyerSection);
+          setAccessChecked(true);
         } else {
-          const restored = readSessionRole(user.uid, primaryAdmin, primaryAdmin);
-          setSessionRole(restored);
-          if (restored === 'service_buyer') setActiveView('services');
-          else if (restored === 'service_supplier') setActiveView('service_supplier');
-          else if (restored === 'seller') setActiveView('seller');
-          else if (restored === 'admin') setActiveView('admin');
-          else if (restored === 'employee') setActiveView('employee');
-          else if (restored === 'buyer') setActiveView('shop');
-          else setRolePickerOpen(true);
+          // Brand new sign-in or switched account -> open directly to Product Buyer
+          setSessionRole('buyer');
+          setRolePickerOpen(false);
+          setActiveView('shop');
+          setAccessChecked(primaryAdmin);
         }
 
         // Fetch cryptographically verified server-side Admin / Employee access permissions
@@ -436,13 +542,13 @@ function DivineFashionsApp() {
             if (profile.adminEmails && profile.adminEmails.length > 0) {
               setAdminEmails(profile.adminEmails);
             }
+            setAccessChecked(true);
 
             const wantedPortal = pendingStaffPortalRef.current;
             if (wantedPortal) {
               pendingStaffPortalRef.current = null;
               const allowed = wantedPortal === 'admin' ? resolvedAdmin : resolvedEmployee;
               if (allowed) {
-                writeSessionRole(user.uid, wantedPortal);
                 setSessionRole(wantedPortal);
                 setActiveView(wantedPortal);
                 setRolePickerOpen(false);
@@ -459,26 +565,28 @@ function DivineFashionsApp() {
               return;
             }
 
-            const verifiedRestored = readSessionRole(
-              user.uid,
-              resolvedAdmin,
-              resolvedEmployee
-            );
-            if (verifiedRestored === 'admin' || verifiedRestored === 'employee') {
-              setSessionRole(verifiedRestored);
-              setActiveView(verifiedRestored);
-              setRolePickerOpen(false);
+            const currentSaved = readPersistedNavSession();
+            if (currentSaved && currentSaved.uid === user.uid) {
+              if (currentSaved.sessionRole === 'admin' && !resolvedAdmin) {
+                setSessionRole('buyer');
+                setActiveView('shop');
+                setRolePickerOpen(false);
+              } else if (currentSaved.sessionRole === 'employee' && !resolvedEmployee) {
+                setSessionRole('buyer');
+                setActiveView('shop');
+                setRolePickerOpen(false);
+              }
             }
           })
           .catch(() => {
             setServerIsAdmin(false);
             setServerIsEmployee(false);
             setEmployeeRecord(null);
+            setAccessChecked(true);
             const wantedPortal = pendingStaffPortalRef.current;
             if (wantedPortal) {
               pendingStaffPortalRef.current = null;
               if (primaryAdmin) {
-                writeSessionRole(user.uid, wantedPortal);
                 setSessionRole(wantedPortal);
                 setActiveView(wantedPortal);
                 setRolePickerOpen(false);
@@ -486,6 +594,18 @@ function DivineFashionsApp() {
               } else {
                 setRolePickerOpen(false);
                 setDeniedPortal(wantedPortal);
+              }
+            } else {
+              const currentSaved = readPersistedNavSession();
+              if (
+                currentSaved &&
+                currentSaved.uid === user.uid &&
+                (currentSaved.sessionRole === 'admin' || currentSaved.sessionRole === 'employee') &&
+                !primaryAdmin
+              ) {
+                setSessionRole('buyer');
+                setActiveView('shop');
+                setRolePickerOpen(false);
               }
             }
           });
@@ -496,7 +616,7 @@ function DivineFashionsApp() {
 
   // Shop catalog listener (also powers Employee Portal Catalog Monitor & Python AI Engine)
   useEffect(() => {
-    if (!authReady || showRoleChooser || (!isMarketplaceUser && userRole !== 'employee')) return;
+    if (!authReady || showRoleChooser || isRestoringWorkspace || (!isMarketplaceUser && userRole !== 'employee')) return;
     setLoadingProducts(true);
     const productsQuery = query(
       collection(db, 'products'),
@@ -518,7 +638,7 @@ function DivineFashionsApp() {
       }
     );
     return unsubscribe;
-  }, [authReady, isMarketplaceUser, userRole, showRoleChooser]);
+  }, [authReady, isMarketplaceUser, userRole, showRoleChooser, isRestoringWorkspace]);
 
   const uid = firebaseUser?.uid ?? null;
 
@@ -527,12 +647,15 @@ function DivineFashionsApp() {
     if (!authReady || !uid) return;
 
     setProfileLoaded(false);
+    setSellerStoreLoaded(false);
+    setServiceProviderLoaded(false);
     setUserProfile(null);
     setSellerStore(null);
     setServiceProvider(null);
 
     const unsubProfile = onSnapshot(
       doc(db, 'users', uid),
+      { includeMetadataChanges: true },
       (snap) => {
         if (snap.exists()) {
           setUserProfile(snap.data() as UserProfile);
@@ -542,28 +665,57 @@ function DivineFashionsApp() {
           setProfileLoaded(true);
         }
       },
-      (error) => handleFirestoreError(error, OperationType.GET, `users/${uid}`)
+      (error) => {
+        setProfileLoaded(true);
+        handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+      }
     );
 
     const unsubSellerStore = onSnapshot(
       doc(db, 'sellers', uid),
+      { includeMetadataChanges: true },
       (snap) => {
-        setSellerStore(snap.exists() ? (snap.data() as SellerStore) : null);
+        if (snap.exists()) {
+          setSellerStore(snap.data() as SellerStore);
+          setSellerStoreLoaded(true);
+        } else if (!snap.metadata.fromCache) {
+          setSellerStore(null);
+          setSellerStoreLoaded(true);
+        }
       },
-      (error) => handleFirestoreError(error, OperationType.GET, `sellers/${uid}`)
+      (error) => {
+        setSellerStoreLoaded(true);
+        handleFirestoreError(error, OperationType.GET, `sellers/${uid}`);
+      }
     );
 
     const unsubServiceProvider = onSnapshot(
       doc(db, 'serviceProviders', uid),
+      { includeMetadataChanges: true },
       (snap) => {
-        setServiceProvider(snap.exists() ? (snap.data() as ServiceProviderProfile) : null);
+        if (snap.exists()) {
+          setServiceProvider(snap.data() as ServiceProviderProfile);
+          setServiceProviderLoaded(true);
+        } else if (!snap.metadata.fromCache) {
+          setServiceProvider(null);
+          setServiceProviderLoaded(true);
+        }
       },
       (error) => {
+        setServiceProviderLoaded(true);
         console.warn('serviceProviders listener awaiting published rules:', error.message);
       }
     );
 
+    // Safety guard so offline mode never hangs the store/provider restore indicator
+    const settleTimer = window.setTimeout(() => {
+      setProfileLoaded(true);
+      setSellerStoreLoaded(true);
+      setServiceProviderLoaded(true);
+    }, 3500);
+
     return () => {
+      window.clearTimeout(settleTimer);
       unsubProfile();
       unsubSellerStore();
       unsubServiceProvider();
@@ -965,7 +1117,7 @@ function DivineFashionsApp() {
     setAttachmentModalOpen(true);
   };
 
-  const handleAfterGoogleSignIn = (user: User) => {
+  const handleAfterGoogleSignIn = (user: User, isAccountSwitch = false) => {
     let shouldResumeAttachment =
       pendingResumeAttachmentModalRef.current ||
       Date.now() - resumedAttachmentAtRef.current < 5000;
@@ -988,29 +1140,27 @@ function DivineFashionsApp() {
       } catch {
         // Ignore storage errors
       }
-      writeSessionRole(user.uid, 'buyer');
       setSessionRole('buyer');
       setRolePickerOpen(false);
       setActiveView('shop');
       setAttachmentModalOpen(true);
       showToast('Signed in! Your shopping list upload is restored and ready to submit.');
     } else if (pendingRole && pendingRole !== 'admin' && pendingRole !== 'employee') {
-      writeSessionRole(user.uid, pendingRole);
       setSessionRole(pendingRole);
       setRolePickerOpen(false);
-      if (pendingRole === 'seller') setActiveView('seller');
-      else if (pendingRole === 'service_buyer') setActiveView('services');
-      else if (pendingRole === 'service_supplier') setActiveView('service_supplier');
-      else setActiveView('shop');
+      setActiveView(defaultViewForRole(pendingRole));
     } else if (attachmentModalOpen) {
-      writeSessionRole(user.uid, 'buyer');
       setSessionRole('buyer');
       setRolePickerOpen(false);
       setActiveView('shop');
+    } else if (!isAccountSwitch && sessionRole && !rolePickerOpen) {
+      // Keep the user right where they were browsing when signing in from an active page
+      setRolePickerOpen(false);
     } else {
-      writeSessionRole(user.uid, null);
-      setSessionRole(null);
-      setRolePickerOpen(true);
+      clearPersistedNavSession();
+      setSessionRole('buyer');
+      setRolePickerOpen(false);
+      setActiveView('shop');
     }
     setCartOpen(false);
     setWishlistOpen(false);
@@ -1020,6 +1170,7 @@ function DivineFashionsApp() {
 
   const handleSelectRole = (role: UserRole) => {
     setMobileSidebarOpen(false);
+    setOptionsDrawerOpen(false);
     // Guests can immediately enter Product Buyer or Service Buyer; partner/staff roles prompt sign-in
     if (!firebaseUser) {
       if (role === 'admin') {
@@ -1054,7 +1205,6 @@ function DivineFashionsApp() {
         : role === 'employee' && !isEmployee
           ? 'buyer'
           : role;
-    writeSessionRole(firebaseUser.uid, resolvedRole);
     setSessionRole(resolvedRole);
     setRolePickerOpen(false);
     if (resolvedRole === 'admin') {
@@ -1083,6 +1233,7 @@ function DivineFashionsApp() {
 
   const handleOpenRolePicker = () => {
     setMobileSidebarOpen(false);
+    setOptionsDrawerOpen(false);
     setCartOpen(false);
     setWishlistOpen(false);
     setSelectedProduct(null);
@@ -1093,9 +1244,9 @@ function DivineFashionsApp() {
   const handleGlobalSwitchAccount = async () => {
     try {
       const cred = await signInWithGoogle();
-      handleAfterGoogleSignIn(cred.user);
+      handleAfterGoogleSignIn(cred.user, true);
       showToast(
-        `Signed in as ${cred.user.email || cred.user.displayName || 'account'}. Choose your workspace.`
+        `Signed in as ${cred.user.email || cred.user.displayName || 'account'}.`
       );
     } catch (err) {
       showToast(formatAuthError(err));
@@ -1103,11 +1254,15 @@ function DivineFashionsApp() {
   };
 
   const handleGlobalSignOut = async () => {
-    const currentUid = firebaseUser?.uid;
     try {
-      if (currentUid) writeSessionRole(currentUid, null);
-      setSessionRole(null);
+      clearPersistedNavSession();
+      setOptionsDrawerOpen(false);
+      setSessionRole('buyer');
       setRolePickerOpen(false);
+      setActiveView('shop');
+      setActiveCategory('All');
+      setServiceBuyerSection('find');
+      setSupplierTab('alerts');
       await signOutAccount();
       showToast('Signed out cleanly.');
     } catch (err) {
@@ -1180,7 +1335,6 @@ function DivineFashionsApp() {
         setDeniedPortal('admin');
         return;
       }
-      writeSessionRole(firebaseUser.uid, 'admin');
       setSessionRole('admin');
       setActiveView('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1192,7 +1346,6 @@ function DivineFashionsApp() {
         setDeniedPortal('employee');
         return;
       }
-      writeSessionRole(firebaseUser.uid, 'employee');
       setSessionRole('employee');
       setActiveView('employee');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1221,7 +1374,6 @@ function DivineFashionsApp() {
             : view === 'service_supplier'
               ? 'service_supplier'
               : 'buyer';
-        writeSessionRole(firebaseUser.uid, nextRole);
         setSessionRole(nextRole);
       }
     }
@@ -1517,15 +1669,52 @@ function DivineFashionsApp() {
         bagCount={bagCount}
         isSignedIn={Boolean(firebaseUser)}
         choosingRole={showRoleChooser}
-        showSidebarToggle={isMarketplaceUser}
-        onToggleSidebar={() => setMobileSidebarOpen((v) => !v)}
+        onToggleOptions={() => setOptionsDrawerOpen((v) => !v)}
+        onGoHome={() => {
+          setOptionsDrawerOpen(false);
+          handleSelectRole('buyer');
+        }}
         onOpenBag={() => setCartOpen(true)}
         onOpenAuth={() => openAuthForMode('buyer')}
-        onOpenRolePicker={handleOpenRolePicker}
+      />
+
+      <OptionsMenuDrawer
+        isOpen={optionsDrawerOpen && !showRoleChooser}
+        currentRole={userRole}
+        accountLabel={
+          firebaseUser?.email ||
+          userProfile?.displayName ||
+          'Guest browsing'
+        }
+        isSignedIn={Boolean(firebaseUser)}
+        canAccessEmployee={isEmployee}
+        canAccessAdmin={isAdmin}
+        workspaceSections={isMarketplaceUser ? marketplaceSidebarConfig.sections : []}
+        newServiceAlertCount={newServiceAlertCount}
+        onClose={() => setOptionsDrawerOpen(false)}
+        onSelectRole={handleSelectRole}
+        onOpenAllRoles={handleOpenRolePicker}
+        onSignIn={() => openAuthForMode('buyer')}
+        onSwitchAccount={() => void handleGlobalSwitchAccount()}
+        onSignOut={() => void handleGlobalSignOut()}
       />
 
       <AnimatePresence mode="wait">
-        {showRoleChooser ? (
+        {isRestoringWorkspace ? (
+          <GlossyViewTransition key="view-restoring-session">
+            <main className="max-w-xl mx-auto px-4 sm:px-6 py-24 text-center">
+              <div className="bg-white border border-[#E7E3DC] p-8 sm:p-10 space-y-3">
+                <div className="w-7 h-7 border-2 border-[#9E1B32] border-t-transparent rounded-full animate-spin mx-auto" />
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9E1B32]">
+                  Resuming Your Session
+                </p>
+                <h2 className="font-editorial text-2xl font-semibold text-[#171514]">
+                  Returning to where you left off...
+                </h2>
+              </div>
+            </main>
+          </GlossyViewTransition>
+        ) : showRoleChooser ? (
           <GlossyViewTransition key="view-role-chooser">
             <RoleSelectorScreen
               firebaseUser={firebaseUser}
@@ -1593,6 +1782,7 @@ function DivineFashionsApp() {
                 <SellerDashboard
                   firebaseUser={firebaseUser}
                   sellerStore={sellerStore}
+                  loadingStore={Boolean(firebaseUser && !sellerStoreLoaded)}
                   payoutAccount={payoutAccount}
                   sellerProducts={sellerProducts}
                   sellerOrders={sellerOrders}
@@ -1634,7 +1824,7 @@ function DivineFashionsApp() {
                 sections={marketplaceSidebarConfig.sections}
                 mobileOpen={mobileSidebarOpen}
                 onCloseMobile={() => setMobileSidebarOpen(false)}
-                onSwitchRole={handleOpenRolePicker}
+                onSwitchRole={() => setOptionsDrawerOpen(true)}
                 onSignIn={() => openAuthForMode('buyer')}
                 onSignOut={() => void handleGlobalSignOut()}
               >
@@ -1714,6 +1904,7 @@ function DivineFashionsApp() {
                       firebaseUser={firebaseUser}
                       userProfile={userProfile}
                       providerProfile={serviceProvider}
+                      loadingProvider={Boolean(firebaseUser && !serviceProviderLoaded)}
                       incomingAlerts={incomingServiceAlerts}
                       assignedBookings={assignedServiceBookings}
                       providerOfferings={supplierServiceOfferings}
@@ -1958,7 +2149,6 @@ function DivineFashionsApp() {
                   setLiveAlertBanner(null);
                   setRolePickerOpen(false);
                   if (firebaseUser) {
-                    writeSessionRole(firebaseUser.uid, 'service_supplier');
                     setSessionRole('service_supplier');
                   }
                   setActiveView('service_supplier');

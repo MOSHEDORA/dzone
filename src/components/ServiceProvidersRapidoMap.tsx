@@ -450,14 +450,64 @@ export function ServiceProvidersRapidoMap({
                 </GoogleMap>
               </APIProvider>
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-[#57524C]">
-                <MapPin className="w-8 h-8 text-[#9E1B32] mb-2" />
-                <p className="text-sm font-semibold text-[#171514]">
-                  Interactive Map Awaiting Google Maps API Key
-                </p>
-                <p className="text-xs mt-1 max-w-md">
-                  All {visibleSuppliers.length} online service partners in your area are listed in
-                  the live radar panel beside this box.
+              <div className="w-full h-full bg-[#141210] text-white relative overflow-hidden flex flex-col justify-between p-5 sm:p-6">
+                <svg
+                  viewBox="0 0 600 320"
+                  className="absolute inset-0 w-full h-full object-cover opacity-45"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M -20 90 Q 170 115 300 160 T 620 210"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.2)"
+                    strokeWidth="4"
+                  />
+                  <path
+                    d="M 110 -10 L 210 155 L 295 330"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.18)"
+                    strokeWidth="3.5"
+                  />
+                  <path
+                    d="M 460 -10 Q 380 120 300 160 T 140 330"
+                    fill="none"
+                    stroke="rgba(255,255,255,0.18)"
+                    strokeWidth="3.5"
+                  />
+                </svg>
+
+                <div className="relative z-10 flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em] text-amber-300">
+                    <Radio className="w-4 h-4 text-emerald-400 animate-pulse" />
+                    Live Nearby Radar View
+                  </span>
+                  <span className="font-mono text-[11px] text-white/75 tabular-nums">
+                    {visibleSuppliers.length} active partners
+                  </span>
+                </div>
+
+                <div className="relative z-10 flex-1 flex items-center justify-center my-2">
+                  <div className="relative w-48 h-48 flex items-center justify-center">
+                    <span className="radar-ring-1 absolute inset-0 rounded-full border-2 border-amber-400/60 bg-amber-400/5" />
+                    <span className="radar-ring-2 absolute inset-0 rounded-full border border-emerald-400/55" />
+                    <div
+                      className="radar-sweep absolute inset-0 rounded-full"
+                      style={{
+                        background:
+                          'conic-gradient(from 0deg, rgba(245, 158, 11, 0.28) 0deg, rgba(16, 185, 129, 0.12) 55deg, transparent 105deg, transparent 360deg)',
+                      }}
+                    />
+                    <div className="relative z-10 flex flex-col items-center">
+                      <span className="px-2 py-0.5 bg-[#9E1B32] text-white text-[10px] font-semibold mb-1 whitespace-nowrap">
+                        {buyerLabel || 'Your Location'}
+                      </span>
+                      <span className="w-4 h-4 rounded-full bg-[#9E1B32] border-2 border-white shadow-lg" />
+                    </div>
+                  </div>
+                </div>
+
+                <p className="relative z-10 text-xs text-white/75 text-center">
+                  Tap any specialist in the live list to view distance &amp; dispatch immediately.
                 </p>
               </div>
             )}

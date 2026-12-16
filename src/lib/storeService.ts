@@ -1089,17 +1089,41 @@ export async function advanceOrderStatusBySeller(
   trackingCode?: string
 ): Promise<void> {
   const path = `orders/${order.orderId}`;
+  const resolvedTracking = clampText(
+    trackingCode !== undefined ? trackingCode : order.trackingCode,
+    SCHEMA_LIMITS.MAX_TRACKING
+  );
+  const orderRef = doc(db, 'orders', order.orderId);
+
   try {
-    const resolvedTracking = clampText(
-      trackingCode !== undefined ? trackingCode : order.trackingCode,
-      SCHEMA_LIMITS.MAX_TRACKING
-    );
-    await updateDoc(doc(db, 'orders', order.orderId), {
+    await updateDoc(orderRef, {
       status: nextStatus,
       trackingCode: resolvedTracking,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
+    const code =
+      error && typeof error === 'object' && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+    // Compatibility fallback when Firebase Console still has older rules requiring packed -> shipped -> delivered
+    if (order.status === 'packed' && nextStatus === 'delivered' && code === 'permission-denied') {
+      try {
+        await updateDoc(orderRef, {
+          status: 'shipped',
+          trackingCode: resolvedTracking,
+          updatedAt: serverTimestamp(),
+        });
+        await updateDoc(orderRef, {
+          status: 'delivered',
+          trackingCode: resolvedTracking,
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      } catch (fallbackError) {
+        handleFirestoreError(fallbackError, OperationType.UPDATE, path);
+      }
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }

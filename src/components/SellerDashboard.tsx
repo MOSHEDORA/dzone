@@ -7,6 +7,7 @@ import {
   BellRing,
   Bike,
   Check,
+  CheckCircle2,
   Download,
   Edit3,
   ImagePlus,
@@ -67,6 +68,8 @@ import {
   fetchReviews,
   fetchSellerScores,
   recordOrderCancellation,
+  updateDeliveryDispatchStage,
+  updateReturnRequestStatus,
 } from '../lib/commerceOpsClient';
 import {
   CATEGORY_TILES,
@@ -115,20 +118,38 @@ import { SellerReturnsTab } from './SellerReturnsTab';
 import { SellerReviewsScoreTab } from './SellerReviewsScoreTab';
 import { SmartImage } from './SmartImage';
 import { VendorNearbyAlertsPanel } from './VendorNearbyAlertsPanel';
+import {
+  readPersistedWorkspaceTab,
+  writePersistedWorkspaceTab,
+} from '../lib/sessionState';
 
 type SellerTab =
   | 'overview'
   | 'nearby'
   | 'orders'
+  | 'delivery'
   | 'returns'
   | 'reviews'
   | 'catalog'
   | 'accounts'
   | 'settings';
 
+const VALID_SELLER_TABS: readonly SellerTab[] = [
+  'overview',
+  'nearby',
+  'orders',
+  'delivery',
+  'returns',
+  'reviews',
+  'catalog',
+  'accounts',
+  'settings',
+];
+
 interface SellerDashboardProps {
   firebaseUser: User | null;
   sellerStore: SellerStore | null;
+  loadingStore?: boolean;
   payoutAccount: SellerPayoutAccount | null;
   sellerProducts: Product[];
   sellerOrders: Order[];
@@ -172,6 +193,7 @@ const NEXT_ORDER_TRANSITION: Partial<Record<OrderStatus, { next: OrderStatus; la
 export function SellerDashboard({
   firebaseUser,
   sellerStore,
+  loadingStore = false,
   payoutAccount,
   sellerProducts,
   sellerOrders,
@@ -182,7 +204,15 @@ export function SellerDashboard({
   onSignOut,
   onNotify,
 }: SellerDashboardProps) {
-  const [activeTab, setActiveTab] = useState<SellerTab>('overview');
+  const [activeTab, setActiveTab] = useState<SellerTab>(() => {
+    const saved = readPersistedWorkspaceTab('sellerTab');
+    return saved && VALID_SELLER_TABS.includes(saved as SellerTab)
+      ? (saved as SellerTab)
+      : 'overview';
+  });
+  useEffect(() => {
+    writePersistedWorkspaceTab('sellerTab', activeTab);
+  }, [activeTab]);
   const [switchingAccount, setSwitchingAccount] = useState(false);
 
   // Orders filter & tracking state
@@ -218,7 +248,13 @@ export function SellerDashboard({
   const [loadingSellerKyc, setLoadingSellerKyc] = useState(true);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [cancellingOrder, setCancellingOrder] = useState(false);
+  const [deliveryFilter, setDeliveryFilter] = useState<
+    'all' | 'ready_for_pickup' | 'picked' | 'taken' | 'delivered' | 'returns'
+  >('all');
+  const [deliverySearch, setDeliverySearch] = useState('');
+  const [busyDispatchId, setBusyDispatchId] = useState<string | null>(null);
   const syncedFirestoreRef = useRef<Set<string>>(new Set());
+  const syncedPackedDispatchRef = useRef<Set<string>>(new Set());
 
   // Catalog form state
   const [showProductForm, setShowProductForm] = useState(false);
@@ -237,7 +273,16 @@ export function SellerDashboard({
   const [showAgentModal, setShowAgentModal] = useState(false);
   const [showRegisterCategoryModal, setShowRegisterCategoryModal] = useState(false);
   const [extraRegisteredCats, setExtraRegisteredCats] = useState<ProductCategory[]>([]);
-  const [selectedStockCategory, setSelectedStockCategory] = useState<'all' | ProductCategory>('all');
+  const [selectedStockCategory, setSelectedStockCategory] = useState<'all' | ProductCategory>(() => {
+    const saved = readPersistedWorkspaceTab('sellerStockCategory');
+    if (saved && (saved === 'all' || (VALID_CATEGORIES as readonly string[]).includes(saved))) {
+      return saved as 'all' | ProductCategory;
+    }
+    return 'all';
+  });
+  useEffect(() => {
+    writePersistedWorkspaceTab('sellerStockCategory', selectedStockCategory);
+  }, [selectedStockCategory]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Payout account & withdrawal state (real user data only)
@@ -336,26 +381,29 @@ export function SellerDashboard({
     }
   }, [sellerStore]);
 
-  const loadSellerOps = useCallback(async () => {
-    if (!firebaseUser) return;
-    setLoadingSellerOps(true);
-    try {
-      const [dispatches, cancellations, reviews, scoresMap, returns] = await Promise.all([
-        fetchDeliveryDispatches('seller').catch(() => [] as DeliveryDispatchRecord[]),
-        fetchOrderCancellations('seller').catch(() => [] as OrderCancellationRecord[]),
-        fetchReviews({ sellerId: firebaseUser.uid }).catch(() => [] as CustomerReview[]),
-        fetchSellerScores().catch(() => ({} as Record<string, SellerScoreSummary>)),
-        fetchReturnRequests('seller').catch(() => [] as ReturnReplacementRequest[]),
-      ]);
-      setSellerDispatches(dispatches);
-      setSellerCancellations(cancellations);
-      setSellerReviews(reviews);
-      setSellerScore(scoresMap[firebaseUser.uid] || null);
-      setSellerReturns(returns);
-    } finally {
-      setLoadingSellerOps(false);
-    }
-  }, [firebaseUser]);
+  const loadSellerOps = useCallback(
+    async (silent = false) => {
+      if (!firebaseUser) return;
+      if (!silent) setLoadingSellerOps(true);
+      try {
+        const [dispatches, cancellations, reviews, scoresMap, returns] = await Promise.all([
+          fetchDeliveryDispatches('seller').catch(() => [] as DeliveryDispatchRecord[]),
+          fetchOrderCancellations('seller').catch(() => [] as OrderCancellationRecord[]),
+          fetchReviews({ sellerId: firebaseUser.uid }).catch(() => [] as CustomerReview[]),
+          fetchSellerScores().catch(() => ({} as Record<string, SellerScoreSummary>)),
+          fetchReturnRequests('seller').catch(() => [] as ReturnReplacementRequest[]),
+        ]);
+        setSellerDispatches(dispatches);
+        setSellerCancellations(cancellations);
+        setSellerReviews(reviews);
+        setSellerScore(scoresMap[firebaseUser.uid] || null);
+        setSellerReturns(returns);
+      } finally {
+        if (!silent) setLoadingSellerOps(false);
+      }
+    },
+    [firebaseUser]
+  );
 
   const registeredCategories = useMemo<ProductCategory[]>(() => {
     const base = getSellerRegisteredCategories(sellerStore, sellerProducts);
@@ -415,6 +463,9 @@ export function SellerDashboard({
   useEffect(() => {
     if (!firebaseUser || !sellerStore || !isSellerApproved) return;
     void loadSellerOps();
+    const timer = window.setInterval(() => {
+      void loadSellerOps(true);
+    }, 8000);
     const sellerCats = Array.from(
       new Set([
         ...registeredCategories,
@@ -430,6 +481,7 @@ export function SellerDashboard({
       city: sellerStore.city,
       isOnline: true,
     }).catch(() => {});
+    return () => window.clearInterval(timer);
   }, [firebaseUser, sellerStore, sellerProducts, registeredCategories, loadSellerOps, isSellerApproved]);
 
   const dispatchByOrderId = useMemo(() => {
@@ -508,6 +560,65 @@ export function SellerDashboard({
       }
     }
   }, [firebaseUser, sellerStore, sellerOrders, sellerDispatches, dispatchByOrderId]);
+
+  // Auto-sync any packed orders that are not yet in Delivery Boy queue
+  useEffect(() => {
+    if (!firebaseUser || !sellerStore || !isSellerApproved || sellerOrders.length === 0) return;
+    const missingPacked = sellerOrders.filter(
+      (ord) =>
+        ord.status === 'packed' &&
+        !dispatchByOrderId.has(ord.orderId) &&
+        !syncedPackedDispatchRef.current.has(ord.orderId)
+    );
+    if (missingPacked.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      const created: DeliveryDispatchRecord[] = [];
+      for (const ord of missingPacked) {
+        syncedPackedDispatchRef.current.add(ord.orderId);
+        try {
+          const disp = await dispatchPackedOrderToDelivery({
+            sourceType: 'marketplace',
+            orderId: ord.orderId,
+            orderNumber: ord.orderNumber,
+            sellerId: ord.sellerId,
+            storeName: ord.storeName || sellerStore.storeName,
+            pickupCity: sellerStore.city,
+            buyerId: ord.buyerId,
+            buyerName: ord.buyerName,
+            buyerPhone: ord.buyerPhone,
+            shippingAddress: ord.shippingAddress,
+            shippingCity: ord.shippingCity,
+            shippingPostalCode: ord.shippingPostalCode,
+            productId: ord.productId,
+            productTitle: ord.productTitle,
+            productImage: ord.productImage,
+            itemSummary: `${ord.productTitle} (${ord.size} × ${ord.quantity})`,
+            paymentMethod: ord.paymentMethod,
+            totalAmount: ord.totalAmount,
+            trackingCode: ord.trackingCode || `DZX${ord.orderNumber.replace(/^(DZ|DF)-/, '')}`,
+          });
+          created.push(disp);
+        } catch {
+          syncedPackedDispatchRef.current.delete(ord.orderId);
+        }
+      }
+      if (!cancelled && created.length > 0) {
+        setSellerDispatches((prev) => {
+          const seen = new Set(created.map((c) => c.dispatchId));
+          return [...created, ...prev.filter((d) => !seen.has(d.dispatchId))];
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [firebaseUser, sellerStore, isSellerApproved, sellerOrders, dispatchByOrderId]);
+
+  const pendingDispatchesCount = useMemo(
+    () => sellerDispatches.filter((d) => d.stage !== 'delivered').length,
+    [sellerDispatches]
+  );
 
   const pendingReturnsCount = useMemo(
     () => sellerReturns.filter((r) => r.status !== 'completed' && r.status !== 'rejected').length,
@@ -588,6 +699,25 @@ export function SellerDashboard({
       );
     });
   }, [effectiveOrders, orderStatusFilter, orderSearch]);
+
+  if (firebaseUser && loadingStore && !sellerStore) {
+    return (
+      <main className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <div className="bg-white border border-[#E7E3DC] p-8 sm:p-10 text-center space-y-3">
+          <RefreshCw className="w-7 h-7 text-[#9E1B32] animate-spin mx-auto" />
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#9E1B32]">
+            Restoring Seller Hub
+          </p>
+          <h2 className="font-editorial text-2xl font-semibold text-[#171514]">
+            Loading your Seller Store &amp; verification status...
+          </h2>
+          <p className="text-xs text-[#6A625A]">
+            Please wait a moment while we resume where you left off.
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   if (!firebaseUser || !sellerStore) {
     return (
@@ -1034,12 +1164,54 @@ export function SellerDashboard({
     }));
   };
 
+  const handleSyncPackedToDelivery = async (order: Order) => {
+    setUpdatingOrderId(order.orderId);
+    try {
+      const tracking =
+        trackingDrafts[order.orderId] ||
+        order.trackingCode ||
+        `DZX${order.orderNumber.replace(/^(DZ|DF)-/, '')}`;
+      const disp = await dispatchPackedOrderToDelivery({
+        sourceType: 'marketplace',
+        orderId: order.orderId,
+        orderNumber: order.orderNumber,
+        sellerId: order.sellerId,
+        storeName: order.storeName || sellerStore.storeName,
+        pickupCity: sellerStore.city,
+        buyerId: order.buyerId,
+        buyerName: order.buyerName,
+        buyerPhone: order.buyerPhone,
+        shippingAddress: order.shippingAddress,
+        shippingCity: order.shippingCity,
+        shippingPostalCode: order.shippingPostalCode,
+        productId: order.productId,
+        productTitle: order.productTitle,
+        productImage: order.productImage,
+        itemSummary: `${order.productTitle} (${order.size} × ${order.quantity})`,
+        paymentMethod: order.paymentMethod,
+        totalAmount: order.totalAmount,
+        trackingCode: tracking,
+      });
+      setSellerDispatches((prev) => [
+        disp,
+        ...prev.filter((d) => d.dispatchId !== disp.dispatchId),
+      ]);
+      onNotify(`Order ${order.orderNumber} sent to Delivery Boy Page.`);
+      setActiveTab('delivery');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to send to Delivery Boy.');
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  };
+
   const handleAdvanceOrder = async (order: Order, nextStatus: OrderStatus) => {
     setUpdatingOrderId(order.orderId);
     try {
       const defaultTracking =
-        nextStatus === 'shipped' || nextStatus === 'packed'
+        nextStatus === 'shipped' || nextStatus === 'packed' || nextStatus === 'delivered'
           ? trackingDrafts[order.orderId] ||
+            order.trackingCode ||
             `DZX${order.orderNumber.replace(/^(DZ|DF)-/, '')}`
           : trackingDrafts[order.orderId];
       await advanceOrderStatusBySeller(order, nextStatus, defaultTracking);
@@ -1072,16 +1244,149 @@ export function SellerDashboard({
             ...prev.filter((d) => d.dispatchId !== disp.dispatchId),
           ]);
           onNotify(
-            `Order ${order.orderNumber} packed & automatically routed to the Delivery Boy queue.`
+            `Order ${order.orderNumber} packed & sent to Delivery Boy queue.`
           );
         } catch {
           onNotify(`Order ${order.orderNumber} marked packed.`);
         }
+      } else if (nextStatus === 'shipped') {
+        try {
+          let disp = dispatchByOrderId.get(order.orderId);
+          if (!disp) {
+            disp = await dispatchPackedOrderToDelivery({
+              sourceType: 'marketplace',
+              orderId: order.orderId,
+              orderNumber: order.orderNumber,
+              sellerId: order.sellerId,
+              storeName: order.storeName || sellerStore.storeName,
+              pickupCity: sellerStore.city,
+              buyerId: order.buyerId,
+              buyerName: order.buyerName,
+              buyerPhone: order.buyerPhone,
+              shippingAddress: order.shippingAddress,
+              shippingCity: order.shippingCity,
+              shippingPostalCode: order.shippingPostalCode,
+              productId: order.productId,
+              productTitle: order.productTitle,
+              productImage: order.productImage,
+              itemSummary: `${order.productTitle} (${order.size} × ${order.quantity})`,
+              paymentMethod: order.paymentMethod,
+              totalAmount: order.totalAmount,
+              trackingCode: defaultTracking,
+            });
+          }
+          if (disp.stage !== 'taken' && disp.stage !== 'delivered') {
+            const updatedDisp = await updateDeliveryDispatchStage(disp.dispatchId, 'taken', {
+              deliveryNote: 'Dispatched by Seller for delivery',
+              trackingCode: defaultTracking,
+            });
+            setSellerDispatches((prev) => [
+              updatedDisp,
+              ...prev.filter((d) => d.dispatchId !== updatedDisp.dispatchId),
+            ]);
+          }
+        } catch {
+          // Non-fatal if dispatch sync fails
+        }
+        onNotify(`Order ${order.orderNumber} dispatched & updated on Delivery Boy Page.`);
+      } else if (nextStatus === 'delivered') {
+        try {
+          let disp = dispatchByOrderId.get(order.orderId);
+          if (!disp) {
+            disp = await dispatchPackedOrderToDelivery({
+              sourceType: 'marketplace',
+              orderId: order.orderId,
+              orderNumber: order.orderNumber,
+              sellerId: order.sellerId,
+              storeName: order.storeName || sellerStore.storeName,
+              pickupCity: sellerStore.city,
+              buyerId: order.buyerId,
+              buyerName: order.buyerName,
+              buyerPhone: order.buyerPhone,
+              shippingAddress: order.shippingAddress,
+              shippingCity: order.shippingCity,
+              shippingPostalCode: order.shippingPostalCode,
+              productId: order.productId,
+              productTitle: order.productTitle,
+              productImage: order.productImage,
+              itemSummary: `${order.productTitle} (${order.size} × ${order.quantity})`,
+              paymentMethod: order.paymentMethod,
+              totalAmount: order.totalAmount,
+              trackingCode: defaultTracking,
+            });
+          }
+          if (disp.stage !== 'delivered') {
+            const updatedDisp = await updateDeliveryDispatchStage(disp.dispatchId, 'delivered', {
+              deliveryNote: 'Marked delivered by Seller',
+              trackingCode: defaultTracking,
+            });
+            setSellerDispatches((prev) => [
+              updatedDisp,
+              ...prev.filter((d) => d.dispatchId !== updatedDisp.dispatchId),
+            ]);
+          }
+        } catch {
+          // Firestore order status is already delivered
+        }
+        onNotify(`Order ${order.orderNumber} marked Delivered! Buyer & Delivery Page synced.`);
+        void loadSellerOps(true);
       } else {
         onNotify(`Order ${order.orderNumber} updated to ${nextStatus}.`);
       }
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : formatAuthError(err));
     } finally {
       setUpdatingOrderId(null);
+    }
+  };
+
+  const handleSellerMarkDispatchDelivered = async (disp: DeliveryDispatchRecord) => {
+    setBusyDispatchId(disp.dispatchId);
+    try {
+      if (disp.sourceType === 'marketplace') {
+        const ord = sellerOrders.find((o) => o.orderId === disp.orderId);
+        if (ord && ord.status !== 'delivered' && ord.status !== 'cancelled') {
+          await handleAdvanceOrder(ord, 'delivered');
+          return;
+        }
+      }
+      if (disp.sourceType === 'replacement' && disp.returnRequestId) {
+        const res = await updateReturnRequestStatus(
+          disp.returnRequestId,
+          'completed',
+          'Replacement order marked delivered by Seller.'
+        );
+        setSellerReturns((prev) =>
+          prev.map((r) => (r.requestId === res.request.requestId ? res.request : r))
+        );
+        if (res.dispatch) {
+          setSellerDispatches((prev) =>
+            prev.map((d) => (d.dispatchId === res.dispatch!.dispatchId ? res.dispatch! : d))
+          );
+        }
+        onNotify(`Replacement ${disp.orderNumber} marked Delivered & Completed.`);
+        void loadSellerOps(true);
+        return;
+      }
+      const updated = await updateDeliveryDispatchStage(disp.dispatchId, 'delivered', {
+        deliveryNote:
+          disp.sourceType === 'return_pickup'
+            ? 'Return item received by Seller & completed'
+            : 'Marked delivered by Seller',
+      });
+      setSellerDispatches((prev) =>
+        prev.map((d) => (d.dispatchId === updated.dispatchId ? updated : d))
+      );
+      onNotify(
+        disp.sourceType === 'return_pickup'
+          ? `Return pickup ${disp.orderNumber} received & closed.`
+          : `Shipment ${disp.orderNumber} marked Delivered.`
+      );
+      void loadSellerOps(true);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to mark delivery completed.');
+    } finally {
+      setBusyDispatchId(null);
     }
   };
 
@@ -1217,6 +1522,12 @@ export function SellerDashboard({
     { id: 'nearby', label: 'Nearby Order Alerts', icon: BellRing },
     { id: 'orders', label: 'Orders & Dispatch', icon: Truck, count: analytics.activeOrdersCount },
     {
+      id: 'delivery',
+      label: 'Delivery Boy Page',
+      icon: Bike,
+      count: pendingDispatchesCount,
+    },
+    {
       id: 'returns',
       label: 'Refunds & Replacements',
       icon: RotateCcw,
@@ -1232,6 +1543,7 @@ export function SellerDashboard({
     overview: 'Sales Overview',
     nearby: 'Nearby Order Alerts & Store Location',
     orders: 'Orders & Dispatch',
+    delivery: 'Delivery Boy Page',
     returns: 'Refunds & Replacements',
     reviews: 'Customer Reviews & Seller Score',
     catalog: 'Catalog & Stock',
@@ -1851,6 +2163,39 @@ export function SellerDashboard({
                               </motion.button>
                             )}
 
+                            {ord.status === 'packed' && (
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.97 }}
+                                disabled={updatingOrderId === ord.orderId}
+                                onClick={() => void handleAdvanceOrder(ord, 'delivered')}
+                                className="gloss-btn min-h-[44px] flex-1 sm:flex-initial px-4 py-2 text-xs font-medium bg-[#16A34A] hover:bg-[#15803D] text-white inline-flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-60 cursor-pointer"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {updatingOrderId === ord.orderId ? 'Updating...' : 'Mark Delivered'}
+                                </span>
+                              </motion.button>
+                            )}
+
+                            {(ord.status === 'packed' || ord.status === 'shipped') && (
+                              <button
+                                type="button"
+                                disabled={updatingOrderId === ord.orderId}
+                                onClick={() =>
+                                  dispatch
+                                    ? setActiveTab('delivery')
+                                    : void handleSyncPackedToDelivery(ord)
+                                }
+                                className="min-h-[44px] px-3.5 py-2 text-xs font-medium border border-[#DCD5CA] hover:border-[#171514] text-[#171514] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
+                              >
+                                <Bike className="w-3.5 h-3.5 text-[#9E1B32]" />
+                                <span>
+                                  {dispatch ? 'Delivery Boy Page →' : 'Send to Delivery Boy'}
+                                </span>
+                              </button>
+                            )}
+
                             {(ord.status === 'placed' || ord.status === 'confirmed') && (
                               <motion.button
                                 type="button"
@@ -1871,18 +2216,335 @@ export function SellerDashboard({
               </GlossyViewTransition>
             )}
 
+            {/* ================= TAB 2A: SELLER DELIVERY BOY PAGE ================= */}
+            {activeTab === 'delivery' && (
+              <GlossyViewTransition key="seller-delivery" className="space-y-5">
+                {(() => {
+                  const counts = {
+                    total: sellerDispatches.length,
+                    ready: sellerDispatches.filter((d) => d.stage === 'ready_for_pickup').length,
+                    picked: sellerDispatches.filter((d) => d.stage === 'picked').length,
+                    taken: sellerDispatches.filter((d) => d.stage === 'taken').length,
+                    delivered: sellerDispatches.filter((d) => d.stage === 'delivered').length,
+                    returns: sellerDispatches.filter(
+                      (d) => d.sourceType === 'return_pickup' || d.sourceType === 'replacement'
+                    ).length,
+                  };
+                  const q = deliverySearch.trim().toLowerCase();
+                  const filteredDispatches = sellerDispatches.filter((d) => {
+                    if (deliveryFilter === 'returns') {
+                      if (d.sourceType !== 'return_pickup' && d.sourceType !== 'replacement') {
+                        return false;
+                      }
+                    } else if (deliveryFilter !== 'all' && d.stage !== deliveryFilter) {
+                      return false;
+                    }
+                    if (!q) return true;
+                    return (
+                      d.orderNumber.toLowerCase().includes(q) ||
+                      d.trackingCode.toLowerCase().includes(q) ||
+                      d.buyerName.toLowerCase().includes(q) ||
+                      d.productTitle.toLowerCase().includes(q) ||
+                      d.shippingCity.toLowerCase().includes(q)
+                    );
+                  });
+
+                  const steps: { id: 'ready_for_pickup' | 'picked' | 'taken' | 'delivered'; label: string }[] = [
+                    { id: 'ready_for_pickup', label: 'Packed' },
+                    { id: 'picked', label: 'Picked' },
+                    { id: 'taken', label: 'Taken' },
+                    { id: 'delivered', label: 'Delivered' },
+                  ];
+
+                  return (
+                    <>
+                      <div className="bg-white border border-[#E7E3DC] p-5 sm:p-6">
+                        <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[#EFECE6]">
+                          <div>
+                            <p className="text-xs font-medium text-[#9E1B32] inline-flex items-center gap-1.5">
+                              <Bike className="w-3.5 h-3.5 shrink-0" />
+                              <span>Live Packed &amp; Rider Delivery Queue</span>
+                            </p>
+                            <h2 className="font-editorial text-2xl font-semibold text-[#171514] mt-1">
+                              Delivery Boy Page
+                            </h2>
+                            <p className="text-xs sm:text-sm text-[#57524C] mt-1 max-w-2xl">
+                              Every order marked <strong>Packed</strong> or return/replacement pickup
+                              appears here immediately. Track Delivery Boy progress or click{' '}
+                              <strong>Mark Delivered</strong> directly when handed over.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={loadingSellerOps}
+                            onClick={() => void loadSellerOps()}
+                            className="min-h-[40px] px-3.5 border border-[#DCD5CA] hover:border-[#171514] bg-white text-xs font-medium text-[#171514] inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                          >
+                            <RefreshCw
+                              className={`w-3.5 h-3.5 ${loadingSellerOps ? 'animate-spin' : ''}`}
+                            />
+                            <span>Refresh</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
+                          <div className="border-r border-[#EFECE6] pr-3">
+                            <p className="text-xs text-[#6A625A]">Ready for Pickup</p>
+                            <p className="text-2xl font-mono font-semibold tabular-nums text-[#9E1B32] mt-1">
+                              {counts.ready}
+                            </p>
+                          </div>
+                          <div className="border-r border-[#EFECE6] pr-3">
+                            <p className="text-xs text-[#6A625A]">Picked / Out</p>
+                            <p className="text-2xl font-mono font-semibold tabular-nums text-[#D97706] mt-1">
+                              {counts.picked + counts.taken}
+                            </p>
+                          </div>
+                          <div className="border-r border-[#EFECE6] pr-3">
+                            <p className="text-xs text-[#6A625A]">Delivered</p>
+                            <p className="text-2xl font-mono font-semibold tabular-nums text-[#16A34A] mt-1">
+                              {counts.delivered}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-xs text-[#6A625A]">Returns &amp; Replacements</p>
+                            <p className="text-2xl font-mono font-semibold tabular-nums text-[#171514] mt-1">
+                              {counts.returns}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-white border border-[#E7E3DC] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div className="flex items-center gap-1 p-1 bg-[#F3EFEA] overflow-x-auto no-scrollbar">
+                          {(
+                            [
+                              { id: 'all', label: `All (${counts.total})` },
+                              { id: 'ready_for_pickup', label: `Ready (${counts.ready})` },
+                              { id: 'picked', label: `Picked (${counts.picked})` },
+                              { id: 'taken', label: `Taken (${counts.taken})` },
+                              { id: 'delivered', label: `Delivered (${counts.delivered})` },
+                              { id: 'returns', label: `Returns (${counts.returns})` },
+                            ] as const
+                          ).map((f) => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => setDeliveryFilter(f.id)}
+                              className={`px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                                deliveryFilter === f.id
+                                  ? 'bg-white text-[#171514] shadow-xs'
+                                  : 'text-[#57524C] hover:text-[#171514]'
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          type="search"
+                          value={deliverySearch}
+                          onChange={(e) => setDeliverySearch(e.target.value)}
+                          placeholder="Search order #, tracking, buyer, city..."
+                          className="w-full lg:w-72 min-h-[40px] px-3.5 text-xs sm:text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                        />
+                      </div>
+
+                      {filteredDispatches.length === 0 ? (
+                        <div className="bg-white border border-[#E7E3DC] py-14 px-6 text-center space-y-2">
+                          <Bike className="w-9 h-9 text-[#C5BCB0] mx-auto stroke-[1.4]" />
+                          <h3 className="text-lg font-semibold text-[#171514]">
+                            No deliveries in this filter
+                          </h3>
+                          <p className="text-xs sm:text-sm text-[#6A625A] max-w-md mx-auto">
+                            Mark any confirmed order as <strong>Packed</strong> in Orders &amp;
+                            Dispatch or approve a return pickup to send it straight here and to the
+                            Delivery Boy queue.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          {filteredDispatches.map((disp) => {
+                            const isDelivered = disp.stage === 'delivered';
+                            const stepIdx = steps.findIndex((s) => s.id === disp.stage);
+                            const isReturn =
+                              disp.sourceType === 'return_pickup' ||
+                              disp.sourceType === 'replacement';
+
+                            return (
+                              <GlossySurface
+                                key={disp.dispatchId}
+                                className="bg-white border border-[#E7E3DC] p-4 sm:p-5 space-y-4"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#F2EFE9] text-xs text-[#6A625A]">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <span className="font-mono font-semibold text-[#171514]">
+                                      {disp.orderNumber}
+                                    </span>
+                                    <span>·</span>
+                                    <span
+                                      className={
+                                        isReturn
+                                          ? 'text-[#9E1B32] font-semibold'
+                                          : 'text-[#4A453F] font-medium'
+                                      }
+                                    >
+                                      {disp.sourceType === 'return_pickup'
+                                        ? 'Return Pickup'
+                                        : disp.sourceType === 'replacement'
+                                          ? 'Replacement Delivery'
+                                          : 'Seller Parcel'}
+                                    </span>
+                                    <span>·</span>
+                                    <span className="font-mono text-[#171514]">
+                                      Ref: {disp.trackingCode}
+                                    </span>
+                                  </div>
+                                  <span
+                                    className={`font-semibold ${
+                                      isDelivered
+                                        ? 'text-[#16A34A]'
+                                        : disp.stage === 'taken'
+                                          ? 'text-[#9E1B32]'
+                                          : 'text-[#171514]'
+                                    }`}
+                                  >
+                                    {disp.stage === 'ready_for_pickup'
+                                      ? 'Queued for Delivery Boy'
+                                      : disp.stage === 'picked'
+                                        ? 'Picked from Seller'
+                                        : disp.stage === 'taken'
+                                          ? 'Taken · Out for Delivery'
+                                          : 'Delivered'}
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                                  <div className="flex gap-3.5 min-w-0">
+                                    {disp.productImage ? (
+                                      <div className="w-16 h-20 bg-[#F4F0EA] shrink-0 overflow-hidden">
+                                        <SmartImage
+                                          src={disp.productImage}
+                                          alt={disp.productTitle}
+                                          className="w-full h-full object-cover"
+                                        />
+                                      </div>
+                                    ) : (
+                                      <div className="w-14 h-14 bg-[#FAF6F0] border border-[#E7E3DC] shrink-0 flex items-center justify-center text-[#9E1B32]">
+                                        <Package className="w-5 h-5" />
+                                      </div>
+                                    )}
+                                    <div className="min-w-0 space-y-1 text-xs">
+                                      <h3 className="text-sm sm:text-base font-semibold text-[#171514]">
+                                        {disp.productTitle}
+                                      </h3>
+                                      <p className="text-[#57524C]">
+                                        {disp.itemSummary} ·{' '}
+                                        <span className="font-mono font-semibold text-[#171514]">
+                                          {formatINR(disp.totalAmount)}
+                                        </span>{' '}
+                                        · {disp.paymentMethod}
+                                      </p>
+                                      <p className="text-[#6A625A]">
+                                        Customer: <strong className="text-[#171514]">{disp.buyerName}</strong>{' '}
+                                        ({disp.buyerPhone}) — {disp.shippingAddress},{' '}
+                                        {disp.shippingCity} {disp.shippingPostalCode}
+                                      </p>
+                                      <p className="text-[#4A453F]">
+                                        Delivery Boy:{' '}
+                                        <strong>
+                                          {disp.deliveryBoyName || 'Waiting for rider pickup'}
+                                        </strong>
+                                        {disp.deliveryNote ? ` · ${disp.deliveryNote}` : ''}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                    {!isDelivered ? (
+                                      <motion.button
+                                        type="button"
+                                        whileTap={{ scale: 0.97 }}
+                                        disabled={
+                                          busyDispatchId === disp.dispatchId ||
+                                          updatingOrderId === disp.orderId
+                                        }
+                                        onClick={() => void handleSellerMarkDispatchDelivered(disp)}
+                                        className="gloss-btn min-h-[42px] px-4 bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                                      >
+                                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                        <span>
+                                          {busyDispatchId === disp.dispatchId ||
+                                          updatingOrderId === disp.orderId
+                                            ? 'Updating...'
+                                            : disp.sourceType === 'return_pickup'
+                                              ? 'Mark Return Received'
+                                              : 'Mark Delivered'}
+                                        </span>
+                                      </motion.button>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16A34A]">
+                                        <CheckCircle2 className="w-4 h-4" />
+                                        <span>Delivered</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-4 gap-2 pt-3 border-t border-[#F4F0EA]">
+                                  {steps.map((st, idx) => {
+                                    const reached = idx <= stepIdx;
+                                    return (
+                                      <div key={st.id} className="space-y-1">
+                                        <div className="h-1.5 w-full bg-[#EAE5DD] overflow-hidden">
+                                          <div
+                                            className={`h-full transition-all duration-300 ${
+                                              reached
+                                                ? isDelivered
+                                                  ? 'w-full bg-[#16A34A]'
+                                                  : 'w-full bg-[#9E1B32]'
+                                                : 'w-0'
+                                            }`}
+                                          />
+                                        </div>
+                                        <p
+                                          className={`text-[11px] truncate ${
+                                            reached
+                                              ? 'text-[#171514] font-medium'
+                                              : 'text-[#9B9389]'
+                                          }`}
+                                        >
+                                          {st.label}
+                                        </p>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </GlossySurface>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </GlossyViewTransition>
+            )}
+
             {/* ================= TAB 2B: REFUNDS & REPLACEMENTS ================= */}
             {activeTab === 'returns' && (
               <GlossyViewTransition key="seller-returns">
                 <SellerReturnsTab
                   requests={sellerReturns}
+                  dispatches={sellerDispatches}
                   loading={loadingSellerOps}
                   onRefresh={loadSellerOps}
+                  onOpenDeliveryPage={() => setActiveTab('delivery')}
                   onUpdated={(updated) => {
                     setSellerReturns((prev) =>
                       prev.map((r) => (r.requestId === updated.requestId ? updated : r))
                     );
-                    void loadSellerOps();
+                    void loadSellerOps(true);
                   }}
                   onNotify={onNotify}
                 />

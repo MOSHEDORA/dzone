@@ -68,6 +68,7 @@ import {
 } from '../lib/suggestionCatalog';
 import { AutocompleteInput, type SuggestionOption } from './AutocompleteInput';
 import { GlossySurface } from './GlossySurface';
+import { OlaRapidoSearchRadar } from './OlaRapidoSearchRadar';
 import { SmartImage } from './SmartImage';
 
 interface BuyerStorefrontProps {
@@ -266,6 +267,10 @@ export function BuyerStorefront({
     userProfile?.postalCode || userProfile?.city || ''
   );
   const [searchingPython, setSearchingPython] = useState(false);
+  const [showSearchRadar, setShowSearchRadar] = useState(false);
+  const [radarScanning, setRadarScanning] = useState(false);
+  const radarTimerRef = useRef<number | null>(null);
+  const radarDismissedRef = useRef(false);
   const [pythonProductResult, setPythonProductResult] =
     useState<PythonSmartSearchResponse | null>(null);
   const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'out_of_stock'>('all');
@@ -289,22 +294,63 @@ export function BuyerStorefront({
   const heroRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    return () => {
+      if (radarTimerRef.current !== null) {
+        window.clearTimeout(radarTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerRadarAnimation = useCallback(() => {
+    if (radarTimerRef.current !== null) {
+      window.clearTimeout(radarTimerRef.current);
+    }
+    radarDismissedRef.current = false;
+    setShowSearchRadar(true);
+    setRadarScanning(true);
+    radarTimerRef.current = window.setTimeout(() => {
+      setRadarScanning(false);
+      radarTimerRef.current = null;
+    }, 1350);
+  }, []);
+
+  useEffect(() => {
+    const clean = searchQuery.trim();
+    if (!clean) {
+      radarDismissedRef.current = false;
+      return;
+    }
+    if (clean.length < 3 || radarDismissedRef.current) return;
+    const timer = window.setTimeout(() => {
+      triggerRadarAnimation();
+    }, 380);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, triggerRadarAnimation]);
+
+  useEffect(() => {
     if (!searchLocation && (userProfile?.postalCode || userProfile?.city)) {
       setSearchLocation(userProfile.postalCode || userProfile.city || '');
     }
   }, [userProfile?.postalCode, userProfile?.city, searchLocation]);
 
-  const handleRunPythonProductSearch = async (e?: FormEvent, scrollAfter = false) => {
+  const handleRunPythonProductSearch = async (
+    e?: FormEvent,
+    scrollAfter = false,
+    queryOverride?: string
+  ) => {
     if (e) e.preventDefault();
-    const q = searchQuery.trim();
+    const q = (queryOverride ?? searchQuery).trim();
     const loc = searchLocation.trim();
     if (!q && !loc) {
       setPythonProductResult(null);
+      setShowSearchRadar(false);
+      setRadarScanning(false);
       return;
     }
     if (scrollAfter) {
       scrollToCatalog();
     }
+    triggerRadarAnimation();
     setSearchingPython(true);
     try {
       const isPin = /^\d{6}$/.test(loc);
@@ -820,15 +866,22 @@ export function BuyerStorefront({
               value={searchQuery}
               onChange={(val) => {
                 setSearchQuery(val);
-                if (!val.trim()) setPythonProductResult(null);
+                if (!val.trim()) {
+                  setPythonProductResult(null);
+                  setShowSearchRadar(false);
+                  setRadarScanning(false);
+                }
               }}
               onSelectOption={(opt) => {
                 if (opt.group === 'Category') {
                   setSearchQuery('');
                   setPythonProductResult(null);
+                  setShowSearchRadar(false);
                   onCategoryChange(opt.value as ProductCategory);
                 } else {
                   setSearchQuery(opt.value);
+                  void handleRunPythonProductSearch(undefined, true, opt.value);
+                  return;
                 }
                 scrollToCatalog();
               }}
@@ -842,6 +895,8 @@ export function BuyerStorefront({
                     onClick={() => {
                       setSearchQuery('');
                       setPythonProductResult(null);
+                      setShowSearchRadar(false);
+                      setRadarScanning(false);
                     }}
                     aria-label="Clear search"
                     className="text-[#8A8178] hover:text-[#171514] p-1 cursor-pointer"
@@ -903,7 +958,7 @@ export function BuyerStorefront({
                 type="button"
                 onClick={() => {
                   setSearchQuery(term);
-                  scrollToCatalog();
+                  void handleRunPythonProductSearch(undefined, true, term);
                 }}
                 className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                   searchQuery.toLowerCase() === term.toLowerCase()
@@ -916,6 +971,31 @@ export function BuyerStorefront({
             ))}
           </div>
         </div>
+
+        {(showSearchRadar || searchingPython || autoDiscovering) &&
+          (searchQuery.trim() || searchLocation.trim()) && (
+            <div className="mt-5">
+              <OlaRapidoSearchRadar
+                mode="product"
+                scanning={radarScanning || searchingPython || autoDiscovering}
+                query={searchQuery}
+                locationLabel={
+                  pythonProductResult?.resolvedLocation?.city ||
+                  searchLocation ||
+                  userProfile?.city ||
+                  'Your Zone'
+                }
+                matchCount={filteredProducts.length}
+                inStockOrOnlineCount={inStockFilteredCount}
+                onRescan={() => void handleRunPythonProductSearch(undefined, false)}
+                onDismiss={() => {
+                  radarDismissedRef.current = true;
+                  setShowSearchRadar(false);
+                  setRadarScanning(false);
+                }}
+              />
+            </div>
+          )}
       </section>
 
       {/* Section 2: All 12 Flipkart + Amazon + Instamart Bubbly Glossy Department Tiles */}
@@ -1023,15 +1103,21 @@ export function BuyerStorefront({
               value={searchQuery}
               onChange={(val) => {
                 setSearchQuery(val);
-                if (!val.trim()) setPythonProductResult(null);
+                if (!val.trim()) {
+                  setPythonProductResult(null);
+                  setShowSearchRadar(false);
+                  setRadarScanning(false);
+                }
               }}
               onSelectOption={(opt) => {
                 if (opt.group === 'Category') {
                   setSearchQuery('');
                   setPythonProductResult(null);
+                  setShowSearchRadar(false);
                   onCategoryChange(opt.value as ProductCategory);
                 } else {
                   setSearchQuery(opt.value);
+                  void handleRunPythonProductSearch(undefined, false, opt.value);
                 }
               }}
               suggestions={productSuggestions.universalSearch}

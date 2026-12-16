@@ -13,6 +13,7 @@ import {
   detectBrowserGps,
   fetchGeoBroadcasts,
   fetchMyVendorLocation,
+  geocodeLocationInput,
   respondToGeoBroadcast,
   upsertVendorLocation,
 } from '../lib/geoDispatchClient';
@@ -63,6 +64,7 @@ export function VendorNearbyAlertsPanel({
 }: VendorNearbyAlertsPanelProps) {
   const [location, setLocation] = useState<VendorLocationProfile | null>(null);
   const [city, setCity] = useState(defaultCity);
+  const [areaName, setAreaName] = useState(defaultAreaName);
   const [postalCode, setPostalCode] = useState(defaultPostalCode);
   const [baseRadiusKm, setBaseRadiusKm] = useState(defaultRadiusKm);
   const [isOnline, setIsOnline] = useState(defaultIsOnline);
@@ -161,18 +163,61 @@ export function VendorNearbyAlertsPanel({
     };
   }, [loadAlerts]);
 
+  const clearStaleCoords = () => {
+    if (hasCoords) {
+      setHasCoords(false);
+      setLat(0);
+      setLng(0);
+    }
+  };
+
+  const handlePinTypedCity = async () => {
+    if (!city.trim() && !areaName.trim() && !postalCode.trim()) {
+      onNotify('Enter your shop City, Area, or PIN code first (e.g. Rajahmundry, 533101).');
+      return;
+    }
+    setLockingGps(true);
+    try {
+      const geo = await geocodeLocationInput({
+        city: city.trim(),
+        areaName: areaName.trim(),
+        postalCode: postalCode.trim(),
+      });
+      if (geo && (Math.abs(geo.lat) > 0.001 || Math.abs(geo.lng) > 0.001)) {
+        setLat(geo.lat);
+        setLng(geo.lng);
+        setHasCoords(true);
+        if (!city.trim() && geo.city) setCity(geo.city);
+        if (!areaName.trim() && geo.areaName) setAreaName(geo.areaName);
+        if (!postalCode.trim() && geo.postalCode) setPostalCode(geo.postalCode);
+        onNotify(
+          `Pinned ${[areaName.trim() || geo.areaName, city.trim() || geo.city, postalCode.trim() || geo.postalCode]
+            .filter(Boolean)
+            .join(', ')} (${geo.lat.toFixed(4)}, ${geo.lng.toFixed(4)}). Click Save to apply.`
+        );
+      } else {
+        onNotify('Click Save to apply your entered City, Area & PIN.');
+      }
+    } catch {
+      onNotify('Click Save to apply your entered City, Area & PIN.');
+    } finally {
+      setLockingGps(false);
+    }
+  };
+
   const handleLockGps = async () => {
     setLockingGps(true);
     try {
       const loc = await detectBrowserGps({
         city,
         postalCode,
-        areaName: defaultAreaName,
+        areaName,
       });
       setLat(loc.lat);
       setLng(loc.lng);
       setHasCoords(true);
       if (loc.city) setCity(loc.city);
+      if (loc.areaName) setAreaName(loc.areaName);
       if (loc.postalCode) setPostalCode(loc.postalCode);
       onNotify(`${loc.message} Save location to apply.`);
     } catch (err) {
@@ -192,7 +237,7 @@ export function VendorNearbyAlertsPanel({
         ownerName,
         categories,
         city: city.trim() || defaultCity || 'Hyderabad',
-        areaName: defaultAreaName,
+        areaName: areaName.trim() || defaultAreaName,
         postalCode: postalCode.trim(),
         lat,
         lng,
@@ -204,6 +249,7 @@ export function VendorNearbyAlertsPanel({
       setLat(saved.lat);
       setLng(saved.lng);
       setHasCoords(saved.hasCoords);
+      if (saved.areaName && !areaName.trim()) setAreaName(saved.areaName);
       if (onLocationSaved) {
         await onLocationSaved(saved);
       }
@@ -292,14 +338,32 @@ export function VendorNearbyAlertsPanel({
           </label>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div>
-            <label className="block text-xs font-medium text-[#4A453F] mb-1">City</label>
+            <label className="block text-xs font-medium text-[#4A453F] mb-1">Shop City *</label>
             <input
               type="text"
               value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="e.g. Hyderabad"
+              onChange={(e) => {
+                setCity(e.target.value);
+                clearStaleCoords();
+              }}
+              placeholder="e.g. Rajahmundry, Kakinada"
+              className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[#4A453F] mb-1">
+              Area / Locality
+            </label>
+            <input
+              type="text"
+              value={areaName}
+              onChange={(e) => {
+                setAreaName(e.target.value);
+                clearStaleCoords();
+              }}
+              placeholder="e.g. Danavaipeta, Main Road"
               className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
             />
           </div>
@@ -308,8 +372,11 @@ export function VendorNearbyAlertsPanel({
             <input
               type="text"
               value={postalCode}
-              onChange={(e) => setPostalCode(e.target.value)}
-              placeholder="e.g. 500081"
+              onChange={(e) => {
+                setPostalCode(e.target.value);
+                clearStaleCoords();
+              }}
+              placeholder="e.g. 533101"
               className="w-full min-h-[40px] px-3 py-2 text-xs font-mono bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
             />
           </div>
@@ -326,20 +393,31 @@ export function VendorNearbyAlertsPanel({
               className="w-full min-h-[40px] px-3 py-2 text-xs font-mono bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
             />
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-1.5">
+            <button
+              type="button"
+              disabled={lockingGps || (!city.trim() && !areaName.trim() && !postalCode.trim())}
+              onClick={() => void handlePinTypedCity()}
+              title="Pin the City / Area / PIN you typed (works from any city)"
+              className="min-h-[40px] flex-1 inline-flex items-center justify-center gap-1 px-2.5 bg-white border border-[#171514] hover:bg-[#171514] hover:text-white text-xs font-medium text-[#171514] disabled:opacity-50 cursor-pointer"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Pin City</span>
+            </button>
             <button
               type="button"
               disabled={lockingGps}
               onClick={() => void handleLockGps()}
-              className="min-h-[40px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 bg-[#FAF9F7] border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium text-[#171514] cursor-pointer"
+              title="Use current device GPS"
+              className="min-h-[40px] inline-flex items-center justify-center gap-1 px-2.5 bg-[#FAF9F7] border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium text-[#171514] cursor-pointer"
             >
               <Crosshair className="w-3.5 h-3.5 text-[#9E1B32]" />
-              <span>{lockingGps ? 'Pinning...' : hasCoords ? 'GPS Pinned' : 'Pin GPS'}</span>
+              <span>GPS</span>
             </button>
             <button
               type="submit"
               disabled={savingLoc}
-              className="min-h-[40px] px-4 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
+              className="min-h-[40px] px-3.5 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
             >
               {savingLoc ? 'Saving...' : 'Save'}
             </button>

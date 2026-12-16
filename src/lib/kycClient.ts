@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   onSnapshot,
   query,
@@ -12,6 +13,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
+import { readCachedKycRecord, writeCachedKycRecord } from './sessionState';
 import type {
   KycProofType,
   KycVendorRole,
@@ -242,7 +244,14 @@ export async function submitVendorKyc(input: {
     });
 
     const kycRef = doc(db, 'vendorKyc', kycId);
-    const existingSnap = await getDoc(kycRef);
+    let existingExists = false;
+    try {
+      const existingSnap = await getDoc(kycRef);
+      existingExists = existingSnap.exists();
+    } catch {
+      // Non-existent doc under strict rules may reject getDoc; proceed with setDoc create
+      existingExists = false;
+    }
 
     const mutablePayload = {
       userEmail,
@@ -266,7 +275,7 @@ export async function submitVendorKyc(input: {
       updatedAt: serverTimestamp(),
     };
 
-    if (existingSnap.exists()) {
+    if (existingExists) {
       await updateDoc(kycRef, mutablePayload);
     } else {
       await setDoc(kycRef, {
@@ -278,7 +287,7 @@ export async function submitVendorKyc(input: {
     }
 
     const nowIso = new Date().toISOString();
-    return {
+    const savedRecord: VendorKycRecord = {
       kycId,
       userId: user.uid,
       userEmail,
@@ -302,6 +311,8 @@ export async function submitVendorKyc(input: {
       submittedAt: nowIso,
       updatedAt: nowIso,
     };
+    writeCachedKycRecord(user.uid, input.vendorRole, savedRecord);
+    return savedRecord;
   } catch (firestoreErr) {
     // Fallback to backend /api/kyc/submit if Firestore rules for vendorKyc are not yet published
     try {
@@ -321,7 +332,10 @@ export async function submitVendorKyc(input: {
       const contentType = res.headers.get('content-type') || '';
       if (res.ok && contentType.includes('application/json')) {
         const data = (await res.json()) as { kyc?: VendorKycRecord };
-        if (data.kyc) return data.kyc;
+        if (data.kyc) {
+          writeCachedKycRecord(user.uid, input.vendorRole, data.kyc);
+          return data.kyc;
+        }
       }
     } catch {
       // Static host (e.g. Vercel) has no Express /api/kyc/submit
@@ -337,6 +351,43 @@ export async function submitVendorKyc(input: {
       ? firestoreErr
       : new Error('Unable to upload Government Proof.');
   }
+}
+
+function getKycTimestampMs(rec: VendorKycRecord): number {
+  return Math.max(
+    Date.parse(rec.reviewedAt || '') || 0,
+    Date.parse(rec.updatedAt || '') || 0,
+    Date.parse(rec.submittedAt || '') || 0
+  );
+}
+
+function pickBestKycRecord(
+  a: VendorKycRecord | null | undefined,
+  b: VendorKycRecord | null | undefined
+): VendorKycRecord | null {
+  if (!a) return b ?? null;
+  if (!b) return a;
+
+  // Prefer verified status unless the other record is a strictly newer review decision
+  // or a brand-new resubmission uploaded well after approval.
+  if (a.status === 'verified' && b.status !== 'verified') {
+    const aRef = Date.parse(a.reviewedAt || a.updatedAt || '') || 0;
+    const bRef =
+      b.status === 'rejected'
+        ? Date.parse(b.reviewedAt || b.updatedAt || '') || 0
+        : Date.parse(b.submittedAt || '') || 0;
+    return bRef > aRef + 5_000 ? b : a;
+  }
+  if (b.status === 'verified' && a.status !== 'verified') {
+    const bRef = Date.parse(b.reviewedAt || b.updatedAt || '') || 0;
+    const aRef =
+      a.status === 'rejected'
+        ? Date.parse(a.reviewedAt || a.updatedAt || '') || 0
+        : Date.parse(a.submittedAt || '') || 0;
+    return aRef > bRef + 5_000 ? a : b;
+  }
+
+  return getKycTimestampMs(b) >= getKycTimestampMs(a) ? b : a;
 }
 
 async function tryFetchLegacyApi<T>(path: string): Promise<T | null> {
@@ -356,53 +407,75 @@ async function tryFetchLegacyApi<T>(path: string): Promise<T | null> {
   }
 }
 
-export async function fetchMyVendorKyc(): Promise<{
+async function getDocFreshOrCached(ref: ReturnType<typeof doc>) {
+  try {
+    return await getDocFromServer(ref);
+  } catch {
+    return await getDoc(ref).catch(() => null);
+  }
+}
+
+export async function fetchMyVendorKyc(uidOverride?: string): Promise<{
   seller: VendorKycRecord | null;
   serviceSupplier: VendorKycRecord | null;
 }> {
-  const user = auth.currentUser;
-  if (!user) {
+  const targetUid = auth.currentUser?.uid || uidOverride || '';
+  if (!targetUid) {
     return { seller: null, serviceSupplier: null };
   }
 
   let seller: VendorKycRecord | null = null;
   let serviceSupplier: VendorKycRecord | null = null;
+  const safeUid = makeSafeIdSegment(targetUid);
 
+  // 1. Direct server-fresh doc lookup by deterministic ID (avoids stale offline cache after Admin approval)
+  const [sellerSnap, supplierSnap] = await Promise.all([
+    getDocFreshOrCached(doc(db, 'vendorKyc', `${safeUid}_seller`)),
+    getDocFreshOrCached(doc(db, 'vendorKyc', `${safeUid}_service_supplier`)),
+  ]);
+  if (sellerSnap?.exists()) {
+    seller = pickBestKycRecord(
+      seller,
+      mapDocToKycRecord(sellerSnap.data() as Record<string, unknown>)
+    );
+  }
+  if (supplierSnap?.exists()) {
+    serviceSupplier = pickBestKycRecord(
+      serviceSupplier,
+      mapDocToKycRecord(supplierSnap.data() as Record<string, unknown>)
+    );
+  }
+
+  // 2. Collection query by userId (catches any legacy doc with non-deterministic ID)
   try {
     const snap = await getDocs(
-      query(collection(db, 'vendorKyc'), where('userId', '==', user.uid))
+      query(collection(db, 'vendorKyc'), where('userId', '==', targetUid))
     );
     for (const d of snap.docs) {
       const rec = mapDocToKycRecord(d.data() as Record<string, unknown>);
-      if (rec.vendorRole === 'seller') seller = rec;
-      if (rec.vendorRole === 'service_supplier') serviceSupplier = rec;
+      if (rec.vendorRole === 'seller') seller = pickBestKycRecord(seller, rec);
+      if (rec.vendorRole === 'service_supplier') {
+        serviceSupplier = pickBestKycRecord(serviceSupplier, rec);
+      }
     }
   } catch {
-    // Fallback to direct doc lookup by deterministic ID
-    const safeUid = makeSafeIdSegment(user.uid);
-    const [sellerSnap, supplierSnap] = await Promise.all([
-      getDoc(doc(db, 'vendorKyc', `${safeUid}_seller`)).catch(() => null),
-      getDoc(doc(db, 'vendorKyc', `${safeUid}_service_supplier`)).catch(() => null),
-    ]);
-    if (sellerSnap?.exists()) {
-      seller = mapDocToKycRecord(sellerSnap.data() as Record<string, unknown>);
-    }
-    if (supplierSnap?.exists()) {
-      serviceSupplier = mapDocToKycRecord(supplierSnap.data() as Record<string, unknown>);
+    // Non-blocking: direct doc lookup & backend fallback still apply
+  }
+
+  // 3. Always merge with backend /api/kyc/me so approvals saved on backend are never ignored
+  const legacy = await tryFetchLegacyApi<{
+    seller?: VendorKycRecord | null;
+    serviceSupplier?: VendorKycRecord | null;
+  }>('/api/kyc/me');
+  if (legacy) {
+    if (legacy.seller) seller = pickBestKycRecord(seller, legacy.seller);
+    if (legacy.serviceSupplier) {
+      serviceSupplier = pickBestKycRecord(serviceSupplier, legacy.serviceSupplier);
     }
   }
 
-  // Optional merge with local Express records if present (never fails on Vercel)
-  if (!seller || !serviceSupplier) {
-    const legacy = await tryFetchLegacyApi<{
-      seller?: VendorKycRecord | null;
-      serviceSupplier?: VendorKycRecord | null;
-    }>('/api/kyc/me');
-    if (legacy) {
-      if (!seller && legacy.seller) seller = legacy.seller;
-      if (!serviceSupplier && legacy.serviceSupplier) serviceSupplier = legacy.serviceSupplier;
-    }
-  }
+  if (seller) writeCachedKycRecord(targetUid, 'seller', seller);
+  if (serviceSupplier) writeCachedKycRecord(targetUid, 'service_supplier', serviceSupplier);
 
   return { seller, serviceSupplier };
 }
@@ -415,38 +488,113 @@ export function subscribeVendorKycByRole(
 ): () => void {
   const safeUid = makeSafeIdSegment(uid);
   const kycRef = doc(db, 'vendorKyc', `${safeUid}_${vendorRole}`);
+  let active = true;
   let settled = false;
+  let firestoreRec: VendorKycRecord | null = null;
+  let authoritativeRec: VendorKycRecord | null = null;
+  let firestoreServerResolved = false;
+  let authoritativeResolved = false;
+
+  const cached = readCachedKycRecord<VendorKycRecord>(uid, vendorRole);
+  let lastEmitted: VendorKycRecord | null = cached;
 
   const markLoaded = () => {
+    if (!active) return;
     if (!settled) {
       settled = true;
       onLoaded?.();
     }
   };
 
+  // If this user is already verified in local session cache, hydrate immediately so refresh
+  // never flashes "Submit Government Proof" while live Firestore + server re-verify in background.
+  if (cached && cached.userId === uid && cached.status === 'verified') {
+    onUpdate(cached);
+    markLoaded();
+  }
+
+  const emitMerged = (allowSettle: boolean) => {
+    if (!active) return;
+    const merged = pickBestKycRecord(firestoreRec, authoritativeRec);
+    if (merged) {
+      lastEmitted = merged;
+      writeCachedKycRecord(uid, vendorRole, merged);
+      onUpdate(merged);
+      markLoaded();
+      return;
+    }
+
+    // Both live sources checked and neither has a record -> clear any stale cache
+    if (firestoreServerResolved && authoritativeResolved) {
+      lastEmitted = null;
+      writeCachedKycRecord(uid, vendorRole, null);
+      onUpdate(null);
+      markLoaded();
+      return;
+    }
+
+    if (allowSettle && !lastEmitted) {
+      onUpdate(null);
+      markLoaded();
+    }
+  };
+
+  // Parallel authoritative check (Firestore server + userId query + Express /api/kyc/me)
+  void fetchMyVendorKyc(uid)
+    .then((res) => {
+      if (!active) return;
+      authoritativeRec = vendorRole === 'seller' ? res.seller : res.serviceSupplier;
+      authoritativeResolved = true;
+      emitMerged(firestoreServerResolved);
+    })
+    .catch(() => {
+      if (!active) return;
+      authoritativeResolved = true;
+      emitMerged(firestoreServerResolved);
+    });
+
   const unsub = onSnapshot(
     kycRef,
+    { includeMetadataChanges: true },
     (snap) => {
+      if (!active) return;
       if (snap.exists()) {
-        onUpdate(mapDocToKycRecord(snap.data() as Record<string, unknown>));
+        firestoreRec = mapDocToKycRecord(snap.data() as Record<string, unknown>);
+        if (!snap.metadata.fromCache) {
+          firestoreServerResolved = true;
+        }
+        // Only settle from cache if already verified; otherwise wait for server or authoritative check
+        if (firestoreRec.status === 'verified' || !snap.metadata.fromCache) {
+          emitMerged(!snap.metadata.fromCache && authoritativeResolved);
+        }
       } else {
-        onUpdate(null);
+        firestoreRec = null;
+        if (!snap.metadata.fromCache) {
+          firestoreServerResolved = true;
+          emitMerged(authoritativeResolved);
+        }
       }
-      markLoaded();
     },
     () => {
-      void fetchMyVendorKyc()
-        .then((res) => {
-          onUpdate(vendorRole === 'seller' ? res.seller : res.serviceSupplier);
-        })
-        .catch(() => {
-          onUpdate(null);
-        })
-        .finally(markLoaded);
+      if (!active) return;
+      firestoreServerResolved = true;
+      emitMerged(authoritativeResolved);
     }
   );
 
-  return unsub;
+  // Safety guard so slow/offline networks never hang the loading spinner indefinitely
+  const fallbackTimer = window.setTimeout(() => {
+    if (!active || settled) return;
+    firestoreServerResolved = true;
+    authoritativeResolved = true;
+    emitMerged(true);
+  }, 4500);
+
+  return () => {
+    active = false;
+    window.clearTimeout(fallbackTimer);
+    unsub();
+  };
 }
 
 export function subscribePendingKycCount(onUpdate: (count: number) => void): () => void {
@@ -474,24 +622,29 @@ export async function fetchAllKycSubmissions(): Promise<VendorKycRecord[]> {
   const byKey = new Map<string, VendorKycRecord>();
   let firestoreError: unknown = null;
 
+  const upsertMerged = (rec: VendorKycRecord) => {
+    const mergeKey =
+      rec.userId && rec.vendorRole ? `${rec.userId}_${rec.vendorRole}` : rec.kycId;
+    const prev = byKey.get(mergeKey);
+    const best = pickBestKycRecord(prev, rec);
+    if (best) byKey.set(mergeKey, best);
+  };
+
   // Primary source: Firestore (works on Vercel, localhost, and AI Studio)
   try {
     const snap = await getDocs(collection(db, 'vendorKyc'));
     for (const d of snap.docs) {
-      const rec = mapDocToKycRecord(d.data() as Record<string, unknown>);
-      byKey.set(rec.kycId || d.id, rec);
+      upsertMerged(mapDocToKycRecord(d.data() as Record<string, unknown>));
     }
   } catch (err) {
     firestoreError = err;
   }
 
-  // Optional merge with any legacy local Express submissions (never blocks Vercel)
+  // Merge with backend Express submissions (never blocks Vercel)
   const legacy = await tryFetchLegacyApi<{ submissions?: VendorKycRecord[] }>('/api/kyc/submissions');
   if (legacy?.submissions) {
     for (const item of legacy.submissions) {
-      if (!byKey.has(item.kycId)) {
-        byKey.set(item.kycId, item);
-      }
+      upsertMerged(item);
     }
   } else if (firestoreError && byKey.size === 0) {
     const code = (firestoreError as { code?: string })?.code || '';
@@ -510,58 +663,121 @@ export async function fetchAllKycSubmissions(): Promise<VendorKycRecord[]> {
   );
 }
 
+async function syncReviewToBackend(
+  kycId: string,
+  status: Extract<KycVerificationStatus, 'verified' | 'rejected'>,
+  reviewNote: string,
+  meta?: VendorKycRecord | null
+): Promise<VendorKycRecord | null> {
+  try {
+    const user = auth.currentUser;
+    if (!user) return null;
+    const token = await user.getIdToken();
+    const res = await fetch(`/api/kyc/${encodeURIComponent(kycId)}/review`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        status,
+        reviewNote,
+        userId: meta?.userId,
+        userEmail: meta?.userEmail,
+        vendorRole: meta?.vendorRole,
+        businessName: meta?.businessName,
+        legalName: meta?.legalName,
+        proofType: meta?.proofType,
+        proofNumberMasked: meta?.proofNumberMasked,
+        secondaryProofType: meta?.secondaryProofType,
+        secondaryProofNumberMasked: meta?.secondaryProofNumberMasked,
+        documentId: meta?.documentId,
+        documentFileName: meta?.documentFileName,
+        documentMimeType: meta?.documentMimeType,
+        documentSizeBytes: meta?.documentSizeBytes,
+        submittedAt: meta?.submittedAt,
+      }),
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) return null;
+    const data = (await res.json()) as { kyc?: VendorKycRecord };
+    return data.kyc || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function reviewVendorKyc(
   kycId: string,
   status: Extract<KycVerificationStatus, 'verified' | 'rejected'>,
-  reviewNote: string
+  reviewNote: string,
+  sourceRecord?: VendorKycRecord
 ): Promise<VendorKycRecord> {
   const user = auth.currentUser;
   if (!user) {
     throw new Error('Please sign in as Admin first.');
   }
 
-  const kycRef = doc(db, 'vendorKyc', kycId);
-  const snap = await getDoc(kycRef);
+  const reviewedAtIso = new Date().toISOString();
+  const reviewerEmail = (user.email || '').trim().slice(0, 160);
+  const cleanNote = reviewNote.trim().slice(0, 500);
 
-  if (snap.exists()) {
-    const reviewedAtIso = new Date().toISOString();
-    const reviewerEmail = (user.email || '').trim().slice(0, 160);
-    const cleanNote = reviewNote.trim().slice(0, 500);
+  const deterministicId =
+    sourceRecord?.userId && sourceRecord?.vendorRole
+      ? `${makeSafeIdSegment(sourceRecord.userId)}_${sourceRecord.vendorRole}`
+      : kycId;
 
-    await updateDoc(kycRef, {
-      status,
-      reviewNote: cleanNote,
-      reviewedByEmail: reviewerEmail,
-      reviewedAt: reviewedAtIso,
-      updatedAt: serverTimestamp(),
-    });
+  // 1. Try updating Firestore first (check both kycId and deterministicId)
+  let firestoreUpdated: VendorKycRecord | null = null;
+  let firestoreErr: unknown = null;
+  const candidateIds = Array.from(new Set([kycId, deterministicId]));
 
-    const current = mapDocToKycRecord(snap.data() as Record<string, unknown>);
-    return {
-      ...current,
-      status,
-      reviewNote: cleanNote,
-      reviewedByEmail: reviewerEmail,
-      reviewedAt: reviewedAtIso,
-      updatedAt: reviewedAtIso,
-    };
+  for (const cid of candidateIds) {
+    try {
+      const kycRef = doc(db, 'vendorKyc', cid);
+      const snap = await getDoc(kycRef);
+      if (snap.exists()) {
+        await updateDoc(kycRef, {
+          status,
+          reviewNote: cleanNote,
+          reviewedByEmail: reviewerEmail,
+          reviewedAt: reviewedAtIso,
+          updatedAt: serverTimestamp(),
+        });
+        const current = mapDocToKycRecord(snap.data() as Record<string, unknown>);
+        firestoreUpdated = {
+          ...current,
+          status,
+          reviewNote: cleanNote,
+          reviewedByEmail: reviewerEmail,
+          reviewedAt: reviewedAtIso,
+          updatedAt: reviewedAtIso,
+        };
+        break;
+      }
+    } catch (err) {
+      firestoreErr = err;
+    }
   }
 
-  // Fallback for legacy Express-only record
-  const token = await user.getIdToken();
-  const res = await fetch(`/api/kyc/${encodeURIComponent(kycId)}/review`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ status, reviewNote }),
-  });
-  const data = (await res.json().catch(() => ({}))) as {
-    kyc?: VendorKycRecord;
-    error?: string;
-  };
-  if (!res.ok || !data.kyc) {
-    throw new Error(data.error || 'Unable to update verification decision.');
+  if (firestoreUpdated) {
+    // Also mirror the decision to backend JSON so both Firestore and /api/kyc/me agree
+    void syncReviewToBackend(firestoreUpdated.kycId, status, cleanNote, firestoreUpdated);
+    if (firestoreUpdated.userId === user.uid) {
+      writeCachedKycRecord(firestoreUpdated.userId, firestoreUpdated.vendorRole, firestoreUpdated);
+    }
+    return firestoreUpdated;
   }
-  return data.kyc;
+
+  // 2. Fallback / primary for Express-stored KYC records
+  const backendUpdated = await syncReviewToBackend(kycId, status, cleanNote, sourceRecord);
+  if (backendUpdated) {
+    if (backendUpdated.userId === user.uid) {
+      writeCachedKycRecord(backendUpdated.userId, backendUpdated.vendorRole, backendUpdated);
+    }
+    return backendUpdated;
+  }
+
+  throw firestoreErr instanceof Error
+    ? firestoreErr
+    : new Error('Unable to update verification decision.');
 }
 
 export async function fetchKycDocumentBlobUrl(documentId: string): Promise<string> {

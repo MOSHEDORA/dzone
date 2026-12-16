@@ -542,7 +542,11 @@ export function CartDrawer({
                           required
                           maxLength={80}
                           value={shippingCity}
-                          onChange={(e) => setShippingCity(e.target.value)}
+                          onChange={(e) => {
+                            setShippingCity(e.target.value);
+                            if (buyerGps.hasGps) setBuyerGps({ lat: 0, lng: 0, hasGps: false });
+                          }}
+                          placeholder="e.g. Rajahmundry, Kakinada"
                           className="w-full min-h-[44px] px-3 py-2 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
                         />
                       </div>
@@ -553,7 +557,11 @@ export function CartDrawer({
                           required
                           maxLength={16}
                           value={shippingPostalCode}
-                          onChange={(e) => setShippingPostalCode(e.target.value)}
+                          onChange={(e) => {
+                            setShippingPostalCode(e.target.value);
+                            if (buyerGps.hasGps) setBuyerGps({ lat: 0, lng: 0, hasGps: false });
+                          }}
+                          placeholder="e.g. 533101"
                           className="w-full min-h-[44px] px-3 py-2 text-sm font-mono border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
                         />
                       </div>

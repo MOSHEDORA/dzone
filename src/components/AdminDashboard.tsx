@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   BarChart3,
+  Bike,
   Briefcase,
   Check,
   Cpu,
@@ -25,7 +26,8 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { fetchDeliveryDispatches } from '../lib/commerceOpsClient';
 import {
   Bar,
   BarChart,
@@ -57,6 +59,7 @@ import {
   VALID_FINANCE_CATEGORIES,
   VALID_FINANCE_TYPES,
   type AccountMode,
+  type DeliveryDispatchRecord,
   type Employee,
   type EmployeeDepartment,
   type EmployeeStatus,
@@ -78,10 +81,34 @@ import {
 } from '../lib/pyModelClient';
 import { AddWithAgentModal } from './AddWithAgentModal';
 import { AdminKycReviewPanel } from './AdminKycReviewPanel';
+import { EmployeeDeliveryDesk } from './EmployeeDeliveryDesk';
 import { GlossySurface, GlossyViewTransition } from './GlossySurface';
 import { InternalPythonModelPanel } from './InternalPythonModelPanel';
+import {
+  readPersistedWorkspaceTab,
+  writePersistedWorkspaceTab,
+} from '../lib/sessionState';
 
-type AdminTab = 'overview' | 'earnings' | 'ledger' | 'users' | 'kyc' | 'employees' | 'pymodel';
+type AdminTab =
+  | 'overview'
+  | 'earnings'
+  | 'ledger'
+  | 'users'
+  | 'kyc'
+  | 'employees'
+  | 'delivery'
+  | 'pymodel';
+
+const VALID_ADMIN_TABS: readonly AdminTab[] = [
+  'overview',
+  'earnings',
+  'ledger',
+  'users',
+  'kyc',
+  'employees',
+  'delivery',
+  'pymodel',
+];
 
 interface AdminDashboardProps {
   firebaseUser: User;
@@ -163,14 +190,46 @@ export function AdminDashboard({
   onSignOut,
   onNotify,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => {
+    const saved = readPersistedWorkspaceTab('adminTab');
+    return saved && VALID_ADMIN_TABS.includes(saved as AdminTab)
+      ? (saved as AdminTab)
+      : 'overview';
+  });
+  useEffect(() => {
+    writePersistedWorkspaceTab('adminTab', activeTab);
+  }, [activeTab]);
   const [switchingAccount, setSwitchingAccount] = useState(false);
   const [pendingKycCount, setPendingKycCount] = useState(0);
+  const [adminDispatches, setAdminDispatches] = useState<DeliveryDispatchRecord[]>([]);
+  const [loadingAdminDispatches, setLoadingAdminDispatches] = useState(false);
+
+  const loadAdminDispatches = useCallback(async (silent = false) => {
+    if (!silent) setLoadingAdminDispatches(true);
+    try {
+      const list = await fetchDeliveryDispatches('all');
+      setAdminDispatches(list);
+    } catch (err) {
+      if (!silent) {
+        onNotify(err instanceof Error ? err.message : 'Unable to load delivery queue.');
+      }
+    } finally {
+      if (!silent) setLoadingAdminDispatches(false);
+    }
+  }, [onNotify]);
 
   useEffect(() => {
     const unsub = subscribePendingKycCount((count) => setPendingKycCount(count));
     return unsub;
   }, []);
+
+  useEffect(() => {
+    void loadAdminDispatches();
+    const timer = window.setInterval(() => {
+      void loadAdminDispatches(true);
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [loadAdminDispatches]);
 
   // Admin email access grant state
   const [newAdminEmail, setNewAdminEmail] = useState('');
@@ -920,6 +979,12 @@ export function AdminDashboard({
       label: 'Employees & Payroll',
       icon: Briefcase,
       count: analytics.activeEmployeesCount,
+    },
+    {
+      id: 'delivery',
+      label: 'Delivery Boy Page',
+      icon: Bike,
+      count: adminDispatches.filter((d) => d.stage !== 'delivered').length,
     },
     {
       id: 'pymodel',
@@ -2673,6 +2738,24 @@ export function AdminDashboard({
                   allSellers={allSellers}
                   allProducts={allProducts}
                   allOrders={allOrders}
+                  onNotify={onNotify}
+                />
+              </GlossyViewTransition>
+            )}
+
+            {/* ==================== TAB: DELIVERY BOY PAGE ==================== */}
+            {activeTab === 'delivery' && (
+              <GlossyViewTransition key="admin-delivery" sweep={false}>
+                <EmployeeDeliveryDesk
+                  dispatches={adminDispatches}
+                  marketplaceOrders={allOrders}
+                  loading={loadingAdminDispatches}
+                  onRefresh={() => loadAdminDispatches(false)}
+                  onDispatchUpdated={(updated) =>
+                    setAdminDispatches((prev) =>
+                      prev.map((d) => (d.dispatchId === updated.dispatchId ? updated : d))
+                    )
+                  }
                   onNotify={onNotify}
                 />
               </GlossyViewTransition>

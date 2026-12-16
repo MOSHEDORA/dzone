@@ -35,8 +35,22 @@ import { EmployeeDeliveryDesk } from './EmployeeDeliveryDesk';
 import { EmployeeSupportDesk } from './EmployeeSupportDesk';
 import { GlossyViewTransition } from './GlossySurface';
 import { InternalPythonModelPanel } from './InternalPythonModelPanel';
+import {
+  readPersistedWorkspaceTab,
+  writePersistedWorkspaceTab,
+} from '../lib/sessionState';
 
 type EmployeeTab = 'desk' | 'app_team' | 'delivery' | 'support' | 'kyc' | 'catalog' | 'pymodel';
+
+const VALID_EMPLOYEE_TABS: readonly EmployeeTab[] = [
+  'desk',
+  'app_team',
+  'delivery',
+  'support',
+  'kyc',
+  'catalog',
+  'pymodel',
+];
 
 const EMPTY_SLA_SUMMARY: SupportSlaSummary = {
   totalTickets: 0,
@@ -80,7 +94,15 @@ export function EmployeePortal({
   onSignOut,
   onNotify,
 }: EmployeePortalProps) {
-  const [activeTab, setActiveTab] = useState<EmployeeTab>('desk');
+  const [activeTab, setActiveTab] = useState<EmployeeTab>(() => {
+    const saved = readPersistedWorkspaceTab('employeeTab');
+    return saved && VALID_EMPLOYEE_TABS.includes(saved as EmployeeTab)
+      ? (saved as EmployeeTab)
+      : 'desk';
+  });
+  useEffect(() => {
+    writePersistedWorkspaceTab('employeeTab', activeTab);
+  }, [activeTab]);
   const [stockFilter, setStockFilter] = useState<'all' | 'out_of_stock' | 'low_stock'>('all');
   const [catalogSearch, setCatalogSearch] = useState('');
   const [switchingAccount, setSwitchingAccount] = useState(false);
@@ -115,17 +137,22 @@ export function EmployeePortal({
     }
   }, [onNotify]);
 
-  const loadDeliveryDesk = useCallback(async () => {
-    setLoadingDelivery(true);
-    try {
-      const list = await fetchDeliveryDispatches('all');
-      setDispatches(list);
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Unable to load delivery queue.');
-    } finally {
-      setLoadingDelivery(false);
-    }
-  }, [onNotify]);
+  const loadDeliveryDesk = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoadingDelivery(true);
+      try {
+        const list = await fetchDeliveryDispatches('all');
+        setDispatches(list);
+      } catch (err) {
+        if (!silent) {
+          onNotify(err instanceof Error ? err.message : 'Unable to load delivery queue.');
+        }
+      } finally {
+        if (!silent) setLoadingDelivery(false);
+      }
+    },
+    [onNotify]
+  );
 
   const loadAppTeamDispatch = useCallback(async () => {
     setLoadingAppTeam(true);
@@ -145,6 +172,7 @@ export function EmployeePortal({
     void loadAppTeamDispatch();
     const timer = window.setInterval(() => {
       void loadAppTeamDispatch();
+      void loadDeliveryDesk(true);
     }, 10000);
     return () => window.clearInterval(timer);
   }, [loadSupportDesk, loadDeliveryDesk, loadAppTeamDispatch]);

@@ -94,6 +94,7 @@ interface ServiceSupplierDashboardProps {
   firebaseUser: User | null;
   userProfile: UserProfile | null;
   providerProfile: ServiceProviderProfile | null;
+  loadingProvider?: boolean;
   incomingAlerts: ServiceAlert[];
   assignedBookings: ServiceBooking[];
   providerOfferings: ServiceOffering[];
@@ -111,6 +112,7 @@ export function ServiceSupplierDashboard({
   firebaseUser,
   userProfile,
   providerProfile,
+  loadingProvider = false,
   incomingAlerts,
   assignedBookings,
   providerOfferings,
@@ -208,18 +210,27 @@ export function ServiceSupplierDashboard({
   const isSupplierApproved = supplierKyc?.status === 'verified';
   const hasValidSupplierKyc = isSupplierApproved;
 
-  const loadDeliveryDispatches = useCallback(async () => {
-    if (!firebaseUser || !hasValidSupplierKyc) return;
-    setLoadingDeliveries(true);
-    try {
-      const list = await fetchDeliveryDispatches('all');
-      setDeliveryDispatches(list);
-    } catch {
-      // Access gated until Admin approves KYC
-    } finally {
-      setLoadingDeliveries(false);
-    }
-  }, [firebaseUser, hasValidSupplierKyc]);
+  const loadDeliveryDispatches = useCallback(
+    async (silent = false) => {
+      if (!firebaseUser || !hasValidSupplierKyc) return;
+      if (!silent) setLoadingDeliveries(true);
+      try {
+        const list = await fetchDeliveryDispatches('all');
+        setDeliveryDispatches(list);
+      } catch (err) {
+        if (!silent) {
+          onNotify(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load Delivery Boy shipments. Verify Admin KYC approval.'
+          );
+        }
+      } finally {
+        if (!silent) setLoadingDeliveries(false);
+      }
+    },
+    [firebaseUser, hasValidSupplierKyc, onNotify]
+  );
 
   useEffect(() => {
     if (!firebaseUser) {
@@ -238,9 +249,12 @@ export function ServiceSupplierDashboard({
   }, [firebaseUser]);
 
   useEffect(() => {
-    if (activeTab === 'delivery' && hasValidSupplierKyc) {
-      void loadDeliveryDispatches();
-    }
+    if (activeTab !== 'delivery' || !hasValidSupplierKyc) return;
+    void loadDeliveryDispatches();
+    const timer = window.setInterval(() => {
+      void loadDeliveryDispatches(true);
+    }, 8000);
+    return () => window.clearInterval(timer);
   }, [activeTab, hasValidSupplierKyc, loadDeliveryDispatches]);
 
   // Auto-sync Service Supplier coordinates & online state to the Geo-Dispatch expanding-radius registry
@@ -406,6 +420,51 @@ export function ServiceSupplierDashboard({
         err instanceof Error
           ? err.message
           : 'Enter your City & PIN code — alerts will match nearby customers automatically.'
+      );
+    } finally {
+      setLocatingGps(false);
+    }
+  };
+
+  const clearStaleCoords = () => {
+    if (coords.hasCoords) {
+      setCoords({ lat: 0, lng: 0, hasCoords: false });
+    }
+  };
+
+  const handlePinEnteredLocation = async () => {
+    const cleanCity = city.trim();
+    const cleanArea = areaName.trim();
+    const cleanPin = postalCode.trim();
+    if (!cleanCity && !cleanArea && !cleanPin) {
+      onNotify('Enter your service City, Area, or PIN code first (e.g. Rajahmundry, 533101).');
+      return;
+    }
+    setLocatingGps(true);
+    try {
+      const geo = await geocodeLocationInput({
+        city: cleanCity,
+        areaName: cleanArea,
+        postalCode: cleanPin,
+      });
+      if (geo && (Math.abs(geo.lat) > 0.001 || Math.abs(geo.lng) > 0.001)) {
+        setCoords({ lat: geo.lat, lng: geo.lng, hasCoords: true });
+        if (!cleanCity && geo.city) setCity(geo.city);
+        if (!cleanArea && geo.areaName) setAreaName(geo.areaName);
+        if (!cleanPin && geo.postalCode) setPostalCode(geo.postalCode);
+        onNotify(
+          `Service location pinned to ${[cleanArea || geo.areaName, cleanCity || geo.city, cleanPin || geo.postalCode]
+            .filter(Boolean)
+            .join(', ')} (${geo.lat.toFixed(4)}, ${geo.lng.toFixed(4)}).`
+        );
+      } else {
+        onNotify(
+          `Location set to ${[cleanArea, cleanCity, cleanPin].filter(Boolean).join(', ')} — coordinates will be resolved automatically on save.`
+        );
+      }
+    } catch {
+      onNotify(
+        `Location set to ${[cleanArea, cleanCity, cleanPin].filter(Boolean).join(', ')}.`
       );
     } finally {
       setLocatingGps(false);
@@ -835,6 +894,25 @@ export function ServiceSupplierDashboard({
     );
   }
 
+  if (loadingProvider && !providerProfile) {
+    return (
+      <main className="max-w-[960px] mx-auto px-4 sm:px-6 py-16 text-center">
+        <div className="bg-white border border-[#E7E3DC] p-8 sm:p-10 space-y-3">
+          <div className="w-8 h-8 border-2 border-[#9E1B32] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9E1B32]">
+            Restoring Service Supplier Hub
+          </p>
+          <h2 className="font-editorial text-2xl font-semibold text-[#171514]">
+            Loading your Service Profile &amp; verification status...
+          </h2>
+          <p className="text-xs text-[#6A625A]">
+            Please wait a moment while we resume where you left off.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
   // First-time Service Supplier Onboarding (Clean 3-Step Guided Wizard)
   if (!providerProfile) {
     const goToStep2 = () => {
@@ -1041,29 +1119,40 @@ export function ServiceSupplierDashboard({
             </>
           )}
 
-          {/* STEP 2: COVERAGE AREA & GPS */}
+          {/* STEP 2: COVERAGE AREA (ANY CITY / AREA / PIN OR OPTIONAL GPS) */}
           {onboardingStep === 2 && (
             <div className="bg-white rounded-xl border border-[#E7E3DC] p-5 sm:p-7 space-y-5">
               <div className="p-4 rounded-lg bg-[#FAF9F7] border border-[#E7E3DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-medium text-[#171514]">Lock your service GPS</p>
+                  <p className="text-sm font-medium text-[#171514]">
+                    Register your service in any city (GPS is optional)
+                  </p>
                   <p className="text-xs text-[#6E675F] mt-0.5">
                     {coords.hasCoords
-                      ? `GPS locked (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
-                      : 'Auto-fills City, Area, PIN code & pins you on the live Service Buyer map.'}
+                      ? `Location pinned (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}) — edit City/Area/PIN below anytime to register in another city.`
+                      : 'You can enter any City, Area & PIN (e.g. register in Rajahmundry even while you are in Kakinada), or tap Use Current GPS.'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleDetectGps}
-                  disabled={locatingGps}
-                  className="h-10 px-4 rounded-lg bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 shrink-0"
-                >
-                  <LocateFixed className="w-4 h-4" />
-                  <span>
-                    {locatingGps ? 'Locating...' : coords.hasCoords ? 'Refresh GPS' : 'Use My GPS'}
-                  </span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handlePinEnteredLocation()}
+                    disabled={locatingGps || (!city.trim() && !areaName.trim() && !postalCode.trim())}
+                    className="h-10 px-3.5 rounded-lg bg-white border border-[#171514] hover:bg-[#171514] hover:text-white text-[#171514] text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>Pin Entered City</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDetectGps}
+                    disabled={locatingGps}
+                    className="h-10 px-3.5 rounded-lg bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5"
+                  >
+                    <LocateFixed className="w-4 h-4" />
+                    <span>{locatingGps ? 'Locating...' : 'Use Current GPS'}</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1072,9 +1161,12 @@ export function ServiceSupplierDashboard({
                   <AutocompleteInput
                     required
                     value={city}
-                    onChange={(val) => setCity(val)}
+                    onChange={(val) => {
+                      setCity(val);
+                      clearStaleCoords();
+                    }}
                     suggestions={supplierSuggestions.cities}
-                    placeholder="Type city..."
+                    placeholder="e.g. Rajahmundry, Kakinada"
                     className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm focus:outline-none focus:border-[#171514]"
                   />
                 </div>
@@ -1085,7 +1177,10 @@ export function ServiceSupplierDashboard({
                   <AutocompleteInput
                     required
                     value={areaName}
-                    onChange={(val) => setAreaName(val)}
+                    onChange={(val) => {
+                      setAreaName(val);
+                      clearStaleCoords();
+                    }}
                     suggestions={supplierSuggestions.areas}
                     placeholder="Enter area or locality"
                     className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm focus:outline-none focus:border-[#171514]"
@@ -1098,9 +1193,12 @@ export function ServiceSupplierDashboard({
                   <AutocompleteInput
                     required
                     value={postalCode}
-                    onChange={(val) => setPostalCode(val)}
+                    onChange={(val) => {
+                      setPostalCode(val);
+                      clearStaleCoords();
+                    }}
                     suggestions={supplierSuggestions.postalCodes}
-                    placeholder="Enter PIN code"
+                    placeholder="e.g. 533101"
                     className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm font-mono tabular-nums focus:outline-none focus:border-[#171514]"
                   />
                 </div>
@@ -2227,7 +2325,10 @@ export function ServiceSupplierDashboard({
               <AutocompleteInput
                 required
                 value={city}
-                onChange={(val) => setCity(val)}
+                onChange={(val) => {
+                  setCity(val);
+                  clearStaleCoords();
+                }}
                 suggestions={supplierSuggestions.cities}
                 className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm"
               />
@@ -2237,7 +2338,10 @@ export function ServiceSupplierDashboard({
               <AutocompleteInput
                 required
                 value={areaName}
-                onChange={(val) => setAreaName(val)}
+                onChange={(val) => {
+                  setAreaName(val);
+                  clearStaleCoords();
+                }}
                 suggestions={supplierSuggestions.areas}
                 className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm"
               />
@@ -2247,7 +2351,10 @@ export function ServiceSupplierDashboard({
               <AutocompleteInput
                 required
                 value={postalCode}
-                onChange={(val) => setPostalCode(val)}
+                onChange={(val) => {
+                  setPostalCode(val);
+                  clearStaleCoords();
+                }}
                 suggestions={supplierSuggestions.postalCodes}
                 className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm font-mono tabular-nums"
               />
@@ -2284,15 +2391,26 @@ export function ServiceSupplierDashboard({
                 className="w-full min-h-[42px] px-3 border border-[#DCD5CA] text-sm font-mono"
               />
             </div>
-            <button
-              type="button"
-              onClick={handleDetectGps}
-              disabled={locatingGps}
-              className="min-h-[42px] px-3 border border-[#171514] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <LocateFixed className="w-4 h-4 text-[#9E1B32]" />
-              <span>{coords.hasCoords ? 'Update GPS' : 'Add GPS'}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handlePinEnteredLocation()}
+                disabled={locatingGps || (!city.trim() && !areaName.trim() && !postalCode.trim())}
+                className="flex-1 min-h-[42px] px-3 border border-[#171514] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <MapPin className="w-3.5 h-3.5 text-[#9E1B32]" />
+                <span>Pin City</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDetectGps}
+                disabled={locatingGps}
+                className="min-h-[42px] px-3 border border-[#DCD5CA] hover:border-[#171514] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <LocateFixed className="w-3.5 h-3.5 text-[#9E1B32]" />
+                <span>GPS</span>
+              </button>
+            </div>
           </div>
 
           {profileError && (

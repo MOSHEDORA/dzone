@@ -2128,6 +2128,9 @@ export interface ReturnReplacementRequest {
   status: ReturnRequestStatus;
   resolutionNote: string;
   dispatchId: string;
+  refundStatus?: 'pending' | 'processed';
+  refundReference?: string;
+  refundedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

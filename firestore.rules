@@ -6,7 +6,7 @@ service cloud.firestore {
     // Global Safety Net: Default Deny
     match /{document=**} {
       allow read, write: if false;
-    }getAfter
+    }
 
     // ==================== GLOBAL PRIMITIVES ====================
     function isSignedIn() {
@@ -683,7 +683,7 @@ service cloud.firestore {
             && (
               (existing().status == 'placed' && incoming().status in ['confirmed', 'cancelled'])
               || (existing().status == 'confirmed' && incoming().status in ['packed', 'cancelled'])
-              || (existing().status == 'packed' && incoming().status in ['shipped', 'cancelled'])
+              || (existing().status == 'packed' && incoming().status in ['shipped', 'delivered', 'cancelled'])
               || (existing().status == 'shipped' && incoming().status == 'delivered')
             )
           )
@@ -1447,7 +1447,12 @@ service cloud.firestore {
     match /vendorKyc/{kycId} {
       allow get: if isSignedIn()
         && isValidId(kycId)
-        && (existing().userId == request.auth.uid || isAdmin());
+        && (
+          isAdmin()
+          || kycId == request.auth.uid + '_seller'
+          || kycId == request.auth.uid + '_service_supplier'
+          || (resource != null && existing().userId == request.auth.uid)
+        );
       allow list: if isSignedIn()
         && (existing().userId == request.auth.uid || isAdmin());
       allow create: if isVerifiedUser()

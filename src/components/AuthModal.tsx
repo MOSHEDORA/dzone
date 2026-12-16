@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatAuthError, signInWithGoogle, signOutAccount } from '../lib/firebase';
+import { upsertVendorLocation } from '../lib/geoDispatchClient';
 import { fetchMyVendorKyc, readFileAsBase64, submitVendorKyc } from '../lib/kycClient';
 import {
   ensureUserProfileExists,
@@ -69,8 +70,11 @@ export function AuthModal({
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
 
-  // Seller store fields (real user data only)
+  // Seller store fields (real user data only — shop city can differ from personal city/GPS)
   const [storeName, setStoreName] = useState('');
+  const [storeCity, setStoreCity] = useState('');
+  const [storeArea, setStoreArea] = useState('');
+  const [storePostalCode, setStorePostalCode] = useState('');
   const [tagline, setTagline] = useState('');
   const [categoryFocus, setCategoryFocus] = useState<SellerCategoryFocus>(
     'Multi-Category Superstore'
@@ -90,6 +94,7 @@ export function AuthModal({
 
   // Mandatory Seller Government Proof (KYC) fields
   const [existingSellerKyc, setExistingSellerKyc] = useState<VendorKycRecord | null>(null);
+  const [loadingExistingKyc, setLoadingExistingKyc] = useState(false);
   const [kycProofType, setKycProofType] = useState<KycProofType>('PAN Card');
   const [kycProofNumber, setKycProofNumber] = useState('');
   const [kycFile, setKycFile] = useState<File | null>(null);
@@ -100,9 +105,11 @@ export function AuthModal({
 
   useEffect(() => {
     if (firebaseUser && isOpen) {
-      void fetchMyVendorKyc()
+      setLoadingExistingKyc(true);
+      void fetchMyVendorKyc(firebaseUser.uid)
         .then((res) => setExistingSellerKyc(res.seller))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setLoadingExistingKyc(false));
     }
     if (firebaseUser) {
       setDisplayName(userProfile?.displayName || firebaseUser.displayName || '');
@@ -113,6 +120,9 @@ export function AuthModal({
     }
     if (sellerStore) {
       setStoreName(sellerStore.storeName);
+      setStoreCity(sellerStore.city || userProfile?.city || '');
+      setStoreArea('');
+      setStorePostalCode(userProfile?.postalCode || '');
       setTagline(sellerStore.tagline);
       setCategoryFocus(sellerStore.categoryFocus);
       setCategoryFocusInput(sellerStore.categoryFocus);
@@ -120,6 +130,9 @@ export function AuthModal({
       setSelectedCategories(existingCats.length > 0 ? existingCats : ['Apparel & Fashion']);
     } else {
       setStoreName('');
+      setStoreCity(userProfile?.city || '');
+      setStoreArea('');
+      setStorePostalCode(userProfile?.postalCode || '');
       setTagline('');
       setCategoryFocus('Multi-Category Superstore');
       setCategoryFocusInput('Multi-Category Superstore');
@@ -168,8 +181,9 @@ export function AuthModal({
         setErrorMsg('Please enter your Seller Store Name (at least 2 characters).');
         return;
       }
-      if (city.trim().length < 2) {
-        setErrorMsg('Please enter your Store City (at least 2 characters).');
+      const effectiveShopCity = storeCity.trim() || city.trim();
+      if (effectiveShopCity.length < 2) {
+        setErrorMsg('Please enter your Shop City (e.g. Rajahmundry, Kakinada, Hyderabad).');
         return;
       }
       const needsKyc = !existingSellerKyc || existingSellerKyc.status === 'rejected';
@@ -229,16 +243,31 @@ export function AuthModal({
           selectedCategories.length > 0 ? selectedCategories : ['Apparel & Fashion'];
         const resolvedFocus: SellerCategoryFocus =
           resolvedCats.length === 1 ? resolvedCats[0] : 'Multi-Category Superstore';
+        const resolvedStoreCity = storeCity.trim() || city.trim();
+        const resolvedStorePin = storePostalCode.trim() || postalCode.trim();
         await saveSellerStore({
           sellerId: firebaseUser.uid,
           storeName,
           tagline,
           categoryFocus: resolvedFocus,
           registeredCategories: resolvedCats,
-          city,
+          city: resolvedStoreCity,
           gstVerified: gstNumber.trim().length >= 10,
           isNew: isNewStore,
         });
+
+        // Register shop location from explicitly entered Shop City / Area / PIN (not current device GPS)
+        void upsertVendorLocation({
+          vendorType: 'seller',
+          businessName: storeName.trim(),
+          ownerName: displayName.trim() || storeName.trim(),
+          categories: resolvedCats,
+          city: resolvedStoreCity,
+          areaName: storeArea.trim(),
+          postalCode: resolvedStorePin,
+          hasCoords: false,
+          isOnline: existingSellerKyc?.status === 'verified',
+        }).catch(() => {});
 
         if (hasPartialBank) {
           await saveSellerPayoutAccount({
@@ -516,8 +545,8 @@ export function AuthModal({
                         City{accountMode === 'seller' ? ' *' : ''}
                       </label>
                       <AutocompleteInput
-                        required={accountMode === 'seller'}
-                        minLength={accountMode === 'seller' ? 2 : undefined}
+                        required={false}
+                        minLength={undefined}
                         maxLength={80}
                         value={city}
                         onChange={setCity}
@@ -655,6 +684,66 @@ export function AuthModal({
                           </div>
                         </div>
 
+                        <div className="bg-[#FAF9F7] border border-[#E7E3DC] p-3.5 space-y-3">
+                          <div>
+                            <p className="text-xs font-semibold text-[#171514]">
+                              Shop Location (Any City / Area — GPS not required)
+                            </p>
+                            <p className="text-[11px] text-[#6A625A] mt-0.5">
+                              You can register your shop in any city (e.g., live in Kakinada and
+                              register your shop in Rajahmundry).
+                            </p>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                Shop City *
+                              </label>
+                              <AutocompleteInput
+                                required={accountMode === 'seller'}
+                                minLength={2}
+                                maxLength={80}
+                                value={storeCity}
+                                onChange={setStoreCity}
+                                suggestions={MAJOR_INDIAN_CITIES.map((c) => ({
+                                  value: c,
+                                  label: c,
+                                  group: 'City',
+                                }))}
+                                showDropdownChevron
+                                className="w-full min-h-[42px] px-3 py-2 pr-8 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                                placeholder="e.g. Rajahmundry, Kakinada"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                Shop Area / Locality
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={80}
+                                value={storeArea}
+                                onChange={(e) => setStoreArea(e.target.value)}
+                                placeholder="e.g. Danavaipeta, Main Road"
+                                className="w-full min-h-[42px] px-3 py-2 text-sm bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-[#4A453F] mb-1">
+                                Shop PIN Code
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={16}
+                                value={storePostalCode}
+                                onChange={(e) => setStorePostalCode(e.target.value)}
+                                placeholder="e.g. 533101"
+                                className="w-full min-h-[42px] px-3 py-2 text-sm font-mono bg-white border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
                         <div>
                           <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
                             Store Tagline
@@ -772,7 +861,11 @@ export function AuthModal({
                             )}
                           </div>
 
-                          {existingSellerKyc && existingSellerKyc.status !== 'rejected' ? (
+                          {loadingExistingKyc && !existingSellerKyc ? (
+                            <p className="text-xs text-[#57524C] bg-[#FAF9F7] border border-[#E7E3DC] p-3">
+                              Checking your existing Government Proof (KYC) verification status...
+                            </p>
+                          ) : existingSellerKyc && existingSellerKyc.status !== 'rejected' ? (
                             <p className="text-xs text-[#57524C] bg-[#FAF9F7] border border-[#E7E3DC] p-3">
                               Government Proof already on file:{' '}
                               <strong className="text-[#171514]">

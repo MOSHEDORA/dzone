@@ -90,6 +90,11 @@ import {
   type MapSupplierEntry,
 } from './ServiceProvidersRapidoMap';
 import { SmartImage } from './SmartImage';
+import { OlaRapidoSearchRadar } from './OlaRapidoSearchRadar';
+import {
+  readPersistedWorkspaceTab,
+  writePersistedWorkspaceTab,
+} from '../lib/sessionState';
 
 export type ServiceBuyerSection = 'find' | 'bookings';
 
@@ -181,9 +186,27 @@ export function ServiceBuyerView({
   // 1 = Describe need / choose service
   // 2 = Enter location / GPS / PIN
   // 3 = Python-matched nearby results & live Rapido map
-  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(() => {
+    const saved = readPersistedWorkspaceTab('serviceBuyerStep');
+    return saved === 2 ? 2 : 1;
+  });
   const [searchInput, setSearchInput] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<'All' | ServiceCategory>('All');
+  const [selectedCategory, setSelectedCategory] = useState<'All' | ServiceCategory>(() => {
+    const saved = readPersistedWorkspaceTab('serviceBuyerCategory');
+    if (
+      saved &&
+      (saved === 'All' || (VALID_SERVICE_CATEGORIES as readonly string[]).includes(saved))
+    ) {
+      return saved as 'All' | ServiceCategory;
+    }
+    return 'All';
+  });
+  useEffect(() => {
+    writePersistedWorkspaceTab('serviceBuyerStep', wizardStep === 3 ? 2 : wizardStep);
+  }, [wizardStep]);
+  useEffect(() => {
+    writePersistedWorkspaceTab('serviceBuyerCategory', selectedCategory);
+  }, [selectedCategory]);
   const [showAllCategories, setShowAllCategories] = useState(false);
 
   // Step 2: Location details
@@ -317,6 +340,54 @@ export function ServiceBuyerView({
     }
   };
 
+  const handlePinTypedLocation = async () => {
+    const cleanCity = city.trim();
+    const cleanArea = areaName.trim();
+    const cleanPin = postalCode.trim();
+    if (!cleanCity && !cleanArea && !cleanPin) {
+      setStepError('Type a City, Area, or PIN code first (e.g. Rajahmundry, 533101).');
+      return;
+    }
+    setStepError(null);
+    setLocatingGps(true);
+    try {
+      const geo = await geocodeLocationInput({
+        city: cleanCity,
+        areaName: cleanArea,
+        postalCode: cleanPin,
+      });
+      if (geo && (Math.abs(geo.lat) > 0.001 || Math.abs(geo.lng) > 0.001)) {
+        setCoords({ lat: geo.lat, lng: geo.lng, hasCoords: true });
+        setCoordsText(`${geo.lat.toFixed(5)}, ${geo.lng.toFixed(5)}`);
+        if (!cleanCity && geo.city) setCity(geo.city);
+        if (!cleanArea && geo.areaName) setAreaName(geo.areaName);
+        if (!cleanPin && geo.postalCode) setPostalCode(geo.postalCode);
+        onNotify(
+          `Pinned location: ${[cleanArea || geo.areaName, cleanCity || geo.city, cleanPin || geo.postalCode]
+            .filter(Boolean)
+            .join(', ')}.`
+        );
+      } else {
+        onNotify(
+          `Using typed location: ${[cleanArea, cleanCity, cleanPin].filter(Boolean).join(', ')}.`
+        );
+      }
+    } catch {
+      onNotify(
+        `Using typed location: ${[cleanArea, cleanCity, cleanPin].filter(Boolean).join(', ')}.`
+      );
+    } finally {
+      setLocatingGps(false);
+    }
+  };
+
+  const clearStaleCoordsOnManualEdit = () => {
+    if (coords.hasCoords || coordsText.trim()) {
+      setCoords({ lat: 0, lng: 0, hasCoords: false });
+      setCoordsText('');
+    }
+  };
+
   // Step 1 -> Step 2 transition
   const handleProceedToLocation = () => {
     setStepError(null);
@@ -357,6 +428,7 @@ export function ServiceBuyerView({
       return;
     }
 
+    const searchStartedAt = Date.now();
     setSearchingPython(true);
     try {
       // Geocode if coordinates are not yet locked
@@ -466,6 +538,11 @@ export function ServiceBuyerView({
         (VALID_SERVICE_CATEGORIES as readonly string[]).includes(pyRes.primaryCategory)
       ) {
         setSelectedCategory(pyRes.primaryCategory as ServiceCategory);
+      }
+
+      const elapsed = Date.now() - searchStartedAt;
+      if (elapsed < 1250) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1250 - elapsed));
       }
 
       setWizardStep(3);
@@ -1216,29 +1293,38 @@ export function ServiceBuyerView({
                 </button>
               </div>
 
-              {/* One-tap GPS Auto-Fill */}
+              {/* Flexible Location Entry: Any City/Area/PIN or Optional GPS */}
               <div className="p-4 rounded-lg bg-[#FAF9F7] border border-[#E7E3DC] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-medium text-[#171514]">
-                    Auto-fill with GPS (Recommended)
+                    Search any City, Area or PIN (GPS is optional)
                   </p>
                   <p className="text-xs text-[#6E675F] mt-0.5">
                     {coords.hasCoords
-                      ? `Coordinates locked (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
-                      : 'Detects your City, Area, PIN code & exact coordinates for live map distance.'}
+                      ? `Location pinned (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}) — edit City/Area/PIN below anytime to search another city.`
+                      : 'You can search any city (e.g. search Rajahmundry even while in Kakinada) by typing below, or use your current GPS.'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleDetectGps()}
-                  disabled={locatingGps}
-                  className="h-10 px-4 rounded-md bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-60"
-                >
-                  <LocateFixed className="w-4 h-4" />
-                  <span>
-                    {locatingGps ? 'Detecting GPS...' : coords.hasCoords ? 'Refresh GPS' : 'Use My GPS'}
-                  </span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handlePinTypedLocation()}
+                    disabled={locatingGps || (!city.trim() && !areaName.trim() && !postalCode.trim())}
+                    className="h-10 px-3.5 rounded-md bg-white border border-[#171514] hover:bg-[#171514] hover:text-white text-[#171514] text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>Pin Entered City</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDetectGps()}
+                    disabled={locatingGps}
+                    className="h-10 px-3.5 rounded-md bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+                  >
+                    <LocateFixed className="w-4 h-4" />
+                    <span>{locatingGps ? 'Locating...' : 'Use Current GPS'}</span>
+                  </button>
+                </div>
               </div>
 
               {/* Clean Location Fields */}
@@ -1249,11 +1335,14 @@ export function ServiceBuyerView({
                   </label>
                   <AutocompleteInput
                     value={city}
-                    onChange={(val) => setCity(val)}
+                    onChange={(val) => {
+                      setCity(val);
+                      clearStaleCoordsOnManualEdit();
+                    }}
                     suggestions={serviceSuggestions.cities}
                     maxVisible={10}
                     leftIcon={<MapPin className="w-4 h-4 text-[#9E1B32]" />}
-                    placeholder="e.g. Hyderabad, Kakinada"
+                    placeholder="e.g. Rajahmundry, Kakinada, Hyderabad"
                     className="w-full h-11 pl-9 pr-3 rounded-lg border border-[#DCD6CC] text-sm text-[#171514] focus:outline-none focus:border-[#171514]"
                   />
                 </div>
@@ -1264,24 +1353,30 @@ export function ServiceBuyerView({
                   </label>
                   <AutocompleteInput
                     value={areaName}
-                    onChange={(val) => setAreaName(val)}
+                    onChange={(val) => {
+                      setAreaName(val);
+                      clearStaleCoordsOnManualEdit();
+                    }}
                     suggestions={serviceSuggestions.areas}
                     maxVisible={10}
-                    placeholder="e.g. Madhapur, Main Road"
+                    placeholder="e.g. Danavaipeta, Main Road"
                     className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm text-[#171514] focus:outline-none focus:border-[#171514]"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-[#4A453F] mb-1.5">
-                    PIN Code *
+                    PIN Code
                   </label>
                   <AutocompleteInput
                     value={postalCode}
-                    onChange={(val) => setPostalCode(val)}
+                    onChange={(val) => {
+                      setPostalCode(val);
+                      clearStaleCoordsOnManualEdit();
+                    }}
                     suggestions={serviceSuggestions.postalCodes}
                     maxVisible={8}
-                    placeholder="e.g. 500081"
+                    placeholder="e.g. 533101"
                     className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm font-mono tabular-nums text-[#171514] focus:outline-none focus:border-[#171514]"
                   />
                 </div>
@@ -1300,6 +1395,22 @@ export function ServiceBuyerView({
                 />
               </div>
 
+              {searchingPython && (
+                <OlaRapidoSearchRadar
+                  mode="service"
+                  scanning={true}
+                  query={
+                    searchInput.trim() ||
+                    (selectedCategory !== 'All' ? selectedCategory : 'Nearby Specialists')
+                  }
+                  locationLabel={
+                    [areaName.trim(), city.trim(), postalCode.trim()]
+                      .filter(Boolean)
+                      .join(', ') || 'Your GPS Location'
+                  }
+                />
+              )}
+
               <div className="pt-4 border-t border-[#EFEAE1] flex items-center justify-between gap-3">
                 <button
                   type="button"
@@ -1312,12 +1423,12 @@ export function ServiceBuyerView({
                 <button
                   type="submit"
                   disabled={searchingPython}
-                  className="h-11 px-6 rounded-lg bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium inline-flex items-center gap-2 transition-colors disabled:opacity-60"
+                  className="h-11 px-6 rounded-lg bg-[#9E1B32] hover:bg-[#7D1427] text-white text-sm font-medium inline-flex items-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
                 >
                   {searchingPython ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Matching Nearby Pros...</span>
+                      <span>Scanning Nearby Pros...</span>
                     </>
                   ) : (
                     <>
@@ -1871,7 +1982,11 @@ export function ServiceBuyerView({
                       type="text"
                       required
                       value={city}
-                      onChange={(e) => setCity(e.target.value)}
+                      onChange={(e) => {
+                        setCity(e.target.value);
+                        clearStaleCoordsOnManualEdit();
+                      }}
+                      placeholder="e.g. Rajahmundry"
                       className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm focus:outline-none focus:border-[#171514]"
                     />
                   </div>
@@ -1883,19 +1998,34 @@ export function ServiceBuyerView({
                       type="text"
                       required
                       value={postalCode}
-                      onChange={(e) => setPostalCode(e.target.value)}
+                      onChange={(e) => {
+                        setPostalCode(e.target.value);
+                        clearStaleCoordsOnManualEdit();
+                      }}
+                      placeholder="e.g. 533101"
                       className="w-full h-11 px-3 rounded-lg border border-[#DCD6CC] text-sm font-mono tabular-nums focus:outline-none focus:border-[#171514]"
                     />
                   </div>
-                  <div className="flex items-end">
+                  <div className="flex items-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handlePinTypedLocation()}
+                      disabled={locatingGps || (!city.trim() && !postalCode.trim())}
+                      className="flex-1 h-11 px-2.5 rounded-lg border border-[#171514] text-xs font-medium text-[#171514] hover:bg-[#FAF9F7] inline-flex items-center justify-center gap-1 disabled:opacity-50"
+                      title="Resolve coordinates for entered City & PIN"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>Pin City</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleDetectGps()}
                       disabled={locatingGps}
-                      className="w-full h-11 px-3 rounded-lg border border-[#171514] text-xs font-medium text-[#171514] hover:bg-[#FAF9F7] inline-flex items-center justify-center gap-1.5"
+                      className="h-11 px-2.5 rounded-lg border border-[#DCD6CC] text-xs font-medium text-[#4A453F] hover:border-[#171514] inline-flex items-center justify-center gap-1"
+                      title="Use current device GPS"
                     >
                       <LocateFixed className="w-3.5 h-3.5" />
-                      <span>{coords.hasCoords ? 'GPS Ready' : 'Attach GPS'}</span>
+                      <span>GPS</span>
                     </button>
                   </div>
                 </div>

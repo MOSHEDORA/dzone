@@ -349,6 +349,85 @@
   pointer-events: none;
 }
 
+/* Ola / Rapido Searching Radar Graphics (GPU-composited) */
+@keyframes radarSweepSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes radarRingExpand {
+  0% {
+    transform: scale(0.28);
+    opacity: 0.78;
+  }
+  70% {
+    opacity: 0.25;
+  }
+  100% {
+    transform: scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes riderCruisingA {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(14px, -9px, 0);
+  }
+}
+
+@keyframes riderCruisingB {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(-12px, 10px, 0);
+  }
+}
+
+@keyframes riderCruisingC {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(9px, 12px, 0);
+  }
+}
+
+.radar-sweep {
+  animation: radarSweepSpin 2.6s linear infinite;
+}
+
+.radar-ring-1 {
+  animation: radarRingExpand 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.radar-ring-2 {
+  animation: radarRingExpand 2.4s cubic-bezier(0.16, 1, 0.3, 1) 0.8s infinite;
+}
+
+.radar-ring-3 {
+  animation: radarRingExpand 2.4s cubic-bezier(0.16, 1, 0.3, 1) 1.6s infinite;
+}
+
+.rider-cruise-a {
+  animation: riderCruisingA 3.6s ease-in-out infinite;
+}
+
+.rider-cruise-b {
+  animation: riderCruisingB 4.1s ease-in-out infinite;
+}
+
+.rider-cruise-c {
+  animation: riderCruisingC 3.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gloss-btn::after,
   .gloss-card::before,
@@ -362,7 +441,14 @@
     display: none;
   }
   .bubble-orb-a,
-  .bubble-orb-b {
+  .bubble-orb-b,
+  .radar-sweep,
+  .radar-ring-1,
+  .radar-ring-2,
+  .radar-ring-3,
+  .rider-cruise-a,
+  .rider-cruise-b,
+  .rider-cruise-c {
     animation: none;
   }
   .gloss-btn:active:not(:disabled) {

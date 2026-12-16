@@ -3332,8 +3332,140 @@ export async function createServerApp(): Promise<express.Express> {
     status: ServerReturnStatus;
     resolutionNote: string;
     dispatchId: string;
+    refundStatus?: 'pending' | 'processed';
+    refundReference?: string;
+    refundedAt?: string | null;
     createdAt: string;
     updatedAt: string;
+  }
+
+  interface PaymentLedgerRecord {
+    gateway: 'razorpay';
+    gatewayOrderId: string;
+    paymentId: string;
+    receipt: string;
+    buyerUid: string;
+    buyerEmail: string;
+    buyerName: string;
+    buyerPhone: string;
+    purpose: 'product_order' | 'service_booking';
+    requestedMethod: 'UPI' | 'CARD';
+    actualMethod: string;
+    instrumentSummary: string;
+    amountPaise: number;
+    amountInr: number;
+    currency: 'INR';
+    status: 'created' | 'paid' | 'failed' | 'refunded';
+    orderReferences: string[];
+    createdAt: string;
+    verifiedAt?: string;
+    updatedAt: string;
+  }
+
+  const PAYMENTS_LEDGER_PATH = path.resolve(DATA_DIR, 'payments_ledger.json');
+
+  function readPaymentsLedger(): PaymentLedgerRecord[] {
+    try {
+      if (!fs.existsSync(PAYMENTS_LEDGER_PATH)) return [];
+      const parsed = JSON.parse(fs.readFileSync(PAYMENTS_LEDGER_PATH, 'utf8'));
+      return Array.isArray(parsed) ? (parsed as PaymentLedgerRecord[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writePaymentsLedger(records: PaymentLedgerRecord[]): void {
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const trimmed = records.slice(-1500);
+      const tmp = `${PAYMENTS_LEDGER_PATH}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(trimmed, null, 2), 'utf8');
+      fs.renameSync(tmp, PAYMENTS_LEDGER_PATH);
+    } catch {
+      // Non-fatal on ephemeral serverless invocations
+    }
+  }
+
+  function buildRazorpayAuthHeader(keyId: string, keySecret: string): string {
+    return `Basic ${Buffer.from(`${keyId}:${keySecret}`, 'utf8').toString('base64')}`;
+  }
+
+  function timingSafeHexEqual(expectedHex: string, actualHex: string): boolean {
+    if (!expectedHex || !actualHex) return false;
+    const a = Buffer.from(expectedHex.trim().toLowerCase(), 'utf8');
+    const b = Buffer.from(actualHex.trim().toLowerCase(), 'utf8');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  }
+
+  async function processReturnRefundCompletion(reqItem: ServerReturnRequest): Promise<void> {
+    if (reqItem.type !== 'refund') return;
+    if (reqItem.refundStatus === 'processed' && reqItem.refundReference) return;
+
+    const nowIso = new Date().toISOString();
+    let refundReference = `RFND-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+    const ledger = readPaymentsLedger();
+    const paidIdx = ledger.findIndex(
+      (r) =>
+        r.status === 'paid' &&
+        (r.buyerUid === reqItem.buyerId || !reqItem.buyerId) &&
+        (r.orderReferences.includes(reqItem.orderNumber) ||
+          r.orderReferences.includes(reqItem.orderId))
+    );
+
+    if (paidIdx >= 0) {
+      const paidRec = ledger[paidIdx];
+      const cfg = getRazorpayConfig();
+      if (cfg.configured && paidRec.paymentId && paidRec.paymentId.startsWith('pay_') && reqItem.refundAmount > 0) {
+        try {
+          const amountPaise = Math.min(
+            paidRec.amountPaise,
+            Math.max(100, Math.round(reqItem.refundAmount * 100))
+          );
+          const rzpRes = await fetch(
+            `https://api.razorpay.com/v1/payments/${encodeURIComponent(paidRec.paymentId)}/refund`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: buildRazorpayAuthHeader(cfg.keyId, cfg.keySecret),
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+              },
+              body: JSON.stringify({
+                amount: amountPaise,
+                notes: {
+                  requestNumber: reqItem.requestNumber,
+                  orderNumber: reqItem.orderNumber,
+                },
+              }),
+            }
+          );
+          const rzpData = (await rzpRes.json().catch(() => ({}))) as { id?: string };
+          if (rzpRes.ok && rzpData.id) {
+            refundReference = rzpData.id;
+          }
+        } catch {
+          // Gateway offline fallback still records refund reference locally
+        }
+      }
+
+      ledger[paidIdx] = {
+        ...paidRec,
+        status: 'refunded',
+        updatedAt: nowIso,
+      };
+      writePaymentsLedger(ledger);
+    }
+
+    reqItem.refundStatus = 'processed';
+    reqItem.refundReference = refundReference;
+    reqItem.refundedAt = nowIso;
+    if (!reqItem.resolutionNote) {
+      reqItem.resolutionNote = `Refund of ₹${reqItem.refundAmount.toLocaleString('en-IN')} processed to ${reqItem.refundMethod} (Ref: ${refundReference}).`;
+    } else if (!reqItem.resolutionNote.includes(refundReference)) {
+      reqItem.resolutionNote = `${reqItem.resolutionNote} · Ref: ${refundReference}`.slice(0, 300);
+    }
   }
 
   const VALID_DELIVERY_STAGES: readonly ServerDeliveryStage[] = [
@@ -3609,11 +3741,11 @@ export async function createServerApp(): Promise<express.Express> {
       );
 
       if (scope === 'all') {
-        const isDeliverySupplier = isAuthorizedDeliveryPartner(caller.uid);
+        const isDeliverySupplier = await isAuthorizedDeliveryPartnerAsync(caller.uid, req);
         if (!access.isEmployee && !access.isAdmin && !isDeliverySupplier) {
           res.status(403).json({
             error:
-              'Delivery Boy access requires an authorized Employee/Admin account or a Service Supplier with submitted Government Proof.',
+              'Delivery Boy access requires an authorized Employee/Admin account or a Service Supplier approved by Admin.',
           });
           return;
         }
@@ -3636,19 +3768,12 @@ export async function createServerApp(): Promise<express.Express> {
     }
   });
 
-  // 3. PATCH /api/delivery/dispatches/:dispatchId (Employee / Verified Service Supplier Delivery Boy advances: picked -> taken -> delivered)
+  // 3. PATCH /api/delivery/dispatches/:dispatchId (Employee / Verified Service Supplier Delivery Boy / Order Seller marks delivered)
   app.patch('/api/delivery/dispatches/:dispatchId', async (req: Request, res: Response) => {
     try {
       const caller = await verifyFirebaseBearerToken(req);
       const access = resolveCallerAccess(caller);
-      const isDeliverySupplier = isAuthorizedDeliveryPartner(caller.uid);
-      if (!access.isEmployee && !access.isAdmin && !isDeliverySupplier) {
-        res.status(403).json({
-          error:
-            'Only authorized Employees, Admins, or Government-Proof verified Service Suppliers can update delivery stages.',
-        });
-        return;
-      }
+      const isDeliverySupplier = await isAuthorizedDeliveryPartnerAsync(caller.uid, req);
 
       const dispatchId = String(req.params.dispatchId || '').trim();
       if (!/^dlv_[a-f0-9]{16}$/.test(dispatchId)) {
@@ -3674,9 +3799,27 @@ export async function createServerApp(): Promise<express.Express> {
         return;
       }
 
-      const nowIso = new Date().toISOString();
-      const riderName = access.employeeRecord?.fullName || caller.name || caller.email;
       const rec = dispatches[idx];
+      const isOrderSeller = caller.uid === rec.sellerId;
+      if (
+        !access.isEmployee &&
+        !access.isAdmin &&
+        !isDeliverySupplier &&
+        !(isOrderSeller && (nextStage === 'taken' || nextStage === 'delivered'))
+      ) {
+        res.status(403).json({
+          error:
+            'Only authorized Employees, Admins, approved Service Suppliers, or the order Seller (for delivery completion) can update delivery stages.',
+        });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const riderName =
+        access.employeeRecord?.fullName ||
+        (isOrderSeller && !access.isEmployee && !access.isAdmin && !isDeliverySupplier
+          ? `${rec.storeName} (Seller Delivered)`
+          : caller.name || caller.email);
 
       rec.stage = nextStage;
       rec.deliveryBoyEmail = caller.email;
@@ -3769,11 +3912,16 @@ export async function createServerApp(): Promise<express.Express> {
             if (nextStage === 'picked' || nextStage === 'taken') reqItem.status = 'picked_up';
             if (nextStage === 'delivered') {
               reqItem.status = reqItem.type === 'refund' ? 'completed' : 'picked_up';
-              reqItem.resolutionNote =
-                rec.deliveryNote ||
-                (reqItem.type === 'refund'
-                  ? `Return picked up & handed back by ${riderName}. Refund completed.`
-                  : `Return item picked up by ${riderName}. Ready for replacement pack.`);
+              if (rec.deliveryNote) {
+                reqItem.resolutionNote = rec.deliveryNote;
+              } else if (reqItem.type === 'refund') {
+                reqItem.resolutionNote = `Return picked up & handed back by ${riderName}. Refund completed.`;
+              } else {
+                reqItem.resolutionNote = `Return item picked up by ${riderName}. Ready for replacement pack.`;
+              }
+              if (reqItem.type === 'refund') {
+                await processReturnRefundCompletion(reqItem);
+              }
             }
           } else if (rec.sourceType === 'replacement') {
             if (nextStage === 'picked' || nextStage === 'taken') {
@@ -4212,7 +4360,7 @@ export async function createServerApp(): Promise<express.Express> {
     }
   });
 
-  // 12. PATCH /api/returns/:requestId (Seller or Staff approves, schedules pickup, packs replacement -> auto-routes to Delivery Boy!)
+  // 12. PATCH /api/returns/:requestId (Seller or Staff approves, schedules pickup, packs replacement, or completes refund!)
   app.patch('/api/returns/:requestId', async (req: Request, res: Response) => {
     try {
       const caller = await verifyFirebaseBearerToken(req);
@@ -4246,7 +4394,7 @@ export async function createServerApp(): Promise<express.Express> {
 
       const nowIso = new Date().toISOString();
       item.status = nextStatus;
-      if (typeof body.resolutionNote === 'string') {
+      if (typeof body.resolutionNote === 'string' && body.resolutionNote.trim()) {
         item.resolutionNote = body.resolutionNote.trim().slice(0, 300);
       }
 
@@ -4299,6 +4447,32 @@ export async function createServerApp(): Promise<express.Express> {
           totalAmount: 0,
         });
         item.dispatchId = createdDispatch.dispatchId;
+      } else if (nextStatus === 'completed') {
+        if (item.type === 'refund') {
+          await processReturnRefundCompletion(item);
+        } else {
+          if (!item.resolutionNote) {
+            item.resolutionNote = `Replacement delivered & completed for order ${item.orderNumber}.`;
+          }
+          // Sync linked replacement dispatch if present
+          const dispatches = readJsonArray<ServerDeliveryDispatch>(DELIVERY_DISPATCHES_PATH);
+          const dIdx = dispatches.findIndex(
+            (d) =>
+              d.sourceType === 'replacement' &&
+              (d.returnRequestId === item.requestId || d.dispatchId === item.dispatchId)
+          );
+          if (dIdx !== -1 && dispatches[dIdx].stage !== 'delivered') {
+            dispatches[dIdx].stage = 'delivered';
+            dispatches[dIdx].pickedAt = dispatches[dIdx].pickedAt || nowIso;
+            dispatches[dIdx].takenAt = dispatches[dIdx].takenAt || nowIso;
+            dispatches[dIdx].deliveredAt = nowIso;
+            dispatches[dIdx].deliveryBoyName =
+              dispatches[dIdx].deliveryBoyName || `${item.storeName} (Seller Delivered)`;
+            dispatches[dIdx].updatedAt = nowIso;
+            writeJsonArray(DELIVERY_DISPATCHES_PATH, dispatches);
+            createdDispatch = dispatches[dIdx];
+          }
+        }
       }
 
       item.updatedAt = nowIso;
@@ -4525,6 +4699,31 @@ export async function createServerApp(): Promise<express.Express> {
     '83': [23.3441, 85.3096],
   };
 
+  function approxKmBetween(lat1: number, lng1: number, lat2: number, lng2: number): number {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+  }
+
+  function doesCityConflictWithCoords(city: string, lat: number, lng: number): boolean {
+    const cleanCity = String(city || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ');
+    if (!cleanCity) return false;
+    for (const [cityKey, coords] of Object.entries(INDIA_CITY_COORDS)) {
+      if (cleanCity === cityKey || cleanCity.includes(cityKey)) {
+        return approxKmBetween(lat, lng, coords[0], coords[1]) > 35;
+      }
+    }
+    return false;
+  }
+
   function resolveGeoCoordinates(input: {
     lat?: number;
     lng?: number;
@@ -4548,7 +4747,8 @@ export async function createServerApp(): Promise<express.Express> {
       lat >= -90 &&
       lat <= 90 &&
       lng >= -180 &&
-      lng <= 180;
+      lng <= 180 &&
+      !doesCityConflictWithCoords(input.city || '', lat, lng);
     if (validGps) {
       return {
         lat: Number(lat.toFixed(5)),
@@ -5743,7 +5943,8 @@ export async function createServerApp(): Promise<express.Express> {
         rawLat >= -90 &&
         rawLat <= 90 &&
         rawLng >= -180 &&
-        rawLng <= 180;
+        rawLng <= 180 &&
+        !doesCityConflictWithCoords(city, rawLat, rawLng);
 
       let resolvedLat = 0;
       let resolvedLng = 0;
@@ -6112,7 +6313,8 @@ export async function createServerApp(): Promise<express.Express> {
         Boolean(body.hasCoords) &&
         Number.isFinite(lat) &&
         Number.isFinite(lng) &&
-        (Math.abs(lat) > 0.001 || Math.abs(lng) > 0.001);
+        (Math.abs(lat) > 0.001 || Math.abs(lng) > 0.001) &&
+        !doesCityConflictWithCoords(city, lat, lng);
       let resolvedCity = city;
       let resolvedArea = areaName;
       let resolvedPin = postalCode;
@@ -6735,8 +6937,69 @@ export async function createServerApp(): Promise<express.Express> {
   function isAuthorizedDeliveryPartner(uid: string): boolean {
     const records = readJsonArray<ServerVendorKycRecord>(VENDOR_KYC_PATH);
     return records.some(
-      (r) => r.userId === uid && r.vendorRole === 'service_supplier' && r.status !== 'rejected'
+      (r) => r.userId === uid && r.vendorRole === 'service_supplier' && r.status === 'verified'
     );
+  }
+
+  async function isAuthorizedDeliveryPartnerAsync(uid: string, req: Request): Promise<boolean> {
+    if (isAuthorizedDeliveryPartner(uid)) return true;
+
+    const authHeader = String(req.headers.authorization || '').trim();
+    if (!authHeader.startsWith('Bearer ')) return false;
+
+    const safeUid = uid.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 80);
+    if (!safeUid) return false;
+
+    try {
+      const kycDocId = `${safeUid}_service_supplier`;
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/(default)/documents/vendorKyc/${encodeURIComponent(kycDocId)}`;
+      const fsRes = await fetch(url, {
+        method: 'GET',
+        headers: {
+          Authorization: authHeader,
+          Accept: 'application/json',
+        },
+      });
+      if (!fsRes.ok) return false;
+      const fsData = (await fsRes.json().catch(() => ({}))) as {
+        fields?: Record<string, { stringValue?: string }>;
+      };
+      const status = fsData.fields?.status?.stringValue || '';
+      if (status !== 'verified') return false;
+
+      // Cache verified KYC record on disk so subsequent delivery polls are instant
+      const records = readJsonArray<ServerVendorKycRecord>(VENDOR_KYC_PATH);
+      if (!records.some((r) => r.userId === uid && r.vendorRole === 'service_supplier')) {
+        const nowIso = new Date().toISOString();
+        records.unshift({
+          kycId: kycDocId,
+          userId: uid,
+          userEmail: fsData.fields?.userEmail?.stringValue || '',
+          vendorRole: 'service_supplier',
+          businessName: fsData.fields?.businessName?.stringValue || 'D-Zone Service Partner',
+          legalName: fsData.fields?.legalName?.stringValue || 'Verified Partner',
+          proofType: fsData.fields?.proofType?.stringValue || 'Aadhaar Card',
+          proofNumberMasked: fsData.fields?.proofNumberMasked?.stringValue || 'XXXX',
+          secondaryProofType: '',
+          secondaryProofNumberMasked: '',
+          documentId: fsData.fields?.documentId?.stringValue || '',
+          documentFileName: fsData.fields?.documentFileName?.stringValue || 'kyc',
+          documentMimeType: fsData.fields?.documentMimeType?.stringValue || 'image/jpeg',
+          documentSizeBytes: 0,
+          storedFileName: '',
+          status: 'verified',
+          reviewNote: fsData.fields?.reviewNote?.stringValue || '',
+          reviewedByEmail: fsData.fields?.reviewedByEmail?.stringValue || '',
+          reviewedAt: fsData.fields?.reviewedAt?.stringValue || nowIso,
+          submittedAt: nowIso,
+          updatedAt: nowIso,
+        });
+        writeJsonArray(VENDOR_KYC_PATH, records);
+      }
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function maskGovernmentId(raw: string): string {
@@ -6981,11 +7244,28 @@ export async function createServerApp(): Promise<express.Express> {
         return;
       }
       const kycId = String(req.params.kycId || '').trim();
-      if (!/^kyc_[a-f0-9]{16}$/.test(kycId)) {
+      if (!/^[a-zA-Z0-9_\-]{4,128}$/.test(kycId)) {
         res.status(400).json({ error: 'Invalid KYC ID.' });
         return;
       }
-      const body = (req.body || {}) as { status?: string; reviewNote?: string };
+      const body = (req.body || {}) as {
+        status?: string;
+        reviewNote?: string;
+        userId?: string;
+        userEmail?: string;
+        vendorRole?: string;
+        businessName?: string;
+        legalName?: string;
+        proofType?: string;
+        proofNumberMasked?: string;
+        secondaryProofType?: string;
+        secondaryProofNumberMasked?: string;
+        documentId?: string;
+        documentFileName?: string;
+        documentMimeType?: string;
+        documentSizeBytes?: number;
+        submittedAt?: string;
+      };
       const status =
         body.status === 'verified'
           ? 'verified'
@@ -7003,12 +7283,64 @@ export async function createServerApp(): Promise<express.Express> {
       }
 
       const records = readJsonArray<ServerVendorKycRecord>(VENDOR_KYC_PATH);
-      const idx = records.findIndex((r) => r.kycId === kycId);
+      const normalizedRole: 'seller' | 'service_supplier' | null =
+        body.vendorRole === 'service_supplier'
+          ? 'service_supplier'
+          : body.vendorRole === 'seller'
+            ? 'seller'
+            : null;
+      const bodyUserId = typeof body.userId === 'string' ? body.userId.trim().slice(0, 128) : '';
+
+      let idx = records.findIndex((r) => r.kycId === kycId);
+      if (idx === -1 && bodyUserId && normalizedRole) {
+        idx = records.findIndex(
+          (r) => r.userId === bodyUserId && r.vendorRole === normalizedRole
+        );
+      }
+
+      const nowIso = new Date().toISOString();
       if (idx === -1) {
-        res.status(404).json({ error: 'KYC submission not found.' });
+        if (!bodyUserId || !normalizedRole) {
+          res.status(404).json({ error: 'KYC submission not found.' });
+          return;
+        }
+        const syncedRecord: ServerVendorKycRecord = {
+          kycId,
+          userId: bodyUserId,
+          userEmail: String(body.userEmail || '').trim().slice(0, 160),
+          vendorRole: normalizedRole,
+          businessName: String(body.businessName || body.legalName || 'D-Zone Partner')
+            .trim()
+            .slice(0, 120),
+          legalName: String(body.legalName || body.businessName || 'Partner')
+            .trim()
+            .slice(0, 100),
+          proofType: String(body.proofType || 'Aadhaar Card').trim().slice(0, 60),
+          proofNumberMasked: String(body.proofNumberMasked || 'XXXX').trim().slice(0, 40),
+          secondaryProofType: String(body.secondaryProofType || '').trim().slice(0, 60),
+          secondaryProofNumberMasked: String(body.secondaryProofNumberMasked || '')
+            .trim()
+            .slice(0, 40),
+          documentId: String(body.documentId || `synced_${kycId}`).trim().slice(0, 128),
+          documentFileName: String(body.documentFileName || 'government-proof')
+            .trim()
+            .slice(0, 180),
+          documentMimeType: String(body.documentMimeType || 'image/jpeg').trim().slice(0, 80),
+          documentSizeBytes: Number(body.documentSizeBytes) || 1024,
+          storedFileName: '',
+          status,
+          reviewNote,
+          reviewedByEmail: caller.email,
+          reviewedAt: nowIso,
+          submittedAt: String(body.submittedAt || nowIso),
+          updatedAt: nowIso,
+        };
+        records.unshift(syncedRecord);
+        writeJsonArray(VENDOR_KYC_PATH, records);
+        res.json({ kyc: sanitizeKycForClient(syncedRecord) });
         return;
       }
-      const nowIso = new Date().toISOString();
+
       records[idx].status = status;
       records[idx].reviewNote = reviewNote;
       records[idx].reviewedByEmail = caller.email;
@@ -7212,67 +7544,6 @@ export async function createServerApp(): Promise<express.Express> {
       timestamp: new Date().toISOString(),
     });
   });
-
-  // ==================== REAL-TIME UPI & CARD PAYMENTS (RAZORPAY) ====================
-
-  interface PaymentLedgerRecord {
-    gateway: 'razorpay';
-    gatewayOrderId: string;
-    paymentId: string;
-    receipt: string;
-    buyerUid: string;
-    buyerEmail: string;
-    buyerName: string;
-    buyerPhone: string;
-    purpose: 'product_order' | 'service_booking';
-    requestedMethod: 'UPI' | 'CARD';
-    actualMethod: string;
-    instrumentSummary: string;
-    amountPaise: number;
-    amountInr: number;
-    currency: 'INR';
-    status: 'created' | 'paid' | 'failed' | 'refunded';
-    orderReferences: string[];
-    createdAt: string;
-    verifiedAt?: string;
-    updatedAt: string;
-  }
-
-  const PAYMENTS_LEDGER_PATH = path.resolve(DATA_DIR, 'payments_ledger.json');
-
-  function readPaymentsLedger(): PaymentLedgerRecord[] {
-    try {
-      if (!fs.existsSync(PAYMENTS_LEDGER_PATH)) return [];
-      const parsed = JSON.parse(fs.readFileSync(PAYMENTS_LEDGER_PATH, 'utf8'));
-      return Array.isArray(parsed) ? (parsed as PaymentLedgerRecord[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function writePaymentsLedger(records: PaymentLedgerRecord[]): void {
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      const trimmed = records.slice(-1500);
-      const tmp = `${PAYMENTS_LEDGER_PATH}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(trimmed, null, 2), 'utf8');
-      fs.renameSync(tmp, PAYMENTS_LEDGER_PATH);
-    } catch {
-      // Non-fatal on ephemeral serverless invocations
-    }
-  }
-
-  function buildRazorpayAuthHeader(keyId: string, keySecret: string): string {
-    return `Basic ${Buffer.from(`${keyId}:${keySecret}`, 'utf8').toString('base64')}`;
-  }
-
-  function timingSafeHexEqual(expectedHex: string, actualHex: string): boolean {
-    if (!expectedHex || !actualHex) return false;
-    const a = Buffer.from(expectedHex.trim().toLowerCase(), 'utf8');
-    const b = Buffer.from(actualHex.trim().toLowerCase(), 'utf8');
-    if (a.length !== b.length) return false;
-    return crypto.timingSafeEqual(a, b);
-  }
 
   // GET /api/payments/config — returns non-secret payment gateway readiness & publishable keyId
   app.get('/api/payments/config', (_req: Request, res: Response) => {

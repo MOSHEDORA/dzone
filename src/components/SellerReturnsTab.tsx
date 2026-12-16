@@ -1,15 +1,30 @@
-import { Bike, CheckCircle2, PackageCheck, RefreshCw, RotateCcw, XCircle } from 'lucide-react';
+import {
+  ArrowRight,
+  Bike,
+  CheckCircle2,
+  PackageCheck,
+  RefreshCw,
+  RotateCcw,
+  Wallet,
+  XCircle,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { updateReturnRequestStatus } from '../lib/commerceOpsClient';
 import { formatINR } from '../lib/format';
-import type { ReturnReplacementRequest, ReturnRequestStatus } from '../types';
+import type {
+  DeliveryDispatchRecord,
+  ReturnReplacementRequest,
+  ReturnRequestStatus,
+} from '../types';
 import { SmartImage } from './SmartImage';
 
 interface SellerReturnsTabProps {
   requests: ReturnReplacementRequest[];
+  dispatches?: DeliveryDispatchRecord[];
   loading: boolean;
   onRefresh: () => Promise<void>;
   onUpdated: (updated: ReturnReplacementRequest) => void;
+  onOpenDeliveryPage?: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -26,14 +41,29 @@ const STATUS_LABELS: Record<ReturnRequestStatus, string> = {
 
 export function SellerReturnsTab({
   requests,
+  dispatches = [],
   loading,
   onRefresh,
   onUpdated,
+  onOpenDeliveryPage,
   onNotify,
 }: SellerReturnsTabProps) {
   const [filter, setFilter] = useState<'all' | 'refund' | 'replacement' | 'pending'>('all');
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const dispatchByReturnId = useMemo(() => {
+    const map = new Map<string, DeliveryDispatchRecord>();
+    for (const d of dispatches) {
+      if (d.returnRequestId) {
+        map.set(d.returnRequestId, d);
+      }
+      if (d.dispatchId) {
+        map.set(d.dispatchId, d);
+      }
+    }
+    return map;
+  }, [dispatches]);
 
   const filtered = useMemo(() => {
     return requests.filter((r) => {
@@ -63,7 +93,9 @@ export function SellerReturnsTab({
           : nextStatus === 'replacement_packed'
             ? `Replacement ${reqItem.requestNumber} packed & routed to Delivery Boy for customer delivery!`
             : nextStatus === 'completed'
-              ? `${reqItem.requestNumber} marked completed.`
+              ? updated.type === 'refund'
+                ? `${reqItem.requestNumber} refund completed${updated.refundReference ? ` (Ref: ${updated.refundReference})` : ''}.`
+                : `${reqItem.requestNumber} replacement marked delivered & completed.`
               : `${reqItem.requestNumber} updated to ${STATUS_LABELS[nextStatus]}.`;
       onNotify(msg);
     } catch (err) {
@@ -127,14 +159,18 @@ export function SellerReturnsTab({
             No refund or replacement requests
           </h3>
           <p className="text-xs text-[#6A625A] mt-1">
-            When buyers raise a Refund or Replacement order, approve it here to dispatch the
-            Delivery Boy automatically.
+            When buyers raise a Refund or Replacement order, approve &amp; issue refund directly or
+            dispatch the Delivery Boy automatically.
           </p>
         </div>
       ) : (
         <div className="space-y-4">
           {filtered.map((item) => {
             const isTerminal = item.status === 'completed' || item.status === 'rejected';
+            const linkedDispatch =
+              dispatchByReturnId.get(item.requestId) ||
+              (item.dispatchId ? dispatchByReturnId.get(item.dispatchId) : undefined);
+
             return (
               <div
                 key={item.requestId}
@@ -188,7 +224,8 @@ export function SellerReturnsTab({
                         · Qty {item.quantity} ·{' '}
                         <span className="font-mono font-semibold text-[#171514]">
                           {formatINR(item.refundAmount)}
-                        </span>
+                        </span>{' '}
+                        · {item.refundMethod}
                       </p>
                       <p className="text-[#4A453F]">
                         <strong>Customer Reason:</strong> {item.reasonCategory} —{' '}
@@ -198,6 +235,50 @@ export function SellerReturnsTab({
                         Customer: {item.buyerName} ({item.buyerPhone}) · {item.shippingAddress},{' '}
                         {item.shippingCity} {item.shippingPostalCode}
                       </p>
+
+                      {linkedDispatch && (
+                        <div className="pt-1 flex flex-wrap items-center gap-2 text-xs text-[#171514]">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Bike className="w-3.5 h-3.5 text-[#9E1B32]" />
+                            <span>
+                              Delivery Boy ({linkedDispatch.trackingCode}):{' '}
+                              <strong className="capitalize">
+                                {linkedDispatch.stage === 'ready_for_pickup'
+                                  ? 'Queued for Rider Pickup'
+                                  : linkedDispatch.stage === 'picked'
+                                    ? 'Picked up'
+                                    : linkedDispatch.stage === 'taken'
+                                      ? 'In Transit'
+                                      : 'Completed by Rider'}
+                              </strong>
+                              {linkedDispatch.deliveryBoyName
+                                ? ` · ${linkedDispatch.deliveryBoyName}`
+                                : ''}
+                            </span>
+                          </span>
+                          {onOpenDeliveryPage && (
+                            <button
+                              type="button"
+                              onClick={onOpenDeliveryPage}
+                              className="inline-flex items-center gap-1 text-[#9E1B32] font-medium hover:underline cursor-pointer"
+                            >
+                              <span>Open Delivery Page</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {item.refundStatus === 'processed' && item.refundReference && (
+                        <p className="text-xs font-medium text-[#16A34A] pt-0.5 inline-flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            Refund Processed ({formatINR(item.refundAmount)}) · Ref:{' '}
+                            <span className="font-mono">{item.refundReference}</span>
+                          </span>
+                        </p>
+                      )}
+
                       {item.resolutionNote && (
                         <p className="text-[#171514] pt-0.5">
                           <strong>Note:</strong> {item.resolutionNote}
@@ -207,7 +288,7 @@ export function SellerReturnsTab({
                   </div>
 
                   {!isTerminal && (
-                    <div className="lg:w-80 shrink-0 bg-[#FAF9F7] border border-[#E7E3DC] p-3.5 space-y-2.5">
+                    <div className="lg:w-84 shrink-0 bg-[#FAF9F7] border border-[#E7E3DC] p-3.5 space-y-2.5">
                       <input
                         type="text"
                         maxLength={240}
@@ -223,7 +304,39 @@ export function SellerReturnsTab({
                       />
 
                       <div className="flex flex-wrap gap-2">
-                        {item.status === 'requested' && (
+                        {item.status === 'requested' && item.type === 'refund' && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyId === item.requestId}
+                              onClick={() => void handleTransition(item, 'completed')}
+                              className="gloss-btn flex-1 min-h-[40px] px-3 bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                            >
+                              <Wallet className="w-3.5 h-3.5 shrink-0" />
+                              <span>Approve &amp; Issue Refund</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === item.requestId}
+                              onClick={() => void handleTransition(item, 'pickup_scheduled')}
+                              className="gloss-btn flex-1 min-h-[40px] px-3 bg-[#171514] hover:bg-[#9E1B32] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                            >
+                              <Bike className="w-3.5 h-3.5 shrink-0" />
+                              <span>Send Rider Pickup</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === item.requestId}
+                              onClick={() => void handleTransition(item, 'rejected')}
+                              className="min-h-[40px] px-3 border border-[#DCD5CA] text-[#DC2626] hover:border-[#DC2626] text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Decline</span>
+                            </button>
+                          </>
+                        )}
+
+                        {item.status === 'requested' && item.type === 'replacement' && (
                           <>
                             <button
                               type="button"
@@ -233,6 +346,15 @@ export function SellerReturnsTab({
                             >
                               <Bike className="w-3.5 h-3.5 shrink-0" />
                               <span>Approve &amp; Send Rider Pickup</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === item.requestId}
+                              onClick={() => void handleTransition(item, 'replacement_packed')}
+                              className="min-h-[40px] px-3 border border-[#171514] text-[#171514] hover:bg-[#171514] hover:text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors"
+                            >
+                              <PackageCheck className="w-3.5 h-3.5 shrink-0" />
+                              <span>Pack Replacement Now</span>
                             </button>
                             <button
                               type="button"
@@ -258,6 +380,20 @@ export function SellerReturnsTab({
                             >
                               <PackageCheck className="w-3.5 h-3.5 shrink-0" />
                               <span>Pack Replacement → Delivery Boy</span>
+                            </button>
+                          )}
+
+                        {item.type === 'replacement' &&
+                          (item.status === 'replacement_packed' ||
+                            item.status === 'replacement_out_for_delivery') && (
+                            <button
+                              type="button"
+                              disabled={busyId === item.requestId}
+                              onClick={() => void handleTransition(item, 'completed')}
+                              className="gloss-btn flex-1 min-h-[40px] px-3 bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Mark Replacement Delivered</span>
                             </button>
                           )}
 

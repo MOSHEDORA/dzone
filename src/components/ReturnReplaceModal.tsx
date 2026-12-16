@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { createReturnReplacementRequest } from '../lib/commerceOpsClient';
 import { formatINR } from '../lib/format';
-import type { ReturnReplacementRequest, ReturnRequestType } from '../types';
+import type { PaymentMethod, ReturnReplacementRequest, ReturnRequestType } from '../types';
 
 interface ReturnReplaceModalProps {
   isOpen: boolean;
@@ -16,6 +16,7 @@ interface ReturnReplaceModalProps {
   size: string;
   quantity: number;
   refundAmount: number;
+  paymentMethod?: PaymentMethod;
   sellerId: string;
   storeName: string;
   buyerName: string;
@@ -48,6 +49,7 @@ export function ReturnReplaceModal({
   size,
   quantity,
   refundAmount,
+  paymentMethod,
   sellerId,
   storeName,
   buyerName,
@@ -59,11 +61,16 @@ export function ReturnReplaceModal({
   onCreated,
   onNotify,
 }: ReturnReplaceModalProps) {
+  const defaultRefundDestination =
+    paymentMethod === 'COD'
+      ? 'UPI / Bank Refund (for COD Order)'
+      : 'Original Payment Method (UPI / Card)';
+
   const [type, setType] = useState<ReturnRequestType>('replacement');
   const [reasonCategory, setReasonCategory] = useState(RETURN_REASONS[0]);
   const [reasonDetail, setReasonDetail] = useState('');
   const [replacementSize, setReplacementSize] = useState(size || 'Standard');
-  const [refundMethod, setRefundMethod] = useState('Original Payment Method (UPI / Card)');
+  const [refundMethod, setRefundMethod] = useState(defaultRefundDestination);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -73,10 +80,14 @@ export function ReturnReplaceModal({
       setReasonCategory(RETURN_REASONS[0]);
       setReasonDetail('');
       setReplacementSize(size || 'Standard');
-      setRefundMethod('Original Payment Method (UPI / Card)');
+      setRefundMethod(
+        paymentMethod === 'COD'
+          ? 'UPI / Bank Refund (for COD Order)'
+          : 'Original Payment Method (UPI / Card)'
+      );
       setError('');
     }
-  }, [isOpen, orderId, size]);
+  }, [isOpen, orderId, size, paymentMethod]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -249,9 +260,18 @@ export function ReturnReplaceModal({
                     maxLength={80}
                     value={refundMethod}
                     onChange={(e) => setRefundMethod(e.target.value)}
-                    placeholder="e.g. Original Payment Method or name@upi"
+                    placeholder={
+                      paymentMethod === 'COD'
+                        ? 'Enter UPI ID (e.g. name@upi) or Bank Account'
+                        : 'e.g. Original Payment Method or name@upi'
+                    }
                     className="w-full min-h-[42px] px-3.5 text-sm border border-[#DCD5CA] focus:border-[#171514] focus:outline-none"
                   />
+                  {paymentMethod === 'COD' && (
+                    <p className="text-[11px] text-[#6A625A] mt-1">
+                      COD orders are refunded to your UPI ID or bank account once confirmed.
+                    </p>
+                  )}
                 </div>
               )}
 

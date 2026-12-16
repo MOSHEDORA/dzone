@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Bike,
   Check,
+  CheckCircle2,
   HeartPulse,
   LogOut,
   MessageSquare,
@@ -38,6 +39,7 @@ import type {
   Order,
   OrderCancellationRecord,
   OrderStatus,
+  PaymentMethod,
   ReturnReplacementRequest,
   ReturnRequestStatus,
   UserProfile,
@@ -48,6 +50,10 @@ import { GlossySurface, GlossyViewTransition } from './GlossySurface';
 import { ReturnReplaceModal } from './ReturnReplaceModal';
 import { SmartImage } from './SmartImage';
 import { WriteReviewModal } from './WriteReviewModal';
+import {
+  readPersistedWorkspaceTab,
+  writePersistedWorkspaceTab,
+} from '../lib/sessionState';
 
 interface BuyerAccountViewProps {
   firebaseUser: User | null;
@@ -135,7 +141,16 @@ export function BuyerAccountView({
   onNotify,
   onReviewPosted,
 }: BuyerAccountViewProps) {
-  const [activeTab, setActiveTab] = useState<'orders' | 'returns' | 'profile'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'returns' | 'profile'>(() => {
+    const saved = readPersistedWorkspaceTab('buyerAccountTab');
+    if (saved === 'orders' || saved === 'returns' || saved === 'profile') {
+      return saved;
+    }
+    return 'orders';
+  });
+  useEffect(() => {
+    writePersistedWorkspaceTab('buyerAccountTab', activeTab);
+  }, [activeTab]);
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
   const [addressLine, setAddressLine] = useState('');
@@ -176,6 +191,7 @@ export function BuyerAccountView({
     size: string;
     quantity: number;
     refundAmount: number;
+    paymentMethod?: PaymentMethod;
     sellerId: string;
     storeName: string;
     buyerName: string;
@@ -185,39 +201,56 @@ export function BuyerAccountView({
     shippingPostalCode: string;
   } | null>(null);
 
-  const loadSyncedData = useCallback(async () => {
-    if (!firebaseUser) {
-      setAssistedOrders([]);
-      setDispatches([]);
-      setCancellations([]);
-      setMyReviews([]);
-      setReturnRequests([]);
-      return;
-    }
-    setLoadingSynced(true);
-    try {
-      const [assisted, disp, cancels, revs, rets, geoBcasts] = await Promise.all([
-        fetchAssistedOrders('mine').catch(() => [] as AssistedOrderRecord[]),
-        fetchDeliveryDispatches('buyer').catch(() => [] as DeliveryDispatchRecord[]),
-        fetchOrderCancellations('buyer').catch(() => [] as OrderCancellationRecord[]),
-        fetchReviews({ buyerId: firebaseUser.uid }).catch(() => [] as CustomerReview[]),
-        fetchReturnRequests('buyer').catch(() => [] as ReturnReplacementRequest[]),
-        fetchGeoBroadcasts('buyer', 'order').catch(() => [] as GeoVendorBroadcast[]),
-      ]);
-      setAssistedOrders(assisted);
-      setDispatches(disp);
-      setCancellations(cancels);
-      setMyReviews(revs);
-      setReturnRequests(rets);
-      setOrderBroadcasts(geoBcasts);
-    } finally {
-      setLoadingSynced(false);
-    }
-  }, [firebaseUser]);
+  const loadSyncedData = useCallback(
+    async (silent = false) => {
+      if (!firebaseUser) {
+        setAssistedOrders([]);
+        setDispatches([]);
+        setCancellations([]);
+        setMyReviews([]);
+        setReturnRequests([]);
+        return;
+      }
+      if (!silent) setLoadingSynced(true);
+      try {
+        const [assisted, disp, cancels, revs, rets, geoBcasts] = await Promise.all([
+          fetchAssistedOrders('mine').catch(() => [] as AssistedOrderRecord[]),
+          fetchDeliveryDispatches('buyer').catch(() => [] as DeliveryDispatchRecord[]),
+          fetchOrderCancellations('buyer').catch(() => [] as OrderCancellationRecord[]),
+          fetchReviews({ buyerId: firebaseUser.uid }).catch(() => [] as CustomerReview[]),
+          fetchReturnRequests('buyer').catch(() => [] as ReturnReplacementRequest[]),
+          fetchGeoBroadcasts('buyer', 'order').catch(() => [] as GeoVendorBroadcast[]),
+        ]);
+        setAssistedOrders(assisted);
+        setDispatches(disp);
+        setCancellations(cancels);
+        setMyReviews(revs);
+        setReturnRequests(rets);
+        setOrderBroadcasts(geoBcasts);
+      } finally {
+        if (!silent) setLoadingSynced(false);
+      }
+    },
+    [firebaseUser]
+  );
 
   useEffect(() => {
     void loadSyncedData();
   }, [loadSyncedData]);
+
+  // Poll live updates every 8s while buyer has active orders or active return/refund requests
+  const hasActiveOps =
+    orders.some((o) => o.status !== 'delivered' && o.status !== 'cancelled') ||
+    assistedOrders.some((a) => a.status !== 'delivered' && a.status !== 'cancelled') ||
+    returnRequests.some((r) => r.status !== 'completed' && r.status !== 'rejected');
+
+  useEffect(() => {
+    if (!firebaseUser || !hasActiveOps) return;
+    const timer = window.setInterval(() => {
+      void loadSyncedData(true);
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [firebaseUser, hasActiveOps, loadSyncedData]);
 
   // Poll live expanding-radius order broadcasts every 6s while any order is still searching nearby vendors
   const hasSearchingOrderBroadcast = orderBroadcasts.some((b) => b.status === 'searching');
@@ -253,6 +286,14 @@ export function BuyerAccountView({
     return map;
   }, [dispatches]);
 
+  const dispatchById = useMemo(() => {
+    const map: Record<string, DeliveryDispatchRecord> = {};
+    for (const d of dispatches) {
+      map[d.dispatchId] = d;
+    }
+    return map;
+  }, [dispatches]);
+
   const cancellationByOrderId = useMemo(() => {
     const map: Record<string, OrderCancellationRecord> = {};
     for (const c of cancellations) {
@@ -272,7 +313,18 @@ export function BuyerAccountView({
   const returnByOrderId = useMemo(() => {
     const map: Record<string, ReturnReplacementRequest> = {};
     for (const r of returnRequests) {
+      if (r.status === 'rejected') continue;
       if (!map[r.orderId]) {
+        map[r.orderId] = r;
+      }
+    }
+    return map;
+  }, [returnRequests]);
+
+  const rejectedReturnByOrderId = useMemo(() => {
+    const map: Record<string, ReturnReplacementRequest> = {};
+    for (const r of returnRequests) {
+      if (r.status === 'rejected' && !map[r.orderId]) {
         map[r.orderId] = r;
       }
     }
@@ -647,6 +699,7 @@ export function BuyerAccountView({
                                         size: 'Standard',
                                         quantity: aOrder.items.reduce((s, it) => s + it.quantity, 0),
                                         refundAmount: aOrder.totalAmount,
+                                        paymentMethod: aOrder.paymentMethod,
                                         sellerId: `desk_${aOrder.desk}`,
                                         storeName: isMedicine
                                           ? 'D-Zone Pharmacy Desk'
@@ -732,6 +785,7 @@ export function BuyerAccountView({
                   const cancelRecord = cancellationByOrderId[order.orderId];
                   const existingReview = reviewByOrderId[order.orderId];
                   const activeReturn = returnByOrderId[order.orderId];
+                  const rejectedReturn = rejectedReturnByOrderId[order.orderId];
                   const effectiveTracking = dispatch?.trackingCode || order.trackingCode;
 
                   return (
@@ -902,6 +956,7 @@ export function BuyerAccountView({
                                           size: order.size,
                                           quantity: order.quantity,
                                           refundAmount: order.totalAmount,
+                                          paymentMethod: order.paymentMethod,
                                           sellerId: order.sellerId,
                                           storeName: order.storeName,
                                           buyerName: order.buyerName,
@@ -914,7 +969,7 @@ export function BuyerAccountView({
                                       className="min-h-[36px] px-3 border border-[#171514] text-[#171514] hover:bg-[#171514] hover:text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                                     >
                                       <RotateCcw className="w-3.5 h-3.5" />
-                                      <span>Refund / Replace</span>
+                                      <span>{rejectedReturn ? 'Retry Refund / Replace' : 'Refund / Replace'}</span>
                                     </button>
                                   )}
                                 </div>
@@ -933,6 +988,13 @@ export function BuyerAccountView({
                                     {activeReturn.type} Order
                                   </span>{' '}
                                   · {RETURN_STATUS_LABELS[activeReturn.status]}
+                                  {activeReturn.refundStatus === 'processed' &&
+                                    activeReturn.refundReference && (
+                                      <span className="text-[#16A34A] font-medium">
+                                        {' '}
+                                        · Refund Ref: {activeReturn.refundReference}
+                                      </span>
+                                    )}
                                 </div>
                                 <button
                                   type="button"
@@ -940,6 +1002,28 @@ export function BuyerAccountView({
                                   className="text-[#9E1B32] font-medium hover:underline cursor-pointer"
                                 >
                                   Track Request →
+                                </button>
+                              </div>
+                            )}
+
+                            {!activeReturn && rejectedReturn && (
+                              <div className="mt-3 bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#991B1B]">
+                                <span>
+                                  Previous request{' '}
+                                  <strong className="font-mono">
+                                    {rejectedReturn.requestNumber}
+                                  </strong>{' '}
+                                  declined
+                                  {rejectedReturn.resolutionNote
+                                    ? `: ${rejectedReturn.resolutionNote}`
+                                    : '.'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveTab('returns')}
+                                  className="font-medium underline cursor-pointer"
+                                >
+                                  View History
                                 </button>
                               </div>
                             )}
@@ -1050,70 +1134,153 @@ export function BuyerAccountView({
               </div>
             ) : (
               <div className="space-y-4">
-                {returnRequests.map((req) => (
-                  <div
-                    key={req.requestId}
-                    className="bg-white border border-[#E7E3DC] p-4 sm:p-6 space-y-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#F2EFE9] text-xs text-[#6A625A]">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="font-mono font-semibold text-[#171514]">
-                          {req.requestNumber}
+                {returnRequests.map((req) => {
+                  const linkedDispatch = req.dispatchId ? dispatchById[req.dispatchId] : undefined;
+                  const stageSteps =
+                    req.type === 'refund'
+                      ? ['Requested', 'Approved / Pickup', 'Picked Up', 'Refunded']
+                      : ['Requested', 'Pickup / Packed', 'Out for Delivery', 'Completed'];
+                  const stageIdx =
+                    req.status === 'completed'
+                      ? 3
+                      : req.status === 'picked_up' ||
+                          req.status === 'replacement_out_for_delivery'
+                        ? 2
+                        : req.status === 'approved' ||
+                            req.status === 'pickup_scheduled' ||
+                            req.status === 'replacement_packed'
+                          ? 1
+                          : 0;
+                  const isCompleted = req.status === 'completed';
+                  const isRejected = req.status === 'rejected';
+
+                  return (
+                    <div
+                      key={req.requestId}
+                      className="bg-white border border-[#E7E3DC] p-4 sm:p-6 space-y-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#F2EFE9] text-xs text-[#6A625A]">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-mono font-semibold text-[#171514]">
+                            {req.requestNumber}
+                          </span>
+                          <span>·</span>
+                          <span className="uppercase font-semibold text-[#9E1B32]">{req.type}</span>
+                          <span>·</span>
+                          <span>Original Order {req.orderNumber}</span>
+                          <span>·</span>
+                          <span>Raised {formatIsoDate(req.createdAt)}</span>
+                        </div>
+                        <span
+                          className={`font-semibold ${
+                            isCompleted
+                              ? 'text-[#16A34A]'
+                              : isRejected
+                                ? 'text-[#DC2626]'
+                                : 'text-[#9E1B32]'
+                          }`}
+                        >
+                          {RETURN_STATUS_LABELS[req.status]}
                         </span>
-                        <span>·</span>
-                        <span className="uppercase font-semibold text-[#9E1B32]">{req.type}</span>
-                        <span>·</span>
-                        <span>Original Order {req.orderNumber}</span>
-                        <span>·</span>
-                        <span>Raised {formatIsoDate(req.createdAt)}</span>
                       </div>
-                      <span
-                        className={`font-semibold ${
-                          req.status === 'completed'
-                            ? 'text-[#16A34A]'
-                            : req.status === 'rejected'
-                              ? 'text-[#DC2626]'
-                              : 'text-[#9E1B32]'
-                        }`}
-                      >
-                        {RETURN_STATUS_LABELS[req.status]}
-                      </span>
-                    </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                      <div className="space-y-1 text-xs">
-                        <h3 className="text-sm sm:text-base font-semibold text-[#171514]">
-                          {req.productTitle}
-                        </h3>
-                        <p className="text-[#57524C]">
-                          Seller: {req.storeName} · Option {req.size}
-                          {req.type === 'replacement' && req.replacementSize
-                            ? ` → Replacement: ${req.replacementSize}`
-                            : ''}{' '}
-                          · Qty {req.quantity}
-                        </p>
-                        <p className="text-[#4A453F]">
-                          <strong>Reason:</strong> {req.reasonCategory} — {req.reasonDetail}
-                        </p>
-                        {req.resolutionNote && (
-                          <p className="text-[#171514] pt-1">
-                            <strong>Update:</strong> {req.resolutionNote}
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                        <div className="space-y-1.5 text-xs">
+                          <h3 className="text-sm sm:text-base font-semibold text-[#171514]">
+                            {req.productTitle}
+                          </h3>
+                          <p className="text-[#57524C]">
+                            Seller: {req.storeName} · Option {req.size}
+                            {req.type === 'replacement' && req.replacementSize
+                              ? ` → Replacement: ${req.replacementSize}`
+                              : ''}{' '}
+                            · Qty {req.quantity}
                           </p>
-                        )}
+                          <p className="text-[#4A453F]">
+                            <strong>Reason:</strong> {req.reasonCategory} — {req.reasonDetail}
+                          </p>
+                          {req.resolutionNote && (
+                            <p className="text-[#171514] pt-0.5">
+                              <strong>Update:</strong> {req.resolutionNote}
+                            </p>
+                          )}
+                          {linkedDispatch && (
+                            <p className="text-[#4A453F] inline-flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <Bike className="w-3.5 h-3.5 text-[#9E1B32] shrink-0" />
+                              <span>
+                                Delivery Boy:{' '}
+                                <strong className="text-[#171514]">
+                                  {linkedDispatch.deliveryBoyName || 'Assigned for Pickup/Drop'}
+                                </strong>{' '}
+                                ·{' '}
+                                {linkedDispatch.stage === 'ready_for_pickup'
+                                  ? 'Queued for Rider'
+                                  : linkedDispatch.stage === 'picked'
+                                    ? 'Picked Up'
+                                    : linkedDispatch.stage === 'taken'
+                                      ? 'In Transit'
+                                      : 'Completed'}
+                                {linkedDispatch.deliveryNote
+                                  ? ` · ${linkedDispatch.deliveryNote}`
+                                  : ''}
+                              </span>
+                            </p>
+                          )}
+                          {req.type === 'refund' && req.refundStatus === 'processed' && (
+                            <p className="text-[#16A34A] font-medium inline-flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                Refund Processed
+                                {req.refundReference ? ` · Ref: ${req.refundReference}` : ''}
+                                {req.refundedAt ? ` (${formatIsoDate(req.refundedAt)})` : ''}
+                              </span>
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="sm:text-right shrink-0 text-xs">
+                          <p className="text-[#6A625A]">
+                            {req.type === 'refund' ? 'Refund Amount' : 'Replacement Value'}
+                          </p>
+                          <p className="text-base font-mono font-semibold tabular-nums text-[#171514]">
+                            {formatINR(req.refundAmount)}
+                          </p>
+                          <p className="text-[11px] text-[#6A625A] mt-0.5">{req.refundMethod}</p>
+                        </div>
                       </div>
 
-                      <div className="sm:text-right shrink-0 text-xs">
-                        <p className="text-[#6A625A]">
-                          {req.type === 'refund' ? 'Refund Amount' : 'Replacement Value'}
-                        </p>
-                        <p className="text-base font-mono font-semibold tabular-nums text-[#171514]">
-                          {formatINR(req.refundAmount)}
-                        </p>
-                        <p className="text-[11px] text-[#6A625A] mt-0.5">{req.refundMethod}</p>
-                      </div>
+                      {!isRejected && (
+                        <div className="grid grid-cols-4 gap-2 pt-3 border-t border-[#F4F0EA]">
+                          {stageSteps.map((label, idx) => {
+                            const reached = idx <= stageIdx;
+                            return (
+                              <div key={label} className="space-y-1">
+                                <div className="h-1.5 w-full bg-[#EAE5DD] overflow-hidden">
+                                  <div
+                                    className={`h-full transition-all duration-300 ${
+                                      reached
+                                        ? isCompleted
+                                          ? 'w-full bg-[#16A34A]'
+                                          : 'w-full bg-[#9E1B32]'
+                                        : 'w-0'
+                                    }`}
+                                  />
+                                </div>
+                                <p
+                                  className={`text-[11px] truncate ${
+                                    reached ? 'text-[#171514] font-medium' : 'text-[#9B9389]'
+                                  }`}
+                                >
+                                  {label}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </GlossyViewTransition>
@@ -1255,6 +1422,7 @@ export function BuyerAccountView({
           size={returnTarget.size}
           quantity={returnTarget.quantity}
           refundAmount={returnTarget.refundAmount}
+          paymentMethod={returnTarget.paymentMethod}
           sellerId={returnTarget.sellerId}
           storeName={returnTarget.storeName}
           buyerName={returnTarget.buyerName}
@@ -1264,7 +1432,12 @@ export function BuyerAccountView({
           shippingPostalCode={returnTarget.shippingPostalCode}
           onClose={() => setReturnTarget(null)}
           onCreated={(created) => {
-            setReturnRequests((prev) => [created, ...prev]);
+            setReturnRequests((prev) => [
+              created,
+              ...prev.filter((r) => r.requestId !== created.requestId),
+            ]);
+            setActiveTab('returns');
+            void loadSyncedData(true);
           }}
           onNotify={onNotify}
         />
